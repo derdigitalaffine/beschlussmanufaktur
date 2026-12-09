@@ -3,10 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from .home_tasks import today_tasks
+from .test_meetings import MeetingFixture
 
 
 def meeting(name):
@@ -79,3 +80,46 @@ class TodayTasksUITests(SimpleTestCase):
         self.assertIs(result["today_next_meeting"], item)
         self.assertEqual(result["today_decisions"], [])
         decisions.assert_not_called()
+
+
+@override_settings(SERVER_ROLE="internal")
+class TodayOngoingMeetingTests(MeetingFixture, TestCase):
+    def other_meeting(self, title, starts_at, state):
+        from .models import Meeting
+
+        return Meeting.objects.create(
+            organization=self.org, committee=self.committee, title=title, starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=1), location="Rathaus",
+            chair=self.chair, scribe=self.clerk, created_by=self.clerk, state=state,
+        )
+
+    def test_running_meeting_precedes_future_date_and_stays_visible_during_pause(self):
+        now = timezone.now()
+        future = self.other_meeting("Kommende Sitzung", now + timedelta(hours=4), "invited")
+        self.other_meeting("Beendete Sitzung", now + timedelta(hours=1), "finished")
+        self.meeting.title = "Aktuelle Ratssitzung"
+        self.meeting.starts_at, self.meeting.ends_at = now - timedelta(hours=2), now - timedelta(minutes=10)
+        self.meeting.state = "live"
+        self.meeting.save()
+
+        for paused, label in ((False, "Laufende Sitzung"), (True, "Sitzung unterbrochen")):
+            with self.subTest(paused=paused):
+                self.meeting.paused = paused
+                self.meeting.save(update_fields=["paused"])
+                response = self.client.get("/")
+                self.assertEqual(response.context["today_next_meeting"], self.meeting)
+                self.assertContains(response, f'<h3 id="today-meeting-title">{label}</h3>', html=True)
+                self.assertContains(response, "Geplanter Beginn:")
+        self.meeting.state = "finished"
+        self.meeting.save(update_fields=["state"])
+        response = self.client.get("/")
+        self.assertEqual(response.context["today_next_meeting"], future)
+        self.assertContains(response, '<h3 id="today-meeting-title">Nächste Sitzung</h3>', html=True)
+
+    def test_running_meeting_still_requires_existing_read_permission(self):
+        now = timezone.now()
+        hidden = self.other_meeting("Nicht sichtbare Sitzung", now - timedelta(hours=1), "live")
+        with patch("core.home_tasks.meeting_access", side_effect=lambda ctx, action, obj: obj != hidden):
+            response = self.client.get("/")
+        self.assertEqual(response.context["today_next_meeting"], self.meeting)
+        self.assertNotContains(response, hidden.title)
