@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import resolve
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from .meeting_views import index
 
@@ -90,4 +91,20 @@ class MeetingWorklistUITests(SimpleTestCase):
         meeting.location = None
         response = self.render_page({"q": "Ortsgemeinderat"}, [meeting])
         self.assertContains(response, "Ortsgemeinderat")
-        self.assertContains(response, "1 Termine angezeigt")
+        self.assertContains(response, "1 Termin angezeigt")
+
+    def test_upcoming_date_is_exposed_and_calendar_day_is_marked_in_rows(self):
+        starts = timezone.now() + timedelta(days=2)
+        meeting = row("Sitzung Verwaltungsrat", "invited", starts)
+        local_day = date_format(timezone.localtime(starts), "Y-m-d")
+        response = self.render_page({}, [meeting])
+        for kind in ("upcoming-date", "meeting-date"):
+            self.assertContains(response, f'<time class="{kind}" datetime="{local_day}">')
+        self.assertNotContains(response, 'class="upcoming-date" aria-hidden')
+        self.assertContains(response, "1 Termin angezeigt")
+
+    def test_empty_worklist_offers_only_one_primary_planning_action(self):
+        response = self.render_page({}, [])
+        self.assertContains(response, "Neue Sitzung planen", count=1)
+        self.assertNotContains(response, ">Sitzung planen</a>")
+        self.assertContains(response, "0 Termine angezeigt")

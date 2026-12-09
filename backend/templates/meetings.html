@@ -18,10 +18,10 @@
 
   {% if next_meeting %}
   <section class="ui-panel upcoming-meeting" aria-labelledby="upcoming-heading">
-    <div class="upcoming-date" aria-hidden="true">
+    <time class="upcoming-date" datetime="{{ next_meeting.starts_at|date:'Y-m-d' }}">
       <strong>{{ next_meeting.starts_at|date:"d" }}</strong>
       <span>{{ next_meeting.starts_at|date:"M Y" }}</span>
-    </div>
+    </time>
     <div class="upcoming-main">
       <span class="ui-kicker">Ihr nächster zugänglicher Termin</span>
       <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}">{{ next_meeting.title }}</a></h2>
@@ -69,16 +69,16 @@
   <section aria-labelledby="meetings-title">
     <div class="ui-section-heading">
       <h2 id="meetings-title">Sitzungen im Überblick</h2>
-      <p aria-live="polite">{{ meetings|length }} Termine angezeigt{% if state or query %} · Filter aktiv{% endif %}</p>
+      <p aria-live="polite">{{ meetings|length }} Termin{{ meetings|length|pluralize:"e" }} angezeigt{% if state or query %} · Filter aktiv{% endif %}</p>
     </div>
     {% if meetings %}
     <ul class="ui-list">
       {% for meeting in meetings %}
       <li class="ui-item">
-        <div class="meeting-date" aria-label="{{ meeting.starts_at|date:'d.m.Y' }}">
+        <time class="meeting-date" datetime="{{ meeting.starts_at|date:'Y-m-d' }}">
           <strong>{{ meeting.starts_at|date:"d" }}</strong>
           <span>{{ meeting.starts_at|date:"M Y" }}</span>
-        </div>
+        </time>
         <div class="ui-item-main">
           <span class="ui-kicker">{{ meeting.committee.name }}</span>
           <h3 class="ui-item-title"><a href="{% url 'meeting_detail' meeting.pk %}">{{ meeting.title }}</a></h3>
@@ -103,7 +103,6 @@
       <a class="ui-button" href="{% url 'meetings' %}">Alle zugänglichen Sitzungen anzeigen</a>
       {% else %}
       <p>Noch keine zugängliche Sitzung für diesen Arbeitskontext. Der Sitzungsdienst plant Sitzungen für das zuständige Gremium.</p>
-      {% if can_plan %}<a class="ui-button ui-button--primary" href="{% url 'meeting_new' %}">Sitzung planen</a>{% endif %}
       {% endif %}
     </div>
     {% endif %}
