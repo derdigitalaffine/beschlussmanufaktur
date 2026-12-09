@@ -30,7 +30,8 @@ async function noHorizontalOverflow(page, name) {
   let browser;
   try {
     await ensureServer();
-    browser = await chromium.launch();
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     const pageErrors = [];
@@ -106,6 +107,28 @@ async function noHorizontalOverflow(page, name) {
     await zoom.addStyleTag({ url: `${base}/tests/fixtures/workbench-zoom.css` });
     await noHorizontalOverflow(zoom, 'Protected workbench at 200% root font');
     assert.equal(await zoom.getByRole('heading', { name: 'Schulwegsicherung im Ortsbeirat' }).isVisible(), true);
+    for (const width of [860, 320]) {
+      await zoom.setViewportSize({ width, height: 900 });
+      if (width === 320) {
+        // At double font size on a very narrow screen, check the header
+        // independently. Individual workbench sections have their own tests.
+        const fits = await zoom.locator('.topbar-main').evaluate((node) =>
+          node.scrollWidth <= node.clientWidth + 2);
+        assert.equal(fits, true, 'Account actions and context must fit the top bar');
+      }
+      const account = zoom.locator('.account-actions');
+      const security = account.getByRole('link', { name: 'Anmeldesicherheit' });
+      const signout = account.getByRole('button', { name: 'Abmelden' });
+      for (const control of [security, signout]) {
+        assert.equal(await control.isVisible(), true);
+        const box = await control.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 2,
+          'Account controls must not be clipped horizontally');
+      }
+      await security.focus();
+      await zoom.keyboard.press('Tab');
+      assert.equal(await signout.evaluate((node) => node === document.activeElement), true);
+    }
 
     const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
     const plain = await noJs.newPage();
