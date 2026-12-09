@@ -73,13 +73,20 @@ def index(request):
         obj.overdue=bool(obj.due_on and obj.due_on<today and obj.status not in ('closed','not_required'))
         if obj.status in counts:counts[obj.status]+=1
         obj.ui_status,obj.ui_tone=DECISION_LIST_STATES.get(obj.status,('Weiterer Bearbeitungsstand','neutral'))
-    overdue_count=sum(obj.overdue for obj in accessible)
-    mine_count=sum(obj.responsible_id==request.user.pk for obj in accessible)
-    rows=[obj for obj in accessible if
+    # Both shortcuts replace the current focus, but keep search and status.
+    # Derive their counts and the list from the same authorized base matches.
+    needle=query.casefold()
+    matches=[obj for obj in accessible if
         (not state or obj.status==state) and
-        (not focus or (focus=='overdue' and obj.overdue) or (focus=='mine' and obj.responsible_id==request.user.pk)) and
-        query.casefold() in (obj.wording+' '+obj.vote.item.title+' '+obj.vote.meeting.title).casefold()
+        needle in (obj.wording+' '+obj.vote.item.title+' '+obj.vote.meeting.title).casefold()
     ]
+    def matches_focus(obj,target):
+        return not target or (target=='overdue' and obj.overdue) or (
+            target=='mine' and obj.responsible_id==request.user.pk
+        )
+    overdue_count=sum(matches_focus(obj,'overdue') for obj in matches)
+    mine_count=sum(matches_focus(obj,'mine') for obj in matches)
+    rows=[obj for obj in matches if matches_focus(obj,focus)]
     rows.sort(key=lambda obj: (
         not obj.overdue,
         obj.status in ('closed','not_required'),
