@@ -42,6 +42,14 @@ class MinutesTests(MeetingFixture,TestCase):
     def test_pages_and_export(self):
         self.assertContains(self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/'),'Niederschrift')
         r=self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/1/pdf/');self.assertEqual(r.status_code,200);self.assertTrue(r.content.startswith(b'%PDF'))
+    def test_invalid_archive_number_does_not_break_current_view(self):
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        for value in ("²", "123456789012345678901", "0"):
+            with self.subTest(value=value):
+                response = self.client.get(url, {"version": value})
+                self.assertContains(response, "Aktuelle Fassung bearbeiten")
+                self.assertNotContains(response, "Archivtext lesen")
+
     def test_correction_reason_archived(self):
         self.approve();self.action('correct',reason='Berichtigung beraten');self.assertEqual(self.minutes.versions.latest('version').reason,'Berichtigung beraten')
 
@@ -49,3 +57,11 @@ class MinutesTests(MeetingFixture,TestCase):
         from .session_transfer import bundle,apply
         self.meeting.refresh_from_db();data=bundle(self.meeting);apply(data,self.meeting);apply(data,self.meeting)
         self.assertEqual(self.minutes.versions.count(),1)
+
+
+class MinutesEmptyArchiveTests(MeetingFixture, TestCase):
+    def test_numeric_version_link_before_first_draft_shows_empty_view(self):
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        response = self.client.get(url, {"version": "2"})
+        self.assertContains(response, "Noch keine Niederschrift angelegt")
+        self.assertNotContains(response, "Archivfassung 2")

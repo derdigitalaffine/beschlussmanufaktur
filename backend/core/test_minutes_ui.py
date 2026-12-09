@@ -50,7 +50,7 @@ class MinutesUITests(SimpleTestCase):
         for text in ("Niederschrift", "Fassung 4", "Nicht veröffentlicht",
                      "Geprüfte öffentliche Fassung veröffentlichen",
                      "Begründete Berichtigungsfassung eröffnen",
-                     "Fassungen und Prüfungen"):
+                     "Fassungen und Prüfungen", "Prüf- und Veröffentlichungsweg"):
             self.assertIn(text, html)
         self.assertNotIn('value="withdraw"', html)
         self.assertIn('name="version"', html)
@@ -74,11 +74,30 @@ class MinutesUITests(SimpleTestCase):
         html = self.render_minutes(None)
         self.assertNotIn('value="create"', html)
 
-    def test_archived_version_remains_read_only(self):
-        minutes = SimpleNamespace(version=4, state="draft", published_version=None,
-                                  ui_status="Entwurf", ui_tone="attention")
-        chosen = SimpleNamespace(version=2)
-        html = self.render_minutes(minutes, chosen=chosen, editable=True)
-        self.assertIn("Archivfassung 2", html)
+    def test_archived_version_remains_read_only_and_does_not_show_current_workflow(self):
+        minutes = SimpleNamespace(version=4, state="approved", published_version=4,
+                                  ui_status="Durch Vorsitz geprüft", ui_tone="success")
+        chosen = SimpleNamespace(version=2, snapshot={"state": "draft"})
+        html = self.render_minutes(minutes, chosen=chosen, editable=True, versions=[
+            minutes_as_archive(4), minutes_as_archive(2),
+        ])
+        self.assertIn("<title>Niederschrift · Archivfassung 2", html)
+        self.assertIn("Archivfassung 2 · nur lesen", html)
+        self.assertIn("Aktuelle Fassung: 4", html)
+        self.assertIn('href="?version=2" aria-current="page"', html)
+        self.assertNotIn('href="?version=4" aria-current="page"', html)
+        self.assertIn("Archivtext lesen", html)
+        self.assertIn("Zur aktuellen Fassung zurückkehren", html)
+        self.assertIn("/niederschrift/2/pdf/", html)
+        self.assertIn('aria-label="Fassung 2 als PDF herunterladen"', html)
+        self.assertNotIn("Öffentliche Fassung 4 bereitgestellt", html)
+        self.assertNotIn("Prüf- und Veröffentlichungsweg", html)
         self.assertNotIn('name="version"', html)
         self.assertNotIn('value="publish"', html)
+
+
+def minutes_as_archive(version):
+    return SimpleNamespace(
+        version=version, snapshot={"state": "draft"},
+        actor=SimpleNamespace(email="archiv@example.invalid"),
+    )
