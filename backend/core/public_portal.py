@@ -36,23 +36,27 @@ def validate_metadata(value, kind):
             if not isinstance(value['location'],str) or len(value['location'])>1000:raise ValueError
         except (TypeError,ValueError):raise ValidationError('Ungültige Terminmetadaten.')
 
-def selection(request):
-    records=PublicRecord.objects.all()
+def _portal_records(request):
+    """The public projection, limited to the configured host before any UI filters."""
     from .portal_configuration import for_request
-    portal=for_request(request)
-    if portal:records=records.filter(organization_id__in=portal.organizations)
-    query=request.GET.get('q','').strip()[:200]
+    portal = for_request(request)
+    records = PublicRecord.objects.all()
+    return records.filter(organization_id__in=portal.organizations) if portal else records
+
+
+def _filtered_records(records, params):
+    query=params.get('q','').strip()[:200]
     if query:records=records.filter(Q(title__icontains=query)|Q(body__icontains=query))
     for key,field in [('organisation','organization_id'),('gremium','metadata__committee_id')]:
-        if request.GET.get(key):
-            try:value=str(uuid.UUID(request.GET[key]))
+        if params.get(key):
+            try:value=str(uuid.UUID(params[key]))
             except (ValueError,TypeError):return records.none()
             records=records.filter(**{field:value})
-    kind=request.GET.get('art','')
+    kind=params.get('art','')
     if kind:records=records.filter(kind=kind) if kind in ('meeting','template','minutes','committee','organization','person') else records.none()
     for key,lookup in [('von','gte'),('bis','lte')]:
-        if request.GET.get(key):
-            try:day=parse_date(request.GET[key])
+        if params.get(key):
+            try:day=parse_date(params[key])
             except ValueError:day=None
             if not day:return records.none()
             from django.utils import timezone
@@ -63,10 +67,25 @@ def selection(request):
             records=records.filter(pk__in=matches)
     return records.order_by('kind','metadata__starts_at','title','id')
 
+def selection(request):
+    return _filtered_records(_portal_records(request), request.GET)
+
+
 @require_GET
 def index(request):
-    page=Paginator(selection(request),20).get_page(request.GET.get('page'));query=request.GET.copy();query.pop('page',None)
-    return render(request,'public.html',{'page':page,'filters':request.GET,'query_string':query.urlencode(),'organizations':selection(request).filter(kind='organization'),'committees':selection(request).filter(kind='committee')})
+    records = _portal_records(request)
+    page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
+    query = request.GET.copy()
+    query.pop("page", None)
+    # Options are navigation, not search hits. If tied to result filters, a
+    # search with art=meeting (or a date) removes every organization/committee.
+    directories = records.only("id", "title").order_by("title", "id")
+    return render(request, "public.html", {
+        "page": page, "filters": request.GET, "query_string": query.urlencode(),
+        "organizations": directories.filter(kind="organization"),
+        "committees": directories.filter(kind="committee"),
+    })
+
 
 @require_GET
 def detail(request,record_id):
