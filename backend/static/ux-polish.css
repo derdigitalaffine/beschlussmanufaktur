@@ -27,7 +27,11 @@ body.bm-private-ui{
   background:#173139;border:0;color:#edf7f3;
   box-shadow:0 9px 29px rgba(12,40,43,.12);
 }
-.bm-private-ui .topbar-main{padding:1.05rem 0;gap:1.6rem}
+.bm-private-ui .topbar-main{padding:1.05rem 0;gap:1.6rem;flex-wrap:wrap}
+.bm-private-ui .topbar-main > *{min-inline-size:0;max-inline-size:100%}
+.bm-private-ui .topbar .brand > span:not(.brand-mark),
+.bm-private-ui .header-context{overflow-wrap:anywhere}
+.bm-private-ui .topbar .brand-mark{flex:none}
 .bm-private-ui .topbar .brand{font-size:1.07rem;letter-spacing:-.04em;color:#fff;gap:13px}
 .bm-private-ui .topbar .brand:hover{color:#fff}
 .bm-private-ui .brand-mark{
@@ -47,7 +51,9 @@ body.bm-private-ui{
 .bm-private-ui .account-actions a{color:#d8eee8;font-weight:700}
 .bm-private-ui .header-context a:hover,
 .bm-private-ui .account-actions a:hover{color:#fff}
-.bm-private-ui .account-actions{gap:1.25rem}
+.bm-private-ui .account-actions{gap:.65rem 1.25rem;flex-wrap:wrap;white-space:normal}
+.bm-private-ui .account-actions > *{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+.bm-private-ui .account-actions .quiet{max-inline-size:100%;overflow-wrap:anywhere}
 .bm-private-ui .account-actions .quiet{
   color:#fff;border:1px solid rgba(214,238,232,.24);border-radius:9px;
   padding:.5rem .9rem;font-size:.8rem;

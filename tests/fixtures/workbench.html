@@ -15,8 +15,18 @@
 <body class="bm-private-ui" data-bm-route="template_detail">
 <a class="skip-link" href="#inhalt">Direkt zum Inhalt</a>
 <header class="topbar">
- <div class="topbar-main"><a class="brand" href="/"><span class="brand-mark">B</span>Beschlussmanufaktur</a>
- <div class="header-context"><strong>Beispielgemeinde</strong><span>Sitzungsdienst</span></div></div>
+ <div class="topbar-main"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">B</span><span>Beschlussmanufaktur<small>Gremienarbeit. Gemeinsam gestaltet.</small></span></a>
+ <div class="header-context" aria-label="Arbeitskontext">
+  <span class="eyebrow">Aktiver Arbeitskontext</span><strong>Verbandsgemeinde Rheinauen und Gemeindeverwaltungsverband Musterstadt</strong>
+  <span>Sitzungsdienst · <a href="/#arbeitskontext">Wechseln</a></span>
+ </div>
+ <div class="account-actions">
+  <a href="/sicherheit/"><span class="nav-glyph" data-fa-icon="security" aria-hidden="true"></span>Anmeldesicherheit</a>
+  <form method="post" action="/abmelden/">
+   <input type="hidden" name="csrfmiddlewaretoken" value="test-csrf">
+   <button class="quiet" type="submit"><span class="nav-glyph" data-fa-icon="logout" aria-hidden="true"></span> Abmelden</button>
+  </form>
+ </div></div>
  <div class="workspace-toolbar">
   <nav class="global-nav" aria-label="Hauptnavigation">
   <a href="/"><span class="nav-glyph" data-fa-icon="home"></span>Heute</a>
