@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Niederschrift · {{ obj.title }} · Beschlussmanufaktur{% endblock %}
+{% block title %}Niederschrift{% if chosen %} · Archivfassung {{ chosen.version }}{% endif %} · {{ obj.title }} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-minutes.css' %}">{% endblock %}
 {% block content %}
 <div class="workpage minutes-workflow">
@@ -11,7 +11,10 @@
         <span class="ui-kicker">{{ context.organization.name }} · {{ obj.title }}</span>
         <h1>Niederschrift</h1>
         <div class="minutes-contextline">
-          {% if minutes %}
+          {% if chosen %}
+          <span class="ui-tag">Archivfassung {{ chosen.version }} · nur lesen</span>
+          <span>Aktuelle Fassung: {{ minutes.version }}</span>
+          {% elif minutes %}
           <span class="ui-tag" data-tone="{{ minutes.ui_tone }}">{{ minutes.ui_status }}</span>
           <span>Fassung {{ minutes.version }}</span>
           {% if minutes.published_version %}
@@ -26,7 +29,9 @@
       </div>
       {% if minutes %}
       <div class="ui-hero-actions">
-        {% if editable and not chosen %}
+        {% if chosen %}
+        <a class="ui-button ui-button--primary" href="#minutes-text">Archivtext lesen</a>
+        {% elif editable %}
         <a class="ui-button ui-button--primary" href="#minutes-editor">Aktuelle Fassung bearbeiten</a>
         {% else %}
         <a class="ui-button ui-button--primary" href="#minutes-text">Gespeicherten Text lesen</a>
@@ -37,7 +42,7 @@
     {% if error %}<div role="alert" class="notice minutes-error" tabindex="-1"><strong>Änderung nicht übernommen.</strong> {{ error }} Vergleichen Sie die Fassung und Ihre Eingaben.</div>{% endif %}
   </header>
 
-  {% if minutes %}
+  {% if minutes and not chosen %}
   <section class="ui-panel ui-panel--padded" aria-labelledby="minutes-progress-title">
     <div class="ui-section-heading"><h2 id="minutes-progress-title">Prüf- und Veröffentlichungsweg</h2><span class="ui-small">Aktueller Stand: {{ minutes.ui_status }}</span></div>
     <ol class="minutes-stages">
@@ -138,15 +143,15 @@
       {% for v in versions %}
       <li>
         <div class="minutes-version-body">
-          <strong><a href="?version={{ v.version }}">Fassung {{ v.version }}</a></strong>
+          <strong><a href="?version={{ v.version }}"{% if chosen and chosen.version == v.version %} aria-current="page"{% endif %}>Fassung {{ v.version }}</a></strong>
           <span class="ui-small">{{ v.snapshot.state }} · {{ v.actor.email }} · <time datetime="{{ v.created_at|date:'c' }}">{{ v.created_at|date:"d.m.Y, H:i" }} Uhr</time></span>
           {% if v.reason %}<p>{{ v.reason }}</p>{% endif %}
           {% if v.correction_meeting %}<p class="ui-small">Berichtigung in {{ v.correction_meeting.title }}</p>{% endif %}
         </div>
         {% if can_export %}
         <div class="ui-inline-links">
-          <a href="{% url 'minutes_export' obj.pk v.version 'pdf' %}">PDF</a>
-          <a href="{% url 'minutes_export' obj.pk v.version 'docx' %}">DOCX</a>
+          <a href="{% url 'minutes_export' obj.pk v.version 'pdf' %}" aria-label="Fassung {{ v.version }} als PDF herunterladen">PDF</a>
+          <a href="{% url 'minutes_export' obj.pk v.version 'docx' %}" aria-label="Fassung {{ v.version }} als DOCX herunterladen">DOCX</a>
         </div>
         {% endif %}
       </li>

@@ -30,7 +30,12 @@ def workspace(request,meeting_id):
         else:return redirect('minutes',meeting_id=obj.pk)
     editable=meeting_access(context,'protocol',obj) and request.user.pk in (obj.scribe_id,obj.chair_id)
     versions=minutes.versions.order_by('-version') if minutes else []
-    chosen=versions.filter(version=request.GET.get('version')).first() if request.GET.get('version','').isdigit() else None
+    chosen = None
+    requested = request.GET.get("version", "")
+    if minutes and 1 <= len(requested) <= 10 and requested.isascii() and requested.isdecimal():
+        number = int(requested)
+        if 0 < number <= 2**31 - 1:
+            chosen = versions.filter(version=number).first()
     shown=chosen.snapshot if chosen else pending if error and pending else {'markdown':minutes.markdown,'public_markdown':minutes.public_markdown,'kind':minutes.kind} if minutes else {}
     if minutes:
         states={'draft':('Entwurf','attention'),'scribe_checked':('Durch Schriftführung geprüft','info'),'approved':('Durch Vorsitz geprüft','success')}
