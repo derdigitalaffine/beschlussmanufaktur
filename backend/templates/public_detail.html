@@ -8,6 +8,7 @@
   <header class="bm-public-document-heading">
     <span class="eyebrow">Öffentlich freigegebene Information</span>
     <h1>{{ record.title }}</h1>
+    {% include "partials/public_record_meta.html" with record=record only %}
     <p>Diese Ansicht zeigt die vom öffentlichen Portal freigegebene Fassung.</p>
   </header>
   {% if record.metadata.photo %}

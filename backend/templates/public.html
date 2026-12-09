@@ -68,10 +68,7 @@
   <div class="bm-public-list">
     {% for record in page %}
     <article class="card bm-public-result">
-      <div class="bm-public-result-meta">
-        <span class="bm-public-kind">{{ record.kind }}</span>
-        {% if record.metadata.starts_at %}<span>{{ record.metadata.starts_at }}{% if record.metadata.location %} · {{ record.metadata.location }}{% endif %}</span>{% endif %}
-      </div>
+      {% include "partials/public_record_meta.html" with record=record only %}
       <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
       <p>{{ record.body|truncatechars:240 }}</p>
       <a class="bm-public-result-action" href="{% url 'public_detail' record.pk %}">Veröffentlichung ansehen →</a>

@@ -56,3 +56,37 @@ class PortalTests(TestCase):
         self.assertNotContains(foreign, "Fremde Körperschaft")
         self.assertContains(foreign, "Musterstadt")
         self.assertEqual(len(foreign.context["page"]), 0)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_public_meeting_uses_the_local_date_and_a_machine_readable_time(self):
+        self.record.metadata.update(
+            starts_at="2026-10-07T22:30:00+00:00", ends_at="2026-10-08T00:00:00+00:00",
+            location="Rathaus <Saal>",
+        )
+        self.record.save(update_fields=["metadata"])
+        urls = [
+            ("/", {"von": "2026-10-08", "bis": "2026-10-08"}),
+            (f"/informationen/{self.record.pk}/", {}),
+        ]
+        for url, params in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url, params)
+                self.assertContains(response, '<span class="bm-public-kind">Sitzung</span>', html=True)
+                self.assertContains(
+                    response, '<time datetime="2026-10-08T00:30:00+02:00">08.10.2026, 00:30 Uhr</time>', html=True,
+                )
+                self.assertContains(response, "Rathaus &lt;Saal&gt;")
+                self.assertNotContains(response, "2026-10-07T22:30:00")
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_older_meetings_without_a_trustworthy_timestamp_are_still_readable(self):
+        for metadata in ({}, {"starts_at": "2026-10-08T18:00:00", "location": "Ungeprüfter Ort"},
+                         {"starts_at": "2026-02-31T17:30:00+00:00"}):
+            with self.subTest(metadata=metadata):
+                self.record.metadata = metadata
+                self.record.save(update_fields=["metadata"])
+                response = self.client.get(f"/informationen/{self.record.pk}/")
+                self.assertContains(response, self.record.title)
+                self.assertContains(response, '<span class="bm-public-kind">Sitzung</span>', html=True)
+                self.assertNotContains(response, "<time")
+                self.assertNotContains(response, "Ungeprüfter Ort")

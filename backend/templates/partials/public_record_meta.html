@@ -1,0 +1,6 @@
+<div class="bm-public-result-meta">
+  <span class="bm-public-kind">{{ record.public_kind_label }}</span>
+  {% if record.public_starts_at %}
+  <span><time datetime="{{ record.public_starts_at|date:'c' }}">{{ record.public_starts_at|date:"d.m.Y, H:i" }} Uhr</time>{% if record.public_location %} · {{ record.public_location }}{% endif %}</span>
+  {% endif %}
+</div>

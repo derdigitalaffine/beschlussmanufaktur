@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.views.decorators.http import require_GET
 from .models import PublicRecord
@@ -59,7 +60,6 @@ def _filtered_records(records, params):
             try:day=parse_date(params[key])
             except ValueError:day=None
             if not day:return records.none()
-            from django.utils import timezone
             matches=[]
             for obj in records.filter(kind='meeting').only('id','metadata'):
                 dt=parse_datetime(obj.metadata.get('starts_at',''))
@@ -71,10 +71,39 @@ def selection(request):
     return _filtered_records(_portal_records(request), request.GET)
 
 
+_RECORD_KIND_LABELS = {
+    "meeting": "Sitzung",
+    "template": "Vorlage",
+    "minutes": "Niederschrift",
+    "organization": "Körperschaft",
+    "committee": "Gremium",
+    "person": "Person",
+}
+
+
+def _with_public_display(record):
+    """Format existing published metadata only; never resolve private objects."""
+    record.public_kind_label = _RECORD_KIND_LABELS.get(record.kind, "Veröffentlichung")
+    record.public_starts_at = None
+    record.public_location = ""
+    if record.kind == "meeting" and isinstance(record.metadata, dict):
+        try:
+            starts_at = parse_datetime(record.metadata.get("starts_at", ""))
+            if starts_at and timezone.is_aware(starts_at):
+                record.public_starts_at = timezone.localtime(starts_at)
+        except (ValueError, TypeError, OverflowError):
+            pass  # Older records without usable date metadata remain readable.
+        location = record.metadata.get("location")
+        if record.public_starts_at and isinstance(location, str):
+            record.public_location = location.strip()
+    return record
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
+    page.object_list = [_with_public_display(record) for record in page]
     query = request.GET.copy()
     query.pop("page", None)
     # Options are navigation, not search hits. If tied to result filters, a
@@ -90,7 +119,7 @@ def index(request):
 @require_GET
 def detail(request,record_id):
     obj=get_object_or_404(selection(request),pk=record_id)
-    return render(request,'public_detail.html',{'record':obj,'body':render_markdown(obj.body)})
+    return render(request,'public_detail.html',{'record':_with_public_display(obj),'body':render_markdown(obj.body)})
 
 @require_GET
 def calendar_feed(request):
