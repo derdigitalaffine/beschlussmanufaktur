@@ -106,3 +106,26 @@ class DecisionWorklistUITests(SimpleTestCase):
         self.assertIn('href="/beschluesse/?focus=mine" aria-current="true"', html)
         self.assertNotIn('href="/beschluesse/?focus=overdue" aria-current="true"', html)
         self.assertIn('role="status" aria-live="polite"', html)
+
+    def test_shortcut_counts_match_retained_query_and_state_not_current_focus(self):
+        past = timezone.localdate() - timedelta(days=4)
+        match_mine = decision_row("Brücke Nord", "in_progress", past, USER_ID)
+        match_other = decision_row("Brücke Süd", "in_progress", past, uuid4())
+        wrong_state = decision_row("Brücke West", "open", past, USER_ID)
+        wrong_query = decision_row("Rathaus", "in_progress", past, USER_ID)
+        denied = decision_row("Brücke intern", "in_progress", past, USER_ID)
+        rows = [match_mine, match_other, wrong_state, wrong_query, denied]
+        allowed = rows[:-1]
+        params = {"q": "Brücke", "state": "in_progress"}
+        mine = self.render_page({**params, "focus": "mine"}, rows, allowed)
+        overdue = self.render_page({**params, "focus": "overdue"}, rows, allowed)
+
+        for result in (mine, overdue):
+            self.assertContains(result, "4</strong><span>Zugängliche Beschlüsse")
+            self.assertContains(result, "2</strong><span>Überfällige Beschlüsse")
+            self.assertContains(result, "1</strong><span>Mir zugewiesen")
+            self.assertContains(result, 'aria-describedby="decision-shortcut-scope"', count=2)
+            self.assertNotContains(result, "Brücke intern")
+        self.assertContains(mine, "Brücke Nord")
+        self.assertNotContains(mine, "Brücke Süd")
+        self.assertContains(overdue, "Brücke Süd")
