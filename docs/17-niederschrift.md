@@ -6,4 +6,6 @@ Jede Speicherung und Prüfung erzeugt eine unveränderliche Fassung. Gleichzeiti
 
 Die öffentliche Fassung wird separat geschrieben und geprüft. Automatische Übernahme des vollständigen Journals nach öffentlich ist ausgeschlossen. Nur intern kann eine genehmigte öffentliche Fassung veröffentlicht oder zurückgezogen werden. Geschützte Lesekopien und kontrollierte externe Rückgaben enthalten Niederschrift und Fassungen; öffentliche Daten erhalten ausschließlich den ausdrücklich veröffentlichten Text. PDF/DOCX beziehen sich auf konkrete Fassung und verlangen aktuelle Fachrechte.
 
+Ein Link auf eine fehlende oder ungültige Archivfassung zeigt keinen Ersatztext und keine Bearbeitungsaktionen. Öffnen Sie bewusst den aktuellen Stand oder wählen Sie eine vorhandene Archivfassung.
+
 Prüfvermerke sind fachliche Bestätigungen; sie behaupten keine qualifizierte elektronische Signatur. Rechtliche Unterschriften-/Genehmigungserfordernisse müssen vor Betrieb im örtlichen Regelprofil geklärt sein. Wortprotokolle müssen manuell vollständig ausgearbeitet werden, der Entwurf ist kein automatisch erzeugtes Wortprotokoll.
