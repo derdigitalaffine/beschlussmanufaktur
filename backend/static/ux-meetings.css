@@ -13,6 +13,11 @@
 .meeting-worklist .meeting-open:hover { text-decoration:underline; text-underline-offset:.2em; }
 .meeting-worklist .ui-summary { grid-template-columns: repeat(4,minmax(0,1fr)); }
 @media(max-width:680px) {
+ .meeting-worklist { overflow-wrap:anywhere; }
+ .meeting-worklist .upcoming-main { flex:1 1 190px; min-width:0; }
+ .meeting-worklist .meeting-open,
+ .meeting-worklist .ui-tag,
+ .meeting-worklist .ui-button { max-width:100%; min-width:0; white-space:normal; }
  .meeting-worklist .upcoming-meeting { align-items:flex-start; flex-wrap:wrap; gap:.85rem; padding:1.1rem; }
  .meeting-worklist .upcoming-actions { align-items:flex-start; flex-direction:row; flex-wrap:wrap; width:100%; }
  .meeting-worklist .ui-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }

@@ -23,7 +23,7 @@
       <span>{{ next_meeting.starts_at|date:"M Y" }}</span>
     </time>
     <div class="upcoming-main">
-      <span class="ui-kicker">Ihr nächster zugänglicher Termin</span>
+      <span class="ui-kicker">{% if next_meeting_is_live %}Laufende Sitzung{% else %}Ihr nächster zugänglicher Termin{% endif %}</span>
       <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}">{{ next_meeting.title }}</a></h2>
       <p>{{ next_meeting.committee.name }} · <time datetime="{{ next_meeting.starts_at|date:'c' }}">{{ next_meeting.starts_at|date:"H:i" }} Uhr</time>{% if next_meeting.location %} · {{ next_meeting.location }}{% endif %}</p>
     </div>
@@ -33,7 +33,7 @@
     </div>
   </section>
   {% else %}
-  <div class="ui-note">Für diesen Arbeitskontext ist aktuell keine zukünftige, für Sie zugängliche Sitzung vorhanden. Vergangene Sitzungen bleiben über die Suche erreichbar.</div>
+  <div class="ui-note">Für diesen Arbeitskontext ist aktuell keine laufende oder kommende Sitzung zugänglich. Andere Sitzungen bleiben über die Suche erreichbar.</div>
   {% endif %}
 
   <section class="ui-summary" aria-label="Überblick über zugängliche Sitzungen">

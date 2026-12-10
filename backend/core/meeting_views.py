@@ -8,6 +8,7 @@ from django.http import HttpResponse,Http404
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods,require_POST
+from . import meeting_focus
 from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
 from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,paper_markdown,personal_invitation_deliveries
@@ -60,15 +61,22 @@ def index(request):
     query=request.GET.get('q','')[:100].strip()
     requested_state=request.GET.get('state','')[:30]
     state=requested_state if requested_state in MEETING_LIST_STATES else ''
-    accessible=[m for m in Meeting.objects.filter(organization=context.organization).select_related('committee','chair','scribe') if meeting_access(context,'read',m)]
-    now=timezone.now()
+    candidates = (Meeting.objects.filter(organization=context.organization)
+                  .select_related('committee', 'chair', 'scribe')
+                  .annotate(focus_priority=meeting_focus.priority()))
+    accessible = [m for m in candidates if meeting_access(context, 'read', m)]
     counts={key:0 for key in MEETING_LIST_STATES}
     for obj in accessible:
         if obj.state in counts:counts[obj.state]+=1
         obj.ui_status,obj.ui_tone=MEETING_LIST_STATES.get(obj.state,('Weiterer Stand','neutral'))
-    # Vergangene Termine bleiben auffindbar, künftige Sitzungen stehen zuerst.
-    accessible.sort(key=lambda obj: (0, obj.starts_at) if obj.starts_at >= now else (1, -obj.starts_at.timestamp()))
-    next_meeting=next((obj for obj in accessible if obj.starts_at>=now),None)
+        if obj.focus_priority == meeting_focus.LIVE and obj.paused:
+            obj.ui_status = "Sitzung läuft · pausiert"
+    # Same focus as Heute and Mein Arbeitsbereich; inactive rows stay searchable.
+    accessible.sort(key=lambda obj: (
+        obj.focus_priority,
+        -obj.starts_at.timestamp() if obj.focus_priority == meeting_focus.INACTIVE else obj.starts_at.timestamp(),
+    ))
+    next_meeting = next((obj for obj in accessible if obj.focus_priority < meeting_focus.INACTIVE), None)
     rows=[m for m in accessible if (not state or m.state==state) and
           query.casefold() in ' '.join((m.title or '', m.committee.name or '', m.location or '')).casefold()]
     return render(request,'meetings.html',{
@@ -76,7 +84,8 @@ def index(request):
         'query':query,'state':state,'state_filters':[
             {'value':key,'label':label,'count':counts[key]} for key,(label,_) in MEETING_LIST_STATES.items()
         ],'next_meeting':next_meeting,'accessible_count':len(accessible),
-        'upcoming_count':sum(obj.starts_at>=now for obj in accessible),
+        'next_meeting_is_live': bool(next_meeting and next_meeting.focus_priority == meeting_focus.LIVE),
+        'upcoming_count': sum(obj.focus_priority == meeting_focus.UPCOMING for obj in accessible),
     })
 
 @login_required
