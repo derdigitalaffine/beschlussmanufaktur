@@ -6,9 +6,9 @@ Organisationsgrenzen hinweg aus: bestehende Service-Prüfungen entscheiden.
 from datetime import date
 
 from django.conf import settings
-from django.db.models import Case, Q, When
 from django.utils import timezone
 
+from . import meeting_focus
 from .meetings_service import meeting_access
 from .models import Decision, Meeting
 
@@ -19,13 +19,13 @@ def today_tasks(context, user):
     if context is None or settings.SERVER_ROLE == "public":
         return result
 
-    # Fachstatus, nicht geplantes Ende: laufende Sitzungen können länger dauern.
-    # Leserechte gelten danach unverändert für jede einzelne Sitzung.
-    upcoming = Q(starts_at__gte=timezone.now()) & ~Q(state="finished")
+    # Leserechte gelten unverändert für jede einzelne Sitzung.
     meetings = (
-        Meeting.objects.filter(Q(state="live") | upcoming, organization=context.organization)
+        Meeting.objects.filter(organization=context.organization)
         .select_related("committee")
-        .order_by(Case(When(state="live", then=0), default=1), "starts_at", "pk")
+        .annotate(focus_priority=meeting_focus.priority())
+        .filter(focus_priority__lt=meeting_focus.INACTIVE)
+        .order_by("focus_priority", "starts_at", "pk")
     )
     for meeting in meetings.iterator(chunk_size=100):
         if meeting_access(context, "read", meeting):
