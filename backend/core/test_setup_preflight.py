@@ -1,5 +1,6 @@
 """Black-box installer preflight with synthetic config and a stub Docker CLI."""
 import os
+import pty
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +19,7 @@ class SetupPreflightTests(TestCase):
 printf '%s\n' "$*" >> "$BM_TEST_DOCKER_LOG"
 case "$*" in
   'compose version'|info|*' config --quiet') exit 0 ;;
-  'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur')
+  'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur'|'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur-external')
     case "$BM_TEST_SCENARIO" in
       other-failed) echo 'private fixture diagnostic' >&2; exit 1 ;;
       other-present) echo 'fixture-container' ;;
@@ -31,6 +32,14 @@ case "$*" in
       database-only) printf 'protected-db\npublic-db\n' ;;
     esac
     exit 0 ;;
+  *' build')
+    if [[ "$BM_TEST_SCENARIO" == edge-build-failed ]]; then
+      echo 'Caddy frontend fixture build failed' >&2
+      exit 1
+    fi
+    exit 0 ;;
+  *' build '*) exit 0 ;;
+  *' up -d --wait protected-db public-db'|*' manage.py migrate --noinput'|*' up -d --wait --no-build'|*' exec -T '*) exit 0 ;;
   *) exit 99 ;;
 esac
 """)
@@ -84,6 +93,56 @@ esac
                 text = self.launch(scenario, "n")
                 self.assertIn("Erstinstallation ausführen?", text)
                 self.assertIn("Deployment nicht gestartet.", text)
+
+    def test_edge_build_failure_prevents_database_start_and_migrations(self):
+        before = self.config.read_bytes()
+        result = subprocess.run(self.args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": "edge-build-failed"},
+                                input="j\nj\n", text=True, capture_output=True, timeout=15)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FEHLER [Build]", result.stderr)
+        self.assertIn("Caddy frontend fixture build failed", result.stderr)
+        self.assertNotIn("Erstinstallation des Stacks", result.stderr)
+        self.assertNotRegex(self.log.read_text(), r"\b(up|run|migrate|exec|down)\b")
+        self.assertEqual(self.config.read_bytes(), before)
+
+    def test_internal_edge_build_failure_also_precedes_initial_account_setup(self):
+        config = self.config.with_name("internal.env")
+        args = ["bash", "setup.sh", "--stack", "internal", "--env-file", str(config)]
+        made = subprocess.run(args + ["--config-only"], cwd=ROOT, env=self.env,
+                              input="\n\n\nn\nn\n\n", text=True, capture_output=True, timeout=15)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        content = config.read_text().replace("SMTP_HOST=''", "SMTP_HOST='mail.example.invalid'")
+        config.write_text(content + "SMTP_FROM='setup@example.invalid'\n")
+        # The real internal installer deliberately requires a terminal on both
+        # standard streams before it may reach any account-creation operation.
+        master, slave = pty.openpty()
+        try:
+            os.write(master, b"j\nj\n")
+            result = subprocess.run(args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": "edge-build-failed"},
+                                    stdin=slave, stdout=slave, stderr=subprocess.PIPE, text=True, timeout=15)
+        finally:
+            os.close(slave)
+            os.close(master)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FEHLER [Build]", result.stderr)
+        self.assertNotRegex(self.log.read_text(), r"\b(up|run|migrate|exec|bootstrap|down)\b")
+
+    def test_external_setup_starts_only_after_all_service_images_are_built(self):
+        result = subprocess.run(self.args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": "empty"},
+                                input="j\nj\n", text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text().splitlines()
+        steps = [suffix for suffix in (
+            " build", " build backup-tools", " up -d --wait protected-db public-db",
+            " run --rm -T --no-deps protected python manage.py migrate --noinput",
+            " run --rm -T --no-deps public python manage.py migrate --noinput",
+            " up -d --wait --no-build",
+        )]
+        indices = [next(i for i, call in enumerate(calls) if call.endswith(step)) for step in steps]
+        self.assertEqual(indices, sorted(indices))
+        self.assertNotIn("manage.py bootstrap", self.log.read_text())
+        self.assertIn("Bereit: protected", result.stderr)
+        self.assertIn("Bereit: public", result.stderr)
 
     def test_single_profile_never_falls_back_to_partial_installation(self):
         target = self.config.with_name("untouched.env")

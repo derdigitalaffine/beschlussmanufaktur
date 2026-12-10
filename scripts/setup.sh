@@ -561,15 +561,14 @@ else
 fi
 warn "Caddy nutzt im ausgelieferten Caddyfile 'tls internal'. Private Root-CA vor Browserverwendung auf Endgeräten vertrauenswürdig installieren."
 warn "DNS, Firewall, ausgehenden SMTP-Zugang und Port 80/443 auf dem Host kontrollieren."
-confirm "Erstinstallation ausführen? Datenbanken werden angelegt/migriert, Images gebaut." || die "Deployment nicht gestartet."
+confirm "Erstinstallation ausführen? Zuerst werden Images gebaut, danach starten Datenbanken und Migrationen." || die "Deployment nicht gestartet."
 
 CURRENT_STEP="Build"
-say "Baue Anwendung und benötigte Images."
-if [[ "$STACK" == internal ]]; then
-  compose build backend tls-agent backup-tools
-else
-  compose build protected public tls-agent backup-tools
-fi
+say "Baue alle aktiven Dienst-Images einschließlich Web-Eingang und Hintergrunddiensten."
+# Compose baut die aktiven Dienste der Zone; die Liste darf nicht hinter
+# dem Stack zurückbleiben, sonst fällt ein Buildfehler erst nach Migrationen auf.
+compose build || die "Ein Dienst-Image konnte nicht gebaut werden. Das Setup hat noch keine Datenbank gestartet und keine Migration ausgeführt."
+compose build backup-tools || die "Das Sicherungs-Image konnte nicht gebaut werden. Das Setup hat noch keine Datenbank gestartet und keine Migration ausgeführt."
 
 CURRENT_STEP="Datenbank"
 if [[ "$STACK" == internal ]]; then
@@ -586,7 +585,7 @@ else
 fi
 
 CURRENT_STEP="Dienststart"
-compose up -d --wait
+compose up -d --wait --no-build
 
 CURRENT_STEP="Readiness"
 apps=(backend)
