@@ -9,6 +9,13 @@
   --bm-reading-tint: #e8f0f7;
   --bm-reading-divider: #dce5ed;
   --bm-reading-stripe: #f7f9fc;
+  /* Private shell only. Public portal branding and semantic states are separate. */
+  --bm-shell-bg: var(--bm-reading-ink);
+  --bm-shell-text: #f5f8fc;
+  --bm-shell-muted: #c9daeb;
+  --bm-shell-divider: #7899b8;
+  --bm-shell-field: #17496f;
+  --bm-shell-highlight: #a6d100; /* Accent stroke/focus on navy, never white on lime. */
 }
 .topbar .brand .brand-mark {
   display: inline-flex;
