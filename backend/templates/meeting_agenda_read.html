@@ -19,8 +19,14 @@
       </div>
     </div>
   </header>
+  {% if attachments %}
+  <nav class="meeting-section-nav" aria-label="Unterlagen zu diesem TOP">
+    {% if body %}<a class="agenda-tap" href="#top-text">Sachverhalt lesen</a>{% endif %}
+    <a class="agenda-tap" href="#anlagen">{% include 'partials/reading_icon.html' with icon='documents' only %}Anlagen ansehen</a>
+  </nav>
+  {% endif %}
   {% if body %}
-  <section class="ui-panel ui-panel--padded" aria-labelledby="top-docs">
+  <section id="top-text" class="ui-panel ui-panel--padded" aria-labelledby="top-docs">
     <h2 id="top-docs">Unterlage zum Tagesordnungspunkt</h2>
     <div class="markdown agenda-readable">{{ body }}</div>
   </section>
@@ -34,9 +40,9 @@
     </div>
     <div class="markdown agenda-readable">{{ template_body }}</div>
     {% if attachments %}
-    <h3>Anlagen zur Vorlage</h3>
+    <h3 id="anlagen" tabindex="-1">Anlagen zur Vorlage</h3>
     <ul class="agenda-attachments">{% for attachment in attachments %}
-      <li>{% if attachment.url %}<a class="agenda-tap" href="{{ attachment.url }}" aria-label="{{ attachment.name }} herunterladen">{{ attachment.name }}</a>
+      <li>{% if attachment.url %}<a class="agenda-tap" href="{{ attachment.url }}" aria-label="{{ attachment.name }} herunterladen">{% include 'partials/reading_icon.html' with icon='documents' only %}{{ attachment.name }}</a>
       {% else %}{{ attachment.name }} <span class="ui-small">· In dieser Ansicht nicht zum Download verfügbar</span>{% endif %}</li>
     {% endfor %}</ul>
     {% endif %}
