@@ -39,3 +39,30 @@ class ServerBoundaryTests(TestCase):
     def test_role_specific_cookies(self):
         self.assertEqual(settings.SESSION_COOKIE_NAME, f"bm_{settings.SERVER_ROLE}_session")
         self.assertEqual(settings.CSRF_COOKIE_NAME, f"bm_{settings.SERVER_ROLE}_csrf")
+
+    def test_protected_workspace_lists_only_permitted_document_versions(self):
+        if settings.SERVER_ROLE != "protected":
+            self.skipTest("Separate protected-role process required")
+        from django.utils import timezone
+        from .models import ExchangeState, ExternalDocument, Membership, Organization, User
+
+        organization = Organization.objects.create(name="Musterverband", kind="association")
+        member = User.objects.create_user(username="synthetic-reader", email="reader@example.invalid")
+        context = Membership.objects.create(organization=organization, user=member, role="member")
+        ExchangeState.objects.create(channel="protected", revision=1, received_at=timezone.now())
+        visible = ExternalDocument.objects.create(id=uuid4(), organization_id=organization.id,
+            title="Mustervorlage zum Schulweg", number="2026/41", version=7,
+            markdown="Beispiel", permissions={str(context.pk): ["read"]})
+        ExternalDocument.objects.create(id=uuid4(), organization_id=organization.id,
+            title="Unfreigegebene Vorlage zum Schulweg", version=9,
+            markdown="Nicht anzeigen", permissions={})
+        self.client.force_login(member)
+        session = self.client.session
+        session["context_id"] = str(context.pk)
+        session.save()
+        response = self.client.get("/mein-bereich/", {"q": "Schulweg"})
+        self.assertContains(response, visible.title)
+        self.assertContains(response, "2026/41")
+        self.assertContains(response, "Fassung 7")
+        self.assertNotContains(response, "Unfreigegebene Vorlage")
+        self.assertNotContains(response, "Fassung 9")
