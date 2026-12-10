@@ -11,11 +11,31 @@
 </section>
 <section class="card bm-diff-workspace" aria-labelledby="diff-heading">
   <div class="bm-diff-head">
-    <div><span class="bm-sensitive-tag">Dokumentierte Unterschiede</span>
-      <h2 id="diff-heading">Änderungen gegenüber dem Archiv</h2></div>
+    <div><span class="bm-sensitive-tag">Archivvergleich</span>
+      <h2 id="diff-heading">Vorlagentext im Vergleich</h2></div>
     <span class="bm-return-version">Version {{ older.version }} → {{ obj.version }}</span>
   </div>
-  <pre class="bm-document-diff">{{ diff }}</pre>
+  {% if diff %}
+  <pre class="bm-document-diff" tabindex="0" aria-label="Zeilenvergleich: Entfernte Zeilen beginnen mit Minus, hinzugefügte mit Plus">{{ diff }}</pre>
+  {% elif text_available %}
+  <p>Keine Unterschiede in den Textzeilen der Vorlage.</p>
+  {% else %}
+  <p>Für diese Archivfassung fehlt der Vorlagentext. Ein Textvergleich ist nicht möglich.</p>
+  {% endif %}
+  <h3>Betreff und Aktenzeichen</h3>
+  {% if metadata_changes %}
+  <dl>
+    {% for change in metadata_changes %}
+    <dt>{{ change.label }}</dt>
+    <dd><strong>Archivfassung:</strong> {{ change.before|default:"Nicht angegeben" }}<br>
+      <strong>Aktuelle Fassung:</strong> {{ change.after|default:"Nicht angegeben" }}</dd>
+    {% endfor %}
+  </dl>
+  {% elif not missing_metadata %}
+  <p>Betreff und Aktenzeichen sind unverändert.</p>
+  {% endif %}
+  {% if missing_metadata %}<p>Im Archiv nicht erfasst: {{ missing_metadata|join:", " }}.</p>{% endif %}
+  <p class="ui-small">Anlagen, Beratungsfolge und weitere Angaben sind nicht Teil dieses Vergleichs.</p>
   <details class="bm-diff-archive">
     <summary>Vollständigen Archivstand und Integritätsnachweis prüfen</summary>
     <pre>{{ older.snapshot }}</pre>

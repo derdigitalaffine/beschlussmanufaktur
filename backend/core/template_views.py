@@ -165,8 +165,28 @@ def compare(request,template_id,version):
     context=active_context(request);obj=get_object_or_404(Template,pk=template_id)
     if not template_access(context,'read',obj):raise PermissionDenied
     older=get_object_or_404(TemplateVersion,template=obj,version=version)
-    diff='\n'.join(difflib.unified_diff(older.snapshot['markdown'].splitlines(),obj.markdown.splitlines(),fromfile=f'Version {version}',tofile=f'Version {obj.version}',lineterm=''))
-    return render(request,'template_compare.html',{'context':context,'obj':obj,'older':older,'diff':diff})
+    snapshot = older.snapshot if isinstance(older.snapshot, dict) else {}
+    archived_text = snapshot.get('markdown')
+    text_available = isinstance(archived_text, str)
+    diff = '\n'.join(difflib.unified_diff(
+        archived_text.splitlines(), obj.markdown.splitlines(),
+        fromfile=f'Fassung {older.version}', tofile=f'Fassung {obj.version}', lineterm='',
+    )) if text_available else ''
+    metadata_changes = []
+    missing_metadata = []
+    for field, label in (('subject', 'Betreff'), ('reference', 'Aktenzeichen')):
+        before = snapshot.get(field)
+        after = getattr(obj, field)
+        if not isinstance(before, str):
+            missing_metadata.append(label)
+        elif before != after:
+            metadata_changes.append({'label': label, 'before': before, 'after': after})
+    return render(request, 'template_compare.html', {
+        'context': context, 'obj': obj, 'older': older, 'diff': diff,
+        'text_available': text_available, 'metadata_changes': metadata_changes,
+        'missing_metadata': missing_metadata,
+    })
+
 
 @login_required
 @require_POST

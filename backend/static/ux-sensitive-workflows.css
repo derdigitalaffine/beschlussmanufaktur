@@ -229,6 +229,7 @@
 .bm-private-ui #inhalt .bm-document-action a{display:flex}
 .bm-private-ui #inhalt .bm-diff-workspace{padding:clamp(1.2rem,3vw,2.5rem)}
 .bm-private-ui #inhalt .bm-diff-head h2{font-size:1.4rem;margin:.65rem 0 1.3rem}
+.bm-private-ui #inhalt .bm-diff-workspace dd{overflow-wrap:anywhere;margin:0 0 .9rem}
 .bm-private-ui #inhalt .bm-document-diff{
   margin:0;background:#172d35;border:1px solid #355257;
   border-radius:13px;color:#e7f4eb;line-height:1.68;
