@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET,require_POST
 from .models import MeetingInvitation,InvitationDelivery,ReplicaAsset
 from .permissions import active_context
-from .meetings_service import meeting_access
+from .meetings_service import meeting_access, personal_invitation_deliveries
 from .invitation_packets import packet,calendar
 
 @login_required
@@ -40,6 +40,11 @@ def download(request,invitation_id,format):
 @login_required
 @require_POST
 def seen(request,delivery_id):
-    delivery=get_object_or_404(InvitationDelivery,pk=delivery_id,user=request.user)
-    if not meeting_access(active_context(request),'read',delivery.invitation.meeting):raise PermissionDenied
-    delivery.seen_at=timezone.now();delivery.save(update_fields=['seen_at']);return redirect('meeting_detail',meeting_id=delivery.invitation.meeting_id)
+    context = active_context(request)
+    deliveries = personal_invitation_deliveries(context, request.user)
+    delivery = get_object_or_404(deliveries.select_related('invitation__meeting'), pk=delivery_id)
+    if not meeting_access(context, 'read', delivery.invitation.meeting):
+        raise PermissionDenied
+    # Repeated POSTs leave the first technical acknowledgement intact.
+    deliveries.filter(pk=delivery.pk, seen_at__isnull=True).update(seen_at=timezone.now())
+    return redirect('meeting_detail', meeting_id=delivery.invitation.meeting_id)

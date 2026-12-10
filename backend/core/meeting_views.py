@@ -8,9 +8,9 @@ from django.http import HttpResponse,Http404
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods,require_POST
-from .models import Meeting,AgendaItem,MeetingInvitation,InvitationDelivery,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
+from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
-from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,paper_markdown
+from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,paper_markdown,personal_invitation_deliveries
 from .templates_service import template_access
 from .document_export import export
 
@@ -107,7 +107,9 @@ def detail(request,meeting_id):
     context=active_context(request);obj=get_object_or_404(Meeting,pk=meeting_id)
     if not meeting_access(context,'read',obj):raise PermissionDenied
     data=meeting_snapshot(obj,context)
-    deliveries=InvitationDelivery.objects.filter(invitation__meeting=obj,user=request.user).select_related('invitation').order_by('-invitation__revision')
+    deliveries = personal_invitation_deliveries(context, request.user).filter(
+        invitation__meeting=obj,
+    ).select_related('invitation').order_by('-invitation__revision')
     from .member_views import remember
     remember(context,'meeting',obj.pk)
     obj.ui_status,obj.ui_tone=MEETING_LIST_STATES.get(obj.state,('Weiterer Sitzungsstand','neutral'))

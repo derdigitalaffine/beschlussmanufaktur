@@ -75,13 +75,13 @@ class MeetingDetailUITests(SimpleTestCase):
             patch("core.meeting_views.get_object_or_404", return_value=obj),
             patch("core.meeting_views.meeting_access", return_value=True),
             patch("core.meeting_views.meeting_snapshot", return_value=SimpleNamespace(items=[])),
-            patch("core.meeting_views.InvitationDelivery.objects.filter") as deliveries,
+            patch("core.meeting_views.personal_invitation_deliveries") as deliveries,
             patch("core.meeting_views.MeetingAmendment.objects.filter", return_value=[]),
             patch("core.meeting_views.Membership.objects.filter") as members,
             patch("core.member_views.remember"),
             patch("core.meeting_views.render") as rendered,
         ):
-            deliveries.return_value.select_related.return_value.order_by.return_value = []
+            deliveries.return_value.filter.return_value.select_related.return_value.order_by.return_value = []
             members.return_value.select_related.return_value = []
             detail(request, obj.pk)
             info = rendered.call_args.args[2]
