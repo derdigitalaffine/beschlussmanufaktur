@@ -26,6 +26,13 @@ def meeting_access(context,action,obj):
     return bool(guest and (action in ('read','export') or action=='private' and guest.private))
 
 
+def personal_invitation_deliveries(context, user):
+    """The preselected recipient context, not every role of the same account."""
+    if context is None:
+        return InvitationDelivery.objects.none()
+    return InvitationDelivery.objects.filter(user=user, snapshot__context_id=str(context.pk))
+
+
 def lock_meeting(context,meeting_id,action,version):
     obj=Meeting.objects.select_for_update(of=('self',)).select_related('organization','committee','chair','scribe','room').get(pk=meeting_id)
     if not meeting_access(context,action,obj):raise PermissionDenied
