@@ -390,13 +390,16 @@ if (( ! CHECK_ONLY )); then
     chmod 600 "$TMP_ENV"
     write_env BM_SETUP_STACK "$STACK"
     write_env HTTP_PORT 80
-    write_env HTTPS_PORT 443
 
     if [[ "$STACK" == internal ]]; then
       prompt site "DNS-/Host-Name des internen Fachsystems (ohne Schema)" "localhost"
       require_hostname SITE_ADDRESS "$site"
-      prompt port "Externer HTTPS-Port" "443"
-      [[ "$port" =~ ^[0-9]+$ ]] && (( port>=1 && port<=65535 )) || die "Ungültiger HTTPS-Port."
+      prompt port "HTTPS-Port am Host (Browserzugriff)" "443"
+      [[ "$port" =~ ^[0-9]{1,5}$ ]] || die "Ungültiger HTTPS-Port."
+      # A leading zero is a decimal port spelling, never Bash's octal notation.
+      port=$((10#$port))
+      (( port>=1 && port<=65535 )) || die "Ungültiger HTTPS-Port."
+      (( port!=80 )) || die "HTTPS-Port 80 kollidiert mit dem bereits vorgesehenen HTTP-Port. Bitte einen anderen HTTPS-Port wählen."
       origin="https://$site"
       if [[ "$port" != 443 ]]; then origin="$origin:$port"; fi
       write_env SITE_ADDRESS "$site"
@@ -409,6 +412,7 @@ if (( ! CHECK_ONLY )); then
       write_env DATA_ENCRYPTION_KEY "$(fernet_token)"
       write_env TLS_INTERNAL_AGENT_KEY "$(random_token)"
     else
+      write_env HTTPS_PORT 443
       prompt protected "Hostname des geschützten Mandatsträgerportals" "gremien.localhost"
       prompt public "Hostname des öffentlichen Bürgerportals" "info.localhost"
       require_hostname PROTECTED_HOST "$protected"
