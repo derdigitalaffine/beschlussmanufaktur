@@ -69,12 +69,31 @@ class RegistryUITests(SimpleTestCase):
             "keine", "Körperschaft und Hauptzuordnung",
         ):
             self.assertIn(text, html)
-        self.assertIn(str(record.pk), html)
-        self.assertIn(str(mandate.pk), html)
-        self.assertIn(str(relation.pk), html)
+        for kind, obj in (("record", record), ("mandate", mandate)):
+            url = reverse("registry_edit", args=[kind, obj.pk])
+            self.assertEqual(html.count(f'href="{url}"'), 1)
+        self.assertIn(f'href="{reverse("relation_edit", args=[relation.pk])}"', html)
+        self.assertIn('aria-label="Bauausschuss · Gremium · gültig ab 01.01.2023 · historisch archiviert"', html)
+        self.assertIn('aria-label="Person Beispiel · Gemeinderat · Mitglied · Beginn 01.01.2024"', html)
+        self.assertIn('aria-label="Beziehung bearbeiten: Zweckverband Beispiel"', html)
+        self.assertIn('<time datetime="2025-12-31">31.12.2025</time>', html)
         self.assertIn('name="mode"', html)
         self.assertIn('name="csrfmiddlewaretoken"', html)
         self.assertIn('id="beziehungen"', html)
+
+    def test_same_person_mandate_links_are_distinguishable_and_labels_are_escaped(self):
+        user = SimpleNamespace(get_full_name=lambda: 'Alex "Beispiel" & Co.', email="unused@example.invalid")
+        shared = dict(user=user, function="Mitglied", person=None, faction=None,
+                      ends_on=None, substitutes_for=None, archived=False)
+        first = SimpleNamespace(pk=uuid4(), committee="Gemeinderat", starts_on=date(2024, 1, 1), **shared)
+        second = SimpleNamespace(pk=uuid4(), committee="Bauausschuss", starts_on=date(2025, 6, 1), **shared)
+        html = self.render_registry(mandates=[first, second])
+        for obj, starts in ((first, "01.01.2024"), (second, "01.06.2025")):
+            url = reverse("registry_edit", args=["mandate", obj.pk])
+            self.assertEqual(html.count(f'href="{url}"'), 1)
+            expected = f'aria-label="Alex &quot;Beispiel&quot; &amp; Co. · {obj.committee} · Mitglied · Beginn {starts}"'
+            self.assertIn(expected, html)
+        self.assertNotIn("unused@example.invalid", html)
 
     def test_empty_states_still_offer_create_actions_and_relation_form(self):
         html = self.render_registry()
