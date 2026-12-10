@@ -78,6 +78,8 @@ jobs:
           docker compose -f compose.external.yaml build caddy
           bash tests/tls_agent_smoke.sh
           bash tests/backup_restore_smoke.sh
+      - name: Restore both external portal roles on isolated CI targets
+        run: bash tests/backup_external_restore_smoke.sh
 
   offline-browser:
     runs-on: ubuntu-latest
