@@ -1,5 +1,5 @@
 import io,hashlib
-from datetime import UTC
+from datetime import UTC,date
 from django.core.exceptions import PermissionDenied,ValidationError
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -59,14 +59,48 @@ def packet_parts(data):
             when += " Uhr"
     except (TypeError, ValueError, OverflowError):
         pass  # Least transform older copies without reliable timezone metadata.
-    parts = [("h2", "Einladung"), ("p", data["committee"]),
-             ("p", f"Termin: {when}"), ("p", f"Ort: {data['location']}"),
-             ("h2", "Tagesordnung")]
-    for index, item in enumerate(data["items"], 1):
-        visibility = "öffentlich" if item["public"] else "nichtöffentlich"
-        parts.append(("internal_link", (f"bm-top-{index}", f"TOP {item['position']} · {item['title']} ({visibility})")))
-        if item.get("template"):
-            parts.append(("internal_link", (f"bm-paper-{index}", f"Vorlage zu TOP {item['position']} · {item['template']['subject']}")))
+    letter = data.get("letter")
+    if letter:
+        date_label = date.fromisoformat(letter["issued_on"]).strftime("%d.%m.%Y")
+        subject = "Einladung zur Sitzung" if letter["revision"] == 1 else "Einladung zur Sitzung · aktualisierte Fassung"
+        parts = [
+            ("h2", subject),
+            ("p", f"{data['organization']} · {data['committee']}"),
+            ("p", f"Ausgestellt am {date_label} · Fassung {letter['revision']}"),
+            ("p", "Guten Tag,"),
+            ("p", f"hiermit lade ich Sie zur folgenden Sitzung ein: {data['title']}."),
+            ("p", f"Termin: {when}"),
+            ("p", f"Sitzungsort: {data['location']}"),
+            ("p", "Die Tagesordnung ist Bestandteil dieses Anschreibens."),
+        ]
+        if letter["shortened"]:
+            parts.append(("h3", "Hinweis zur verkürzten Einladungsfrist"))
+            parts.append(("p", "Wegen Dringlichkeit wird die Einladungsfrist verkürzt (§ 34 Abs. 3 GemO Rheinland-Pfalz)."))
+        parts.append(("p", "Mit freundlichen Grüßen"))
+        if letter["chair_name"]:
+            parts.append(("p", letter["chair_name"]))
+        parts.append(("p", "Vorsitz des Gremiums"))
+        parts.append(("h2", "Tagesordnung"))
+    else:
+        # A legacy snapshot never gains a new date, signatory or urgency statement.
+        parts = [("h2", "Einladung"), ("p", data["committee"]),
+                 ("p", f"Termin: {when}"), ("p", f"Ort: {data['location']}"),
+                 ("h2", "Tagesordnung")]
+    indexed = list(enumerate(data["items"], 1))
+    groups = ((True, "Öffentlicher Teil"), (False, "Nichtöffentlicher Teil")) if letter else ((None, ""),)
+    for visibility, heading in groups:
+        items = [(index, item) for index, item in indexed if visibility is None or item["public"] == visibility]
+        if not items:
+            continue
+        if heading:
+            parts.append(("h3", heading))
+        for index, item in items:
+            label = f"TOP {item['position']} · {item['title']}"
+            if not letter:
+                label += " (öffentlich)" if item["public"] else " (nichtöffentlich)"
+            parts.append(("internal_link", (f"bm-top-{index}", label)))
+            if item.get("template"):
+                parts.append(("internal_link", (f"bm-paper-{index}", f"Vorlage zu TOP {item['position']} · {item['template']['subject']}")))
     for index, item in enumerate(data["items"], 1):
         parts.append(("internal_heading", (f"bm-top-{index}", f"TOP {item['position']} · {item['title']}")))
         parts.extend(blocks(item["markdown"]))
