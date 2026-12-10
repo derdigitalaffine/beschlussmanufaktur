@@ -70,10 +70,12 @@
       {% if can_plan %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">TOP hinzufügen</a>{% endif %}
     </div>
     {% if data.items %}
+    {% for group in agenda_groups %}
+    <h3 class="ui-item-title">{{ group.title }}</h3>
     <ol class="ui-list meeting-agenda-list">
-      {% for item in data.items %}
+      {% for item in group.items %}
       <li class="ui-item">
-        <div class="agenda-position"><span class="visually-hidden">Tagesordnungspunkt </span>{{ item.position }}</div>
+        <div class="agenda-position" aria-hidden="true">{{ item.display_number }}</div>
         <div class="ui-item-main">
           <div class="agenda-tags">
             {% if item.parent %}<span class="ui-tag">Unterpunkt</span>{% endif %}
@@ -83,15 +85,16 @@
             <span class="ui-tag" data-tone="attention">Nichtöffentlich</span>
             {% endif %}
           </div>
-          <h3 class="ui-item-title"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}">{{ item.title }}</a></h3>
+          <h4 class="ui-item-title"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}"><span class="visually-hidden">{{ item.display_label }} · </span>{{ item.title }}</a></h4>
           {% if item.template %}
           <p class="ui-item-note"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage"><strong>Vorlage öffnen:</strong> {% if item.template.number %}{{ item.template.number }} · {% endif %}{{ item.template.subject }} · Fassung {{ item.template.version }}</a></p>
           {% endif %}
         </div>
-        {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.position }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
+        {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="Bearbeiten: {{ item.display_label }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
       </li>
       {% endfor %}
     </ol>
+    {% endfor %}
     {% else %}
     <div class="ui-empty">
       <h3>Noch keine Tagesordnung</h3>

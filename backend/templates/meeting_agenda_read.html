@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}TOP {{ item.position }} · {{ item.title }} · Beschlussmanufaktur{% endblock %}
+{% block title %}{{ data.display_label }} · {{ item.title }} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-meeting-detail.css' %}">{% endblock %}
 {% block content %}
 <div class="workpage meeting-detail agenda-reader">
@@ -9,7 +9,7 @@
     {% if obj.state == "live" %}<a class="ui-back agenda-tap" href="{% url 'live_workspace' obj.pk %}">Zur Live-Sitzung</a>{% endif %}
     <div class="ui-hero">
       <div>
-        <span class="ui-kicker">{{ obj.title }} · TOP {{ item.position }}</span>
+        <span class="ui-kicker">{{ obj.title }} · {{ data.display_label }}</span>
         <h1>{{ item.title }}</h1>
         {% if item.public %}<span class="ui-tag" data-tone="success">Öffentlich</span>{% else %}<span class="ui-tag" data-tone="attention">Nichtöffentlich</span>{% endif %}
       </div>

@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.db.models import Max
 from django.views.decorators.http import require_http_methods,require_POST
 from . import meeting_focus
+from .agenda_numbering import agenda_numbers, grouped_agenda
 from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
 from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,invitation_letter,invitation_notice,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
@@ -51,7 +52,7 @@ class AgendaForm(forms.ModelForm):
     class Meta:
         model=AgendaItem
         fields=['position','parent','title','public_title','public','template','markdown','estimated_minutes','removed']
-        labels={'position':'Reihenfolge','parent':'Unterpunkt zu','title':'Interner / öffentlicher Betreff','public_title':'Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP','public':'Öffentlicher Teil','template':'Bereitgestellte Vorlage','markdown':'Weitere Sitzungsunterlage (Markdown)','estimated_minutes':'Geplante Minuten','removed':'Im Entwurf entfernen'}
+        labels={'position':'Reihenfolge innerhalb des Sitzungsteils','parent':'Unterpunkt zu','title':'Interner / öffentlicher Betreff','public_title':'Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP','public':'Öffentlicher Teil','template':'Bereitgestellte Vorlage','markdown':'Weitere Sitzungsunterlage (Markdown)','estimated_minutes':'Geplante Minuten','removed':'Im Entwurf entfernen'}
     def __init__(self,*args,meeting,context,**kwargs):
         super().__init__(*args,**kwargs);self.instance.meeting=meeting;self.instance.proposed_by=context.user
         self.fields['parent'].queryset=AgendaItem.objects.filter(meeting=meeting,removed=False).exclude(pk=self.instance.pk)
@@ -130,6 +131,7 @@ def detail(request,meeting_id):
     context=active_context(request);obj=get_object_or_404(Meeting,pk=meeting_id)
     if not meeting_access(context,'read',obj):raise PermissionDenied
     data=meeting_snapshot(obj,context)
+    groups=grouped_agenda(data['items'])
     deliveries = personal_invitation_deliveries(context, request.user).filter(
         invitation__meeting=obj,
     ).select_related('invitation').order_by('-invitation__revision')
@@ -141,7 +143,7 @@ def detail(request,meeting_id):
     can_chair=settings.SERVER_ROLE=='internal' and meeting_access(context,'chair',obj)
     amendments=MeetingAmendment.objects.filter(meeting=obj) if meeting_access(context,'plan',obj) or meeting_access(context,'chair',obj) else []
     return render(request,'meeting_detail.html',{
-        'context':context,'obj':obj,'data':data,
+        'context':context,'obj':obj,'data':data,'agenda_groups':groups,
         'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
         'participants':obj.roster.select_related('substitutes_for').order_by('name', 'id')
@@ -161,6 +163,10 @@ def agenda_read(request, meeting_id, item_id):
         items = items.filter(public=True)
     item = get_object_or_404(items, pk=item_id)
     data = agenda_item_snapshot(item, context)
+    numbering=agenda_numbers(items.values("id", "public", "position")).get(str(item.pk))
+    if numbering is None:
+        raise Http404
+    data.update(numbering)
     template = data["template"]
     can_export = bool(settings.SERVER_ROLE == "internal" and template and item.template_id
                       and template["id"] == str(item.template_id)
@@ -226,7 +232,10 @@ def invite(request,meeting_id):
     now = timezone.now()
     days, required = invitation_notice(obj, now)
     revision = (obj.invitations.aggregate(n=Max("revision"))["n"] or 0) + 1
-    items = obj.items.filter(removed=False).only("public", "position", "title")
+    items = list(obj.items.filter(removed=False).only("public", "position", "title"))
+    labels = agenda_numbers(items)
+    for item in items:
+        item.display_label = labels[str(item.pk)]["display_label"]
     return render(request, "meeting_invite.html", {
         "context": context, "form": form, "obj": obj,
         "public_items": [item for item in items if item.public],
@@ -241,7 +250,7 @@ class AmendmentForm(forms.Form):
     title=forms.CharField(label='Neuer / berichtigter Titel',max_length=300,required=False)
     public_title=forms.CharField(label='Unverfänglicher Bekanntmachungstitel',max_length=300,required=False)
     public=forms.BooleanField(label='Öffentlicher Gegenstand',required=False)
-    position=forms.IntegerField(label='Reihenfolge neuer TOP',min_value=1,required=False)
+    position=forms.IntegerField(label='Reihenfolge des neuen TOPs im Sitzungsteil',min_value=1,required=False)
     markdown=forms.CharField(label='Unterlage zu neuem Gegenstand',max_length=100000,required=False,widget=forms.Textarea)
     item=forms.ModelChoiceField(label='Betroffener TOP',queryset=AgendaItem.objects.none(),required=False)
     template=forms.ModelChoiceField(label='Zusätzliche Vorlagenfassung',queryset=Template.objects.none(),required=False)

@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from .models import Meeting,AgendaItem,MeetingInvitation,InvitationDelivery,MeetingGuest,ExternalDocument
 from .meetings_service import meeting_access,meeting_snapshot
+from .agenda_numbering import display_label, grouped_agenda
 
 MEETING_FIELDS=['id','organization_id','committee_id','title','starts_at','ends_at','room_id','location','chair_id','scribe_id','created_by_id','state','paused','version','rules','statutory_count','invitation_days','proposal_deadline','release_deadline','public_notice','public_enabled','leading_server','permission_snapshot','authority_base']
 ITEM_FIELDS=['id','meeting_id','parent_id','position','title','public_title','public','markdown','estimated_minutes','proposed_by_id','removed','frozen_template']
@@ -85,12 +86,21 @@ def public_meetings(org_ids):
         invitation=obj.invitations.order_by('-revision').first()
         if not invitation:continue
         data=invitation.snapshot
-        titles={str(i.pk):(i.title if i.public else i.public_title) for i in obj.items.filter(removed=False)}
-        text=f"{obj.public_notice}\n\nTermin: {data['starts_at']}\n\nOrt: {data['location']}\n\n## Öffentliche Tagesordnung\n\n"
-        for item in data['items']:
-            # Private original titles/content never enter the public record.
-            title=item['title'] if item['public'] else titles.get(item['id'],'Nichtöffentliche Angelegenheit')
-            text+=f"- {item['position']}. {title}\n"
+        safe_titles={str(i.pk):i.public_title for i in obj.items.filter(removed=False).only("public_title")
+                     if i.public_title.strip()}
+        text=f"{obj.public_notice}\n\nTermin: {data['starts_at']}\n\nOrt: {data['location']}\n\n"
+        items=data['items']
+        modern=any('display_label' in item for item in items)
+        groups=grouped_agenda(items) if modern else [{'title':'Öffentliche Tagesordnung','items':items}]
+        for group in groups:
+            text+=f"## {group['title']}\n\n"
+            for item in group['items']:
+                # Private original titles/content never enter the public record.
+                title=item['title'] if item['public'] else safe_titles.get(item['id'],'Nichtöffentliche Angelegenheit')
+                label=display_label(item) if modern else f"{item['position']}."
+                text+=f"- {label} {title}\n"
+            if modern:
+                text+="\n"
         rows.append({'id':str(obj.pk),'organization_id':str(obj.organization_id),'kind':'meeting','title':data['title'],'body':text,'version':invitation.revision,'attachments':[],'metadata':{'starts_at':data['starts_at'],'ends_at':data['ends_at'],'location':data['location'],'committee_id':str(obj.committee_id)}})
     return rows
 
