@@ -6,6 +6,14 @@ Voraussetzungen: Linux, Docker Engine mit Compose v2, DNS/Hostauflösung für di
 
 Das Repository bietet für den **Entwicklungsstand** einen interaktiven, wiederholbar prüfbaren Einstieg. Beide Compose-Zonen werden auf **getrennten Linux-Hosts** eingerichtet; der interne Host darf nicht versehentlich das öffentliche Frontend beherbergen. Docker Engine, Docker Compose v2 und Python 3 müssen auf dem Linux-Host bereits installiert sein. Das Skript installiert keine Systempakete, verändert keine Firewall und löscht keine Volumes.
 
+| Auswahl | Was wird eingerichtet? | Wo ausführen? |
+| --- | --- | --- |
+| `internal` | Nur das Fachsystem einschließlich einmaliger Anlage des ersten Verwaltungskontos | Auf dem internen Host |
+| `external` | Geschütztes Mandatsträgerportal und öffentliche Bürgerinformation; kein lokales Einrichtungskonto | Auf einem separaten externen Host |
+| `single` | Geplantes Komplettprofil für alle drei Rollen | [Noch nicht verfügbar](#einzelserver-stand-und-abnahme) |
+
+**Nur ein Host vorhanden?** Für ein internes Fachsystem kann `internal` allein eingesetzt werden. Für alle drei Rollen ist das kein Ersatz für das ausstehende Einzelserver-Profil. Beide aktuellen Stacks nicht auf demselben Docker-Host starten.
+
 ```bash
 # Auf dem internen Host, aus dem Wurzelverzeichnis des Repositorys:
 bash setup.sh --stack internal
@@ -28,7 +36,7 @@ Der Assistent fragt die für den jeweiligen Host nötigen Domains, den SMTP-Tran
 
 Nach Bestätigung baut der Assistent die vorhandenen Compose-Images, startet die getrennten Datenbanken und führt die Django-Migrationen aus. **Das erste persönliche Verwaltungskonto und der zugehörige Verwaltungsverbund werden direkt im geführten Setup angelegt (nur im internen Modus).** Hierfür fragt das vorhandene Django-Bootstrap E-Mail-Adresse, Namen des Verwaltungsverbunds, ein selbst gewähltes Passwort und die Passwortbestätigung ab. Die Passworteingabe erfolgt verdeckt am interaktiven Terminal direkt im Docker-Container. Das Setup übergibt **kein** Passwort als Prozessargument, speichert es nicht in `.env` und legt keine Standardzugangsdaten an. Django prüft das Passwort gemäß seinen Passwortvalidierungsregeln und erstellt die Organisationsverwaltungsrolle mit geprüftem Anfangskontext.
 
-Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden: `bash setup.sh --stack internal --initial-user-only`. Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Anschließend werden Web-, Hintergrund- und Caddy-Dienste gestartet und die internen Readiness-Endpunkte geprüft. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
+Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden: `bash setup.sh --stack internal --initial-user-only`. Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Der Konto-Nachholmodus startet keine Web-, Hintergrund- oder Caddy-Dienste. Wenn nach abgebrochenem Setup bisher nur die interne Datenbank läuft, setzen Sie die Erstinstallation mit dem regulären `--stack internal` fort. Dieser erkennt das vorhandene Konto, legt kein zweites an und startet die übrigen Dienste. Sind Anwendungskontainer bereits vorhanden, verwenden Sie stattdessen die Betriebsdiagnose unten. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
 
 **Datenaustausch:** Es genügt nicht, auf beiden Hosts unabhängig zufällige Werte zu erzeugen. `EXCHANGE_SOURCE` (UUID), `EXCHANGE_PROTECTED_KEY` und `EXCHANGE_PUBLIC_KEY` müssen zwischen dem internen und dem externen Host übereinstimmen. Konfigurieren Sie zunächst die interne Seite; übertragen Sie UUID und Schlüssel ausschließlich über einen gesicherten Administrationskanal und geben Sie sie beim externen Setup verdeckt ein. Der interne Host benötigt die zwei HTTPS-Portal-Origins; bei lokaler Caddy-CA muss das **öffentliche** Root-PEM sicher auf den internen Host übertragen und für die Transfer-TLS-Prüfung im Dateienvolume bereitgestellt werden. `EXCHANGE_CA_FILE` muss auf den Containerpfad zeigen. **Keine** TLS-Prüfung deaktivieren, kein privates CA-Schlüsselmaterial übermitteln. Vor den ersten echten Transfers müssen Körperschaft, Rollen, Bereitstellungsfreigaben und die erforderliche Rückrichtung im Fachsystem kontrolliert werden. Ohne aktivierten Datenaustausch funktionieren die externen Portale nicht als vollständiges Gremiensystem.
 
@@ -50,7 +58,22 @@ docker compose --env-file .env -f compose.external.yaml ps
 
 Fehlgeschlagene Anmeldungen nicht durch Loggen von SMTP-Passwörtern, Einmalcodes oder `.env` untersuchen. Für einen kontrollierten Rückweg vor Änderungen eine bestätigte und isoliert wiederhergestellte Sicherung anfertigen; ein Downgrade eines Containerimages allein setzt migrierte Daten nicht zurück.
 
-## Intern / Einzelserver
+## Einzelserver: Stand und Abnahme
+
+Das Komplettprofil auf einem physischen Linux-Host ist entschieden, aber nicht Teil des heutigen Installers ([#109 Umsetzung](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/109), [#110 Gesamtabnahme](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/110)). Drei logisch getrennte Dienste auf einem Host sind keine physische Trennung. Die verbindliche Freigabe und das Wiederherstellungskonzept bleiben in [#48](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/48) offen.
+
+Für den späteren Nachweis einen **wegwerfbaren Linux-Testhost**, fiktive Daten, Testpostfach und eigene Test-Origins verwenden. Kein Produktionssystem, keine dauerhafte Testinstallation und keine vorhandenen Volumes für Experimente verwenden. Pro Lauf Commit, Compose-Version und bereinigte Testergebnisse dokumentieren; keine Zugangsdaten, Einmalcodes oder privaten Schlüssel in Ausgaben aufnehmen.
+
+| Prüfschritt | Erfolgskriterium |
+| --- | --- |
+| Vorbereitung und Wiederanlauf | Konfiguration im Prüfmodus anlegen und prüfen, ohne Dienste zu starten. Nach Abbruch ist ein kontrollierter Wiederanlauf möglich, ohne Schlüssel zu überschreiben oder ein zweites Konto anzulegen. |
+| Rollen und HTTPS | Drei getrennte Origins, Datenbanken, Dateien und Anmeldekontexte; nur der vorgesehene interne Netzzugang darf das Fachsystem erreichen. Vertrauenswürdige HTTPS-Verbindungen und echte Anmeldung mit E-Mail-Code nachweisen. |
+| Fachablauf | Fiktive Schulweg-Vorlage intern erstellen, geschützt bereitstellen und nur den ausdrücklich freigegebenen Text öffentlich lesen. Interne Anlagen bleiben nichtöffentlich. Ausstehende Rückgabe erfassen. |
+| Wiederherstellung | Isoliert und auf frischem Ziel alle drei Datenbanken, freigegebene und geschützte Dateien, TLS-Zustand und ausstehende Austauschereignisse wiederherstellen und prüfen. Erst danach kontrolliert freigeben. |
+
+Compose-Validierung und Container-Readiness allein bestehen diese Abnahme nicht. Bis sie vorliegt, keine Produktiv- oder Restore-Freigabe behaupten.
+
+## Internes Fachsystem (kein Komplettprofil)
 
 1. Repository klonen und `.env.example` nach `.env` kopieren.
 2. `DJANGO_SECRET_KEY` mit mindestens 50 zufälligen Zeichen und `POSTGRES_PASSWORD` setzen. Zum Generieren separat `python -c "import secrets; print(secrets.token_urlsafe(64))"` verwenden. Werte nicht committen.

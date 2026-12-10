@@ -84,3 +84,25 @@ esac
                 text = self.launch(scenario, "n")
                 self.assertIn("Erstinstallation ausführen?", text)
                 self.assertIn("Deployment nicht gestartet.", text)
+
+    def test_single_profile_never_falls_back_to_partial_installation(self):
+        target = self.config.with_name("untouched.env")
+        for flags in ([], ["--check"], ["--config-only"]):
+            with self.subTest(flags=flags):
+                rejected = subprocess.run(
+                    ["bash", "setup.sh", "--stack", "single", "--env-file", str(target), *flags],
+                    cwd=ROOT, env=self.env, input="", text=True, capture_output=True, timeout=15,
+                )
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("Einzelserver-Profil (--stack single) ist noch nicht verfügbar", rejected.stderr)
+                self.assertIn("installiert nur das Fachsystem", rejected.stderr)
+                self.assertNotIn("Erstinstallation ausführen?", rejected.stderr)
+                self.assertFalse(target.exists())
+                self.assertFalse(self.log.exists())
+
+    def test_help_names_the_supported_zones_and_single_host_limit(self):
+        out = subprocess.run(["bash", "setup.sh", "--help"], cwd=ROOT, env=self.env,
+                             text=True, capture_output=True, timeout=15, check=True).stdout
+        self.assertIn("internal = nur internes Fachsystem", out)
+        self.assertIn("Einzelserver-Profil (single) ist noch nicht verfügbar", out)
+        self.assertFalse(self.log.exists())

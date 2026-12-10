@@ -19,7 +19,7 @@ bash setup.sh --stack internal --check  # bestehende private .env prüfen, ohne 
 bash setup.sh --stack internal --initial-user-only  # erstes Konto nach unterbrochenem Setup nachholen
 ```
 
-Der Assistent führt durch Domain-, SMTP-, Schlüssel- und optionale Backup-/Transferkonfiguration, initialisiert Datenbank und erstes Verwaltungskonto nur intern, startet die Compose-Dienste und prüft deren Bereitschaft. **Keine automatische Produktivfreigabe, kein unbeaufsichtigtes Upgrade und kein Restore.** Beide Stacks gehören auf getrennte Hosts. Details, Voraussetzungen und Sicherheitsgrenzen: [Geführte Erstinstallation](docs/12-installation.md#geführte-erstinstallation-bash-setup).
+Der Assistent führt durch Domain-, SMTP-, Schlüssel- und optionale Backup-/Transferkonfiguration, initialisiert Datenbank und erstes Verwaltungskonto nur intern, startet die Compose-Dienste und prüft deren Bereitschaft. **Keine automatische Produktivfreigabe, kein unbeaufsichtigtes Upgrade und kein Restore.** `internal` startet nur das Fachsystem; das geschützte und das öffentliche Portal laufen mit `external` auf einem **anderen Host**. Der vollständige Einzelserver-Bootstrap ist [noch nicht verfügbar](docs/12-installation.md#einzelserver-stand-und-abnahme). Details, Voraussetzungen und Sicherheitsgrenzen: [Geführte Erstinstallation](docs/12-installation.md#geführte-erstinstallation-bash-setup).
 
 Die [Installationsanleitung](docs/12-installation.md) beschreibt zusätzlich die manuellen Einrichtungsschritte mit Docker Compose, SMTP und Caddys lokaler CA. Für Backendtests siehe [Entwicklung](docs/11-implementierungsstand.md#entwicklung). Änderungen erfolgen immer über einen Pull Request mit anschließendem Merge nach relevanten Prüfungen.
 
