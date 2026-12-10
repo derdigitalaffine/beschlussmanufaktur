@@ -18,6 +18,40 @@ async function ensureServer() {
   }
   throw Error('Workbench fixture HTTP server did not start');
 }
+function luminance(color) {
+  const values = color.match(/\d+/g).slice(0, 3).map((part) => +part / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+}
+function contrast(a, b) {
+  const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+async function checkShellContrast(page) {
+  const colors = await page.locator('.topbar').evaluate((header) => {
+    const css = (selector) => getComputedStyle(header.querySelector(selector));
+    const input = css('.global-search input');
+    return {
+      shell: getComputedStyle(header).backgroundColor,
+      nav: css('.global-nav a').color,
+      activeText: css('.global-nav a[aria-current="location"]').color,
+      activeBg: css('.global-nav a[aria-current="location"]').backgroundColor,
+      inputBg: input.backgroundColor,
+      inputEdge: input.borderTopColor,
+      placeholder: getComputedStyle(header.querySelector('.global-search input'), '::placeholder').color,
+      buttonText: css('.global-search button').color,
+      buttonBg: css('.global-search button').backgroundColor,
+    };
+  });
+  assert.equal(colors.shell, 'rgb(0, 55, 98)', 'Private header uses the shared VG navy');
+  for (const [text, bg] of [['nav','shell'], ['activeText','activeBg'], ['placeholder','inputBg'], ['buttonText','buttonBg']]) {
+    assert.ok(contrast(colors[text], colors[bg]) >= 4.5, `${text} contrast`);
+  }
+  assert.ok(contrast(colors.inputEdge, colors.inputBg) >= 3, 'Search field outline remains visible');
+  await page.locator('.global-search input').focus();
+  const focus = await page.locator('.global-search input').evaluate((node) => getComputedStyle(node).outlineColor);
+  assert.ok(contrast(focus, colors.shell) >= 3, 'Keyboard focus contrasts against the header');
+}
 async function noHorizontalOverflow(page, name) {
   const size = await page.evaluate(() => ({
     actual: document.documentElement.scrollWidth, allowed: window.innerWidth,
@@ -38,6 +72,7 @@ async function noHorizontalOverflow(page, name) {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto(`${base}/tests/fixtures/workbench.html`, { waitUntil: 'networkidle' });
     await page.getByTestId('bm-workbench').waitFor();
+    await checkShellContrast(page);
 
     assert.equal(await page.locator('.bm-workbench-breadcrumbs').getByText('Vorlagen').count(), 1);
     assert.equal(await page.locator('.bm-workbench-index a[href^="#"]').count(), 5,
@@ -94,6 +129,9 @@ async function noHorizontalOverflow(page, name) {
     await narrow.goto(`${base}/tests/fixtures/workbench.html`, { waitUntil: 'networkidle' });
     await narrow.getByTestId('bm-workbench').waitFor();
     await noHorizontalOverflow(narrow, 'Protected workbench 360px');
+    for (const selector of ['.global-nav a', '.global-search input', '.global-search button']) {
+      assert.ok((await narrow.locator(selector).first().boundingBox()).height >= 44, `Touch target: ${selector}`);
+    }
     await narrow.getByRole('button', { name: /Schnellwechsel/ }).click();
     await narrow.locator('.bm-quick-modal').getByRole('textbox', { name: 'Bereich finden' }).waitFor();
     await noHorizontalOverflow(narrow, 'Quick navigation at 360px');

@@ -24,7 +24,7 @@ body.bm-private-ui{
 .bm-private-ui main{max-width:1480px;padding:clamp(1.45rem,3.7vw,3.5rem) clamp(1rem,4.2vw,4rem) 5rem}
 .bm-private-ui .topbar{
   position:relative;z-index:30;padding:0 clamp(1rem,4vw,4rem);
-  background:#173139;border:0;color:#edf7f3;
+  background:var(--bm-shell-bg);border:0;color:var(--bm-shell-text);
   box-shadow:0 9px 29px rgba(12,40,43,.12);
 }
 .bm-private-ui .topbar-main{padding:1.05rem 0;gap:1.6rem;flex-wrap:wrap}
@@ -41,57 +41,69 @@ body.bm-private-ui{
   box-shadow:0 6px 13px rgba(5,19,20,.2);
   font-weight:850;
 }
-.bm-private-ui .brand small{color:#aecbc9;font-size:.64rem;letter-spacing:.04em;line-height:1.35;margin-top:3px}
+.bm-private-ui .brand small{color:var(--bm-shell-muted);font-size:.64rem;letter-spacing:.04em;line-height:1.35;margin-top:3px}
 .bm-private-ui .header-context{
-  border-left:1px solid rgba(239,252,248,.19);padding-left:1.25rem;color:#d3e3df;
+  border-left:1px solid rgba(255,255,255,.26);padding-left:1.25rem;color:var(--bm-shell-muted);
 }
 .bm-private-ui .header-context strong{font-size:.91rem;color:#fff}
-.bm-private-ui .header-context .eyebrow{color:#a5c7c2}
+.bm-private-ui .header-context .eyebrow{color:var(--bm-shell-muted)}
 .bm-private-ui .header-context a,
-.bm-private-ui .account-actions a{color:#d8eee8;font-weight:700}
+.bm-private-ui .account-actions a{color:var(--bm-shell-text);font-weight:700}
 .bm-private-ui .header-context a:hover,
 .bm-private-ui .account-actions a:hover{color:#fff}
 .bm-private-ui .account-actions{gap:.65rem 1.25rem;flex-wrap:wrap;white-space:normal}
 .bm-private-ui .account-actions > *{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
 .bm-private-ui .account-actions .quiet{max-inline-size:100%;overflow-wrap:anywhere}
 .bm-private-ui .account-actions .quiet{
-  color:#fff;border:1px solid rgba(214,238,232,.24);border-radius:9px;
+  color:#fff;border:1px solid var(--bm-shell-divider);border-radius:9px;
   padding:.5rem .9rem;font-size:.8rem;
 }
 .bm-private-ui .account-actions .quiet:hover{background:rgba(255,255,255,.12)}
 .bm-private-ui .workspace-toolbar{
   gap:1.2rem;margin:0;padding:.65rem 0 .85rem;
-  border-top:1px solid rgba(212,236,231,.12);
+  border-top:1px solid rgba(255,255,255,.18);
 }
 .bm-private-ui .global-nav{gap:3px}
 .bm-private-ui .global-nav a{
-  color:#c7dcda;font-weight:710;font-size:.83rem;display:inline-flex;
+  color:var(--bm-shell-muted);font-weight:710;font-size:.83rem;display:inline-flex;
   align-items:center;gap:.55rem;padding:.7rem .85rem;
   border-radius:9px;transition:background .15s ease,color .15s ease;line-height:1.25;
 }
-.bm-private-ui .global-nav a:hover{color:#fff;background:rgba(236,252,247,.1)}
+.bm-private-ui .global-nav a:hover{color:#fff;background:rgba(255,255,255,.12)}
 .bm-private-ui .global-nav a[aria-current="location"]{
-  background:rgba(233,250,242,.14);color:#fff;
-  box-shadow:inset 0 -3px 0 #e5bd74;font-weight:780;
+  background:var(--bm-shell-field);color:#fff;
+  box-shadow:inset 0 -3px 0 var(--bm-shell-highlight);font-weight:780;
 }
 .bm-private-ui .global-nav a[aria-current="page"]{
-  background:#eaf7f1;color:#175d57;box-shadow:0 5px 15px rgba(5,20,22,.12);font-weight:800;
+  background:var(--bm-reading-tint);color:var(--bm-shell-bg);box-shadow:0 5px 15px rgba(5,20,22,.12);font-weight:800;
 }
 .bm-private-ui .nav-glyph{width:1.08em;height:1.08em;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;opacity:.88}
 .bm-private-ui .nav-glyph svg{width:100%;height:100%}
 .bm-private-ui .global-search{max-width:320px;gap:0;position:relative}
 .bm-private-ui .global-search input{
   width:100%;min-height:41px;padding:.55rem 4.8rem .55rem 1rem;
-  border:1px solid rgba(241,254,250,.25);background:rgba(255,255,255,.09);
+  border:1px solid var(--bm-shell-divider);background:var(--bm-shell-field);
   color:#fff;border-radius:10px;font-size:.82rem;
 }
-.bm-private-ui .global-search input::placeholder{color:#cfdfda}
+.bm-private-ui .global-search input::placeholder{color:var(--bm-shell-muted)}
 .bm-private-ui .global-search button{
   position:absolute;right:.25rem;top:.25rem;bottom:.25rem;
   padding:0 .8rem;border:0;border-radius:7px;
-  color:#16434a;background:#ecf7f2;font-weight:750;
+  color:var(--bm-shell-bg);background:var(--bm-reading-tint);font-weight:750;
 }
 .bm-private-ui .topbar .skip-link{color:#173139}
+/* Give focus its own outline; the active area keeps its inset underline. */
+.bm-private-ui .topbar :where(a,button,input):focus-visible{
+  outline:3px solid var(--bm-shell-highlight);outline-offset:3px;
+}
+@media(min-width:761px){
+  /* The search button sits inside the field on desktop. Use dark outline ink
+     against the light button, with a second pale separation from the field. */
+  .bm-private-ui .global-search button:focus-visible{
+    outline:2px solid var(--bm-shell-bg);outline-offset:-3px;
+    box-shadow:0 0 0 2px var(--bm-shell-highlight);
+  }
+}
 .bm-private-ui .page-heading{max-width:970px}
 .bm-private-ui .page-heading h1,
 .bm-private-ui .ui-hero h1{font-size:clamp(2rem,3.8vw,3.75rem);letter-spacing:-.065em}
@@ -185,16 +197,16 @@ body.bm-private-ui{
   .bm-private-ui .account-actions{gap:.65rem}
   .bm-private-ui .global-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
   .bm-private-ui .global-nav a{
-    font-size:.82rem;padding:.62rem .55rem;min-inline-size:0;overflow-wrap:anywhere;
+    font-size:.82rem;padding:.62rem .55rem;min-inline-size:0;min-block-size:44px;overflow-wrap:anywhere;
   }
   .bm-private-ui .workspace-toolbar{gap:.8rem}
   .bm-private-ui .global-search{
     display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch;
   }
   .bm-private-ui .global-search label{inset-inline-start:0;inset-block-start:0}
-  .bm-private-ui .global-search input{padding-inline:.75rem}
+  .bm-private-ui .global-search input{padding-inline:.75rem;min-height:44px}
   .bm-private-ui .global-search button{
-    position:static;min-height:41px;padding:.4rem .8rem;white-space:normal;
+    position:static;min-height:44px;padding:.4rem .8rem;white-space:normal;
   }
   .bm-private-ui .context-panel{padding:1.1rem}
 }
