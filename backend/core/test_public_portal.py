@@ -8,6 +8,7 @@ from .public_portal import api, calendar_feed, detail, index, selection, validat
 urlpatterns = [
     path("", index, name="home"),
     path("informationen/<uuid:record_id>/", detail, name="public_detail"),
+    path("kalender.ics", calendar_feed, name="public_calendar"),
 ]
 
 class PortalTests(TestCase):
@@ -20,6 +21,48 @@ class PortalTests(TestCase):
     def test_calendar_escaped_and_api_allowlist(self):
         data=calendar_feed(self.rf.get('/')).content.decode();self.assertEqual(data.count('\r\nBEGIN:VEVENT\r\n'),1);self.assertIn('DTSTART:20261008T160000Z',data)
         response=api(self.rf.get('/'));self.assertNotIn(b'password',response.content);self.assertIn(b'bm-public-v1',response.content)
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_calendar_skips_legacy_times_without_losing_scoped_published_events(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        self.record.metadata.update(
+            starts_at="2026-10-07T22:30:00+00:00", ends_at="2026-10-08T00:00:00+00:00",
+            id="Nicht den veröffentlichten Datensatz überschreiben",
+            title="Kein Titel aus alten Metadaten",
+        )
+        self.record.save(update_fields=["metadata"])
+        old = [
+            PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="meeting",
+                                        title=f"Altsitzung {i}", metadata=metadata)
+            for i, metadata in enumerate((
+                {}, [], ["alter Wert"], {"starts_at": "2026-10-08T18:00:00"},
+                {"starts_at": "2026-10-08T18:00:00+02:00", "ends_at": None},
+                {"starts_at": "2026-02-31T17:30:00+00:00", "ends_at": "2026-03-01T21:00:00+00:00"},
+                {"starts_at": "2026-10-09T18:00:00+02:00", "ends_at": "2026-10-08T20:00:00+02:00"},
+            ))
+        ]
+        other = PublicRecord.objects.create(id=uuid.uuid4(), organization_id=uuid.uuid4(), kind="meeting",
+                                            title="Andere Körperschaft", metadata=self.record.metadata)
+        for params in ({}, {"von": "2026-10-08", "bis": "2026-10-08"}):
+            with self.subTest(params=params):
+                response = self.client.get("/kalender.ics", params, HTTP_HOST="rat.example.org")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Content-Type"], "text/calendar; charset=utf-8")
+                text = response.content.decode()
+                self.assertEqual(text.count("\r\nBEGIN:VEVENT\r\n"), 1)
+                self.assertIn(f"UID:{self.record.pk}@beschlussmanufaktur", text)
+                self.assertIn("DTSTART:20261007T223000Z", text)
+                self.assertIn("DTEND:20261008T000000Z", text)
+                self.assertIn(f"SUMMARY:{self.record.title}", text)
+                self.assertNotIn("Kein Titel aus alten Metadaten", text)
+                self.assertNotIn(other.title, text)
+                for record in old:
+                    self.assertNotIn(record.title, text)
+        self.assertContains(self.client.get(f"/informationen/{old[3].pk}/", HTTP_HOST="rat.example.org"), old[3].title)
+        old[3].refresh_from_db()
+        self.assertEqual(old[3].metadata, {"starts_at": "2026-10-08T18:00:00"})
+
     def test_metadata_rejects_extra_private_fields_and_naive_time(self):
         with self.assertRaises(ValidationError):validate_metadata({'private':'secret'},'meeting')
         with self.assertRaises(ValidationError):validate_metadata(dict(self.record.metadata,starts_at='2026-10-08T18:00:00'),'meeting')
