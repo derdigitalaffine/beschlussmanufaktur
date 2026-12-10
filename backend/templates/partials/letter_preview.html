@@ -1,0 +1,22 @@
+<div class="bm-letter-preview">
+  <p class="bm-letter-sender">{{ brief.sender }}</p>
+  <div class="bm-letter-header">
+    <div>
+      <p class="muted">{{ brief.delivery_label }}</p>
+      {% for line in brief.addressee %}<p class="bm-letter-address">{{ line }}</p>{% endfor %}
+    </div>
+    <dl>{% for label,value in brief.info %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+  </div>
+  <h3>{{ brief.subject }}</h3>
+  <p class="bm-letter-context">{{ brief.context_title }}</p>
+  <p>{{ brief.greeting }}</p>
+  {% for paragraph in brief.body %}
+  <p>{% if paragraph.strong %}<strong>{{ paragraph.text }}</strong>{% else %}{{ paragraph.text }}{% endif %}</p>
+  {% endfor %}
+  <p>{{ brief.closing }}</p>
+  <p>{% if brief.signer %}<strong>{{ brief.signer }}</strong><br>{% endif %}{{ brief.signer_role }}</p>
+  {% if brief.enclosures %}
+  <p class="bm-letter-enclosures"><strong>{% if brief.enclosures|length == 1 %}Anlage{% else %}Anlagen{% endif %}</strong>
+    {% for enclosure in brief.enclosures %}<br>{{ enclosure }}{% endfor %}</p>
+  {% endif %}
+</div>

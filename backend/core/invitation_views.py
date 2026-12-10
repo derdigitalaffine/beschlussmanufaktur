@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET,require_POST
 from .models import MeetingInvitation,InvitationDelivery,ReplicaAsset
 from .permissions import active_context
 from .meetings_service import meeting_access, personal_invitation_deliveries
-from .invitation_packets import packet,calendar
+from .invitation_packets import packet,calendar,letter_pdf
 
 @login_required
 @require_GET
@@ -22,7 +22,11 @@ def download(request,invitation_id,format):
         data=delivery.snapshot
     elif meeting_access(context,'plan',invitation.meeting):data=invitation.snapshot
     else:raise PermissionDenied
-    if format=='ics':binary=calendar(data);mime='text/calendar; charset=utf-8'
+    if format=='anschreiben':
+        if not data.get("letter"):
+            raise Http404
+        binary=letter_pdf(data);mime='application/pdf'
+    elif format=='ics':binary=calendar(data);mime='text/calendar; charset=utf-8'
     elif format=='pdf':
         if settings.SERVER_ROLE=='protected':
             from .models import ExternalDocument
@@ -35,7 +39,8 @@ def download(request,invitation_id,format):
         else:binary=packet(data,context)
         mime='application/pdf'
     else:raise Http404
-    response=HttpResponse(binary,content_type=mime);response['Content-Disposition']=f'attachment; filename="sitzung-{invitation.meeting_id}-r{invitation.revision}.{format}"';return response
+    suffix='-anschreiben.pdf' if format=='anschreiben' else f'.{format}'
+    response=HttpResponse(binary,content_type=mime);response['Content-Disposition']=f'attachment; filename="sitzung-{invitation.meeting_id}-r{invitation.revision}{suffix}"';return response
 
 @login_required
 @require_POST

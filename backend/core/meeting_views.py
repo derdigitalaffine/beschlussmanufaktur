@@ -18,6 +18,7 @@ from .permissions import active_context,available_contexts
 from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,invitation_letter,invitation_notice,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
 from .templates_service import template_access,render_markdown
 from .document_export import export
+from .invitation_letter import invitation_document
 
 class MeetingForm(forms.ModelForm):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
@@ -236,12 +237,18 @@ def invite(request,meeting_id):
     labels = agenda_numbers(items)
     for item in items:
         item.display_label = labels[str(item.pk)]["display_label"]
+    letter = invitation_letter(obj, now, revision, days < required)
+    brief = invitation_document({
+        "title": obj.title, "organization": obj.organization.name, "committee": obj.committee.name,
+        "location": obj.location or "Fehlt noch", "letter": letter,
+        "starts_at": obj.starts_at.isoformat(), "ends_at": obj.ends_at.isoformat(),
+    })
     return render(request, "meeting_invite.html", {
         "context": context, "form": form, "obj": obj,
         "public_items": [item for item in items if item.public],
         "private_items": [item for item in items if not item.public],
         "revision": revision, "days": max(days, 0), "required": required,
-        "letter": invitation_letter(obj, now, revision, days < required),
+        "letter": letter, "brief": brief,
     })
 
 class AmendmentForm(forms.Form):
