@@ -1,4 +1,5 @@
-import uuid
+import re,uuid
+from html import escape
 from django.conf import settings
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.db import transaction
@@ -12,12 +13,58 @@ def archive(obj,context,reason,correction=None):
     MinutesVersion.objects.create(minutes=obj,version=obj.version,snapshot=snapshot(obj),reason=reason[:1000],actor=context.user,correction_meeting=correction)
     AuditEvent.objects.create(actor=context.user,action='minutes.'+obj.state,object_id=str(obj.pk),metadata={'version':obj.version,'reason':reason})
 
+def roster_cell(value):
+    """Literal table text: Markdown punctuation must not change row structure."""
+    text = " ".join((value or "").split()) or "–"
+    return "".join(f"&#{ord(c)};" if c in "|\\*`_[]~" else escape(c, quote=False) for c in text)
+
+
+def renderable_minutes(markdown, *, compact_roster=False):
+    """Format known roster blocks for reading without changing archived text."""
+    pattern = r"(^## Besetzung\n\n)(.+?)(?=\n## Anwesenheitsverlauf und Ausschlüsse\n)"
+
+    def as_table(match):
+        if match[2].startswith("- "):
+            rows = [line[2:].partition(" · ") for line in match[2].splitlines()]
+            if any(not line.startswith("- ") for line in match[2].splitlines()) or any(
+                not separator or " · " in function for _, separator, function in rows
+            ):
+                return match[0]
+            table = "| Name | Funktion |\n| --- | --- |\n"
+            table += "".join(f"| {roster_cell(name)} | {roster_cell(function)} |\n"
+                             for name, _, function in rows)
+            return match[1] + table
+        header = "| Name | Funktion | Erfasste Anwesenheit | Stimmrecht |\n| --- | --- | --- | --- |\n"
+        if not compact_roster or not match[2].startswith(header):
+            return match[0]
+        rows = [line.strip().strip("|").split("|") for line in match[2][len(header):].splitlines()]
+        if any(len(row) != 4 for row in rows):
+            return match[0]
+        table = "| Person / Funktion | Anwesenheit / Stimmrecht |\n| --- | --- |\n"
+        for name, function, attendance, voting in rows:
+            table += f"| **{name.strip()}**<br>{function.strip()} | **{attendance.strip()}**<br>{voting.strip()} |\n"
+        return match[1] + table
+
+    return re.sub(pattern, as_table, markdown, count=1, flags=re.MULTILINE | re.DOTALL)
+
+
 def generated(meeting):
-    text=f'# Niederschrift · {meeting.title}\n\n{meeting.starts_at.isoformat()} · {meeting.location}\n\n## Besetzung\n\n'
-    for person in meeting.roster.all():text+=f'- {person.name} · {person.function}\n'
+    text=f'# Niederschrift · {meeting.title}\n\n{timezone.localtime(meeting.starts_at):%d.%m.%Y, %H:%M} Uhr · {meeting.location}\n\n## Besetzung\n\n'
+    roster = list(meeting.roster.order_by("name", "id"))
+    if roster:
+        text += "| Name | Funktion | Erfasste Anwesenheit | Stimmrecht |\n| --- | --- | --- | --- |\n"
+        for person in roster:
+            state = "Anwesend" if person.present else "Abwesend"
+            vote = "Stimmberechtigt" if person.voting else "Kein Stimmrecht"
+            text += f"| {roster_cell(person.name)} | {roster_cell(person.function)} | {state} | {vote} |\n"
+    else:
+        text += "Für diese Sitzung ist keine Besetzung erfasst.\n"
     text+='\n## Anwesenheitsverlauf und Ausschlüsse\n\n'
-    people={str(p.pk):p.name for p in meeting.roster.all()}
-    for e in meeting.events.filter(kind__in=['presence','conflict','quorum']):
+    people={str(p.pk):p.name for p in roster}
+    events = list(meeting.events.filter(kind__in=["presence", "conflict", "quorum"]).select_related("item"))
+    if not events:
+        text += "Keine Ereignisse im Anwesenheitsjournal erfasst.\n"
+    for e in events:
         p=e.payload;text+=f'- {e.occurred_at.isoformat()} · TOP {e.item.position if e.item_id else "–"} · {e.kind} · {people.get(p.get("participant_id"),"")} · {p}\n'
     for item in meeting.items.filter(removed=False):
         text+=f'\n## TOP {item.position} · {item.title} · {"öffentlich" if item.public else "nichtöffentlich"}\n\n'

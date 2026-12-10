@@ -1,0 +1,10 @@
+@charset "UTF-8";
+.live-roster {width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.45;overflow-wrap:anywhere}
+.live-roster caption {font-weight:760;text-align:left;padding:.8rem 0 .45rem}
+.live-roster :is(th,td) {text-align:left;vertical-align:top;padding:.65rem .45rem}
+.live-roster thead {background:var(--bm-reading-tint);color:var(--bm-reading-ink)}
+.live-roster tbody {border-bottom:1px solid var(--bm-reading-divider)}
+.live-roster tbody:nth-of-type(even) {background:var(--bm-reading-stripe)}
+.live-roster td span,.live-roster th span {display:block;font-weight:400}
+.live-roster-actions :is(button,summary) {min-block-size:44px;max-inline-size:100%;white-space:normal}
+.live-roster-actions summary {padding-block:.55rem;cursor:pointer}

@@ -36,12 +36,14 @@ class Blocks(HTMLParser):
 def blocks(markdown):
     parser=Blocks();parser.feed(render_markdown(markdown));parser.flush();return parser.blocks
 
-def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id=None):
+def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id=None, *, pdf_parts=None, suppress_body_title=False, number_pages=True):
     from .models import PortalConfiguration
     brand=PortalConfiguration.objects.filter(organization_id=organization_id).first() if organization_id else None
     brand_name=brand.title if brand else 'Beschlussmanufaktur'
     brand_color=brand.color if brand and re.fullmatch(r'#[0-9a-fA-F]{6}',brand.color) else '#245846'
-    parts=blocks(markdown)
+    parts=blocks(markdown) if pdf_parts is None else pdf_parts
+    if suppress_body_title and parts and parts[0] == ('h1', title):
+        parts = parts[1:]
     if format=='docx':
         doc=Document()
         from docx.shared import RGBColor
@@ -97,6 +99,20 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
     elements.append(Spacer(1,13))
     usable=A4[0]-100
     for tag,text in parts:
+        if tag in ("internal_link", "internal_heading", "internal_subheading"):
+            key, label = text
+            # This path accepts application-generated destinations only;
+            # imported Markdown still has all link markup stripped by Blocks.
+            if not re.fullmatch(r"bm-(?:top|paper)-[1-9][0-9]*", key):
+                raise ValueError("Ungültiges internes Sprungziel.")
+            if tag == "internal_link":
+                content = f'<link href="#{key}" color="#003762"><u>{escape(label)}</u></link>'
+                style = styles["BMBody"]
+            else:
+                content = f'<a name="{key}"/>{escape(label)}'
+                style = styles["BMH2" if tag == "internal_heading" else "BMH3"]
+            elements.append(Paragraph(content, style))
+            continue
         if tag=='table':
             if not text:continue
             cols=max(len(row) for row in text)
@@ -148,7 +164,8 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             footer_name=footer_name[:-1]
         if footer_name!=brand_name:footer_name=footer_name.rstrip()+'…'
         canvas.drawString(50,34,footer_name)
-        canvas.drawRightString(width-50,34,f'Seite {doc.page}')
+        if number_pages:
+            canvas.drawRightString(width-50,34,f'Seite {doc.page}')
         canvas.restoreState()
     SimpleDocTemplate(buffer,pagesize=A4,leftMargin=50,rightMargin=50,
         topMargin=54,bottomMargin=66,title=title,author=brand_name,

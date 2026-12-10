@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}{{ obj.title }} · Sitzung · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-meeting-detail.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-meeting-detail.css' %}"><link rel="stylesheet" href="{% static 'ux-roster.css' %}">{% endblock %}
 {% block content %}
 <div class="workpage meeting-detail">
   <header class="ui-header">
@@ -33,6 +33,7 @@
 
   <nav class="meeting-section-nav" aria-label="Bereiche dieser Sitzung">
     <a href="#tagesordnung">Tagesordnung</a>
+    {% if participants %}<a href="#teilnehmende">Teilnehmende</a>{% endif %}
     <a href="#zustand">Zuständigkeit &amp; Fristen</a>
     <a href="#nachtraege">Nachträge</a>
     <a href="#einladungen">Einladungen &amp; Mappen</a>
@@ -82,9 +83,9 @@
             <span class="ui-tag" data-tone="attention">Nichtöffentlich</span>
             {% endif %}
           </div>
-          <h3 class="ui-item-title">{{ item.title }}</h3>
+          <h3 class="ui-item-title"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}">{{ item.title }}</a></h3>
           {% if item.template %}
-          <p class="ui-item-note"><strong>Verknüpfte Vorlage:</strong> {{ item.template.number }} · {{ item.template.subject }} · Fassung {{ item.template.version }}</p>
+          <p class="ui-item-note"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage"><strong>Vorlage öffnen:</strong> {% if item.template.number %}{{ item.template.number }} · {% endif %}{{ item.template.subject }} · Fassung {{ item.template.version }}</a></p>
           {% endif %}
         </div>
         {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.position }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
@@ -113,6 +114,13 @@
     </details>
     {% endif %}
   </section>
+
+  {% if participants %}
+  <section id="teilnehmende" class="ui-panel ui-panel--padded" aria-labelledby="participants-title">
+    <div class="ui-section-heading"><h2 id="participants-title">Besetzung der Sitzung</h2></div>
+    {% include 'partials/live_roster.html' with people=participants writer=False %}
+  </section>
+  {% endif %}
 
   <section id="zustand" class="ui-panel ui-panel--padded" aria-labelledby="responsibilities-title">
     <div class="ui-section-heading"><h2 id="responsibilities-title">Zuständigkeiten und Fristen</h2></div>

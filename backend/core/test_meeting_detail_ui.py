@@ -68,6 +68,7 @@ class MeetingDetailUITests(SimpleTestCase):
     @override_settings(SERVER_ROLE="protected")
     def test_protected_server_never_offers_internal_change_routes(self):
         obj = meeting()
+        obj.roster = SimpleNamespace(select_related=lambda *args: SimpleNamespace(order_by=lambda *args: []))
         request = self.factory.get("/sitzungen/" + str(obj.pk) + "/")
         request.user = SimpleNamespace(is_authenticated=True, pk=uuid4())
         with (

@@ -46,16 +46,20 @@ def meeting_snapshot(obj,context=None):
     result={'id':str(obj.pk),'organization_id':str(obj.organization_id),'title':obj.title,'committee':obj.committee.name,'organization':obj.organization.name,'starts_at':obj.starts_at.isoformat(),'ends_at':obj.ends_at.isoformat(),'location':obj.location,'chair':obj.chair.get_full_name() or obj.chair.email,'scribe':obj.scribe.get_full_name() or obj.scribe.email,'version':obj.version,'state':obj.state,'items':[]}
     for item in obj.items.filter(removed=False).select_related('template'):
         if not item.public and not private:continue
-        data={'id':str(item.pk),'parent':str(item.parent_id) if item.parent_id else None,'position':item.position,'title':item.title,'public':item.public,'markdown':item.markdown,'estimated_minutes':item.estimated_minutes,'template':None}
-        if item.template_id and (context is None or template_access(context,'read',item.template)):
-            v=item.template.versions.get(version=item.template.version)
-            data['template']={'id':str(item.template_id),'number':item.template.number,'version':v.version,'subject':v.snapshot['subject'],'markdown':v.snapshot['markdown'],'attachments':v.snapshot['attachments']}
-        if item.frozen_template and context is not None:
-            from .models import ExternalDocument
-            document=ExternalDocument.objects.filter(pk=item.frozen_template.get('id')).first()
-            if document and 'read' in document.permissions.get(str(context.pk),[]):data['template']=item.frozen_template
-        result['items'].append(data)
+        result['items'].append(agenda_item_snapshot(item, context))
     return result
+
+
+def agenda_item_snapshot(item, context):
+    data={'id':str(item.pk),'parent':str(item.parent_id) if item.parent_id else None,'position':item.position,'title':item.title,'public':item.public,'markdown':item.markdown,'estimated_minutes':item.estimated_minutes,'template':None}
+    if item.template_id and (context is None or template_access(context,'read',item.template)):
+        v=item.template.versions.get(version=item.template.version)
+        data['template']={'id':str(item.template_id),'number':item.template.number,'version':v.version,'subject':v.snapshot['subject'],'markdown':v.snapshot['markdown'],'attachments':v.snapshot['attachments']}
+    if item.frozen_template and context is not None:
+        from .models import ExternalDocument
+        document=ExternalDocument.objects.filter(pk=item.frozen_template.get('id')).first()
+        if document and 'read' in document.permissions.get(str(context.pk),[]):data['template']=item.frozen_template
+    return data
 
 
 def paper_markdown(data):

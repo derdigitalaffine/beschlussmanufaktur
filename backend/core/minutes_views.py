@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods,require_GET
 from .models import Meeting,Minutes,MinutesVersion
 from .permissions import active_context
 from .meetings_service import meeting_access
-from .minutes_service import create,change
+from .minutes_service import create,change,renderable_minutes
 from .document_export import export
 from .templates_service import render_markdown
 
@@ -57,7 +57,7 @@ def workspace(request,meeting_id):
         'context':context,'obj':obj,'minutes':minutes,'editable':editable,
         'can_publish':can_publish,'can_export':meeting_access(context,'export',obj),
         'error':error,'shown':shown,
-        'preview':mark_safe(render_markdown(shown.get('markdown',''))),
+        'preview':mark_safe(render_markdown(renderable_minutes(shown.get('markdown',''), compact_roster=True))),
         'versions':versions,'chosen':chosen,'archive_unavailable':archive_unavailable,
         'corrections':Meeting.objects.filter(committee=obj.committee,starts_at__gt=obj.starts_at),
     })
@@ -69,5 +69,9 @@ def download(request,meeting_id,version,format):
     if not meeting_access(context,'private',obj) or not meeting_access(context,'export',obj):raise PermissionDenied
     v=get_object_or_404(MinutesVersion,minutes__meeting=obj,version=version)
     if format not in ('pdf','docx'):raise Http404
-    data,mime=export('Niederschrift · '+obj.title,v.snapshot['markdown'],format,subtitle=f'Fassung {v.version} · {v.snapshot["state"]}',organization_id=obj.organization_id)
+    label = {"draft": "Entwurf", "scribe_checked": "Durch Schriftführung geprüft",
+             "approved": "Durch Vorsitz geprüft"}.get(v.snapshot.get("state"), "Archivstand")
+    data,mime=export('Niederschrift · '+obj.title,renderable_minutes(v.snapshot['markdown']),format,
+                     subtitle=f'Fassung {v.version} · {label}',organization_id=obj.organization_id,
+                     suppress_body_title=True)
     response=HttpResponse(data,content_type=mime);response['Content-Disposition']=f'attachment; filename="niederschrift-{obj.pk}-{version}.{format}"';return response

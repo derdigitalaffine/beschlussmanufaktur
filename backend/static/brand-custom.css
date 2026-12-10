@@ -4,6 +4,11 @@
   --bm-brand-accent: #008f86;
   --bm-brand-ink: #0b2746;
   --bm-brand-logo-size: 36px;
+  /* Restrained reading palette inspired by the VG Otterbach-Otterberg. */
+  --bm-reading-ink: #003762;
+  --bm-reading-tint: #e8f0f7;
+  --bm-reading-divider: #dce5ed;
+  --bm-reading-stripe: #f7f9fc;
 }
 .topbar .brand .brand-mark {
   display: inline-flex;
