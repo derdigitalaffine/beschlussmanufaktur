@@ -143,8 +143,11 @@ def packet(data,context=None,asset_loader=None):
                 obj=Attachment.objects.get(pk=meta['id'],digest=meta['digest'])
                 with obj.file.open('rb') as file:binary=file.read()
             if hashlib.sha256(binary).hexdigest()!=meta['digest']:raise ValidationError('Prüfsumme einer Anlage stimmt nicht.')
-            converted=attachment_pdf(binary,meta['name'],meta['media_type'])
-            files.append((meta['name'],converted,len(PdfReader(io.BytesIO(converted)).pages)))
+            media = meta['media_type']
+            converted = PdfReader(io.BytesIO(attachment_pdf(binary, meta['name'], media)))
+            # Only our text renderer reserves space for the packet footer.
+            has_footer_space = media == 'text/plain' or 'wordprocessingml' in media
+            files.append((meta['name'], converted, has_footer_space))
     letter = data.get("letter") or {}
     prefix = []
     if letter.get("layout") == LETTER_LAYOUT:
@@ -156,7 +159,10 @@ def packet(data,context=None,asset_loader=None):
     for attempt in range(4):
         base_count=len(PdfReader(io.BytesIO(base)).pages);start=offset+base_count+1
         metadata=[]
-        for name,binary,count in files:metadata.append(f'{name} · Seiten {start}–{start+count-1}');start+=count
+        for name, reader, _ in files:
+            count = len(reader.pages)
+            metadata.append(f'{name} · Seiten {start}–{start+count-1}')
+            start += count
         base=export(data['title'],'','pdf',metadata=metadata,organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]
         if len(PdfReader(io.BytesIO(base)).pages)==base_count:break
     else:
@@ -164,7 +170,12 @@ def packet(data,context=None,asset_loader=None):
     writer=PdfWriter()
     own = PdfReader(io.BytesIO(base))
     jumps = list(_trusted_jumps(own, offset))
-    for reader in prefix+[own]+[PdfReader(io.BytesIO(f[1])) for f in files]:
+    preserve_footer = set()
+    for reader, has_footer_space in ([(reader, True) for reader in prefix + [own]]
+                                    + [(reader, stamp) for _, reader, stamp in files]):
+        if not has_footer_space:
+            start = len(writer.pages)
+            preserve_footer.update(range(start, start + len(reader.pages)))
         for page in reader.pages:
             page.pop("/Annots", None)
         writer.append(reader,import_outline=False,excluded_fields=["/Annots", "/AA", "/A"])
@@ -174,6 +185,8 @@ def packet(data,context=None,asset_loader=None):
         # Remove document actions from assembled copies; original files remain unchanged.
         for action in ['/AA','/A']:page.pop(action,None)
         page.pop('/Annots',None)
+        if index in preserve_footer:
+            continue
         stamp=io.BytesIO();c=canvas.Canvas(stamp,pagesize=(float(page.mediabox.width),float(page.mediabox.height)))
         c.setFillColorRGB(1,1,1);c.rect(0,10,float(page.mediabox.width),24,fill=1,stroke=0);c.setFillColorRGB(0,0,0);c.setFont('Helvetica',9);c.drawRightString(float(page.mediabox.width)-35,20,f'Seite {index+1} / {total}');c.save()
         page.merge_page(PdfReader(io.BytesIO(stamp.getvalue())).pages[0])
