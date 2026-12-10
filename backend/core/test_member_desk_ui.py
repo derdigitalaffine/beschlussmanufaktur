@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
@@ -154,6 +154,21 @@ class MemberDeskUITests(SimpleTestCase):
 
 @override_settings(SERVER_ROLE="internal")
 class MemberDeskMeetingPriorityTests(MeetingFixture, TestCase):
+    def test_search_result_displays_the_meeting_start_in_local_time(self):
+        for month, local_time, offset in ((1, "19:00", "+01:00"), (7, "20:00", "+02:00")):
+            with self.subTest(month=month):
+                self.meeting.starts_at = datetime(2026, month, 20, 18, tzinfo=UTC)
+                self.meeting.ends_at = self.meeting.starts_at + timedelta(hours=2)
+                self.meeting.state = "finished"
+                self.meeting.save(update_fields=["starts_at", "ends_at", "state"])
+                with timezone.override("Europe/Berlin"):
+                    response = self.client.get("/mein-bereich/", {"q": "Ratssitzung"})
+                item = response.content.decode().split('aria-labelledby="my-resources"', 1)[1]
+                self.assertIn(f'<time datetime="2026-{month:02d}-20T{local_time}:00{offset}">20.{month:02d}.2026, {local_time} Uhr</time>', item)
+                self.assertIn("· Rat", item)
+                self.assertIn("· Rathaus", item)
+                self.assertNotIn("18:00:00+00:00", item)
+
     def test_running_meeting_remains_the_focus_without_ignoring_the_search(self):
         from .models import Meeting
 

@@ -28,7 +28,7 @@ def resources(context,query=''):
             meeting_state={'preparation':'In Vorbereitung','invited':'Eingeladen','live':'Sitzung läuft','finished':'Beendet','return_pending':'Rückgabe ausstehend'}
             rows.append({
                 'id':obj.pk,'kind':'meeting','title':obj.title,
-                'subtitle':str(obj.starts_at)+' · '+obj.committee.name,
+                'subtitle':obj.committee.name,
                 'url':f'/sitzungen/{obj.pk}/','starts_at':obj.starts_at,
                 'location':obj.location,'version':obj.version,
                 'focus_priority':obj.focus_priority,'live':obj.focus_priority==meeting_focus.LIVE,
@@ -48,7 +48,7 @@ def resources(context,query=''):
         for obj in ExternalDocument.objects.all():
             if 'read' in obj.permissions.get(str(context.pk),[]) and text in (' '.join((obj.title or '',obj.number or '',obj.markdown or ''))).casefold():
                 rows.append({
-                    'id':obj.pk,'kind':'template','title':obj.title,'subtitle':obj.number,
+                    'id':obj.pk,'kind':'template','title':obj.title,'subtitle':obj.number,'version':obj.version,
                     'url':f'/dokumente/{obj.pk}/','status_label':'Zum Lesen bereitgestellt',
                 })
     return rows

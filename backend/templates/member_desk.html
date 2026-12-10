@@ -85,7 +85,9 @@
         <div class="ui-item-main">
           <span class="ui-kicker">{% if obj.kind == 'meeting' %}Sitzung{% else %}Vorlage / Unterlage{% endif %}</span>
           <h3 class="ui-item-title"><a href="{{ obj.url }}">{{ obj.title }}</a></h3>
-          {% if obj.subtitle %}<p class="ui-item-note">{{ obj.subtitle }}</p>{% endif %}
+          {% if obj.kind == 'meeting' %}
+          <p class="ui-item-note"><time datetime="{{ obj.starts_at|date:'c' }}">{{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr</time>{% if obj.subtitle %} · {{ obj.subtitle }}{% endif %}{% if obj.location %} · {{ obj.location }}{% endif %}</p>
+          {% elif obj.subtitle %}<p class="ui-item-note">{{ obj.subtitle }}</p>{% endif %}
           <div class="ui-item-meta">
             {% if obj.status_label %}<span>{{ obj.status_label }}</span>{% endif %}
             {% if obj.version %}<span>Fassung {{ obj.version }}</span>{% endif %}
