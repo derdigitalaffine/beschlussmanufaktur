@@ -7,6 +7,7 @@ from django.utils import timezone
 from .models import Meeting,AgendaItem,MeetingInvitation,InvitationDelivery,MeetingGuest,MeetingAmendment,Membership,Mandate,Template,Notification,AuditEvent
 from .permissions import available_contexts,MANDATE_ROLES
 from .templates_service import template_access
+from .agenda_numbering import agenda_numbers, display_label
 
 
 def meeting_access(context,action,obj):
@@ -47,6 +48,9 @@ def meeting_snapshot(obj,context=None):
     for item in obj.items.filter(removed=False).select_related('template'):
         if not item.public and not private:continue
         result['items'].append(agenda_item_snapshot(item, context))
+    labels=agenda_numbers(result['items'])
+    for item in result['items']:
+        item.update(labels[item['id']])
     return result
 
 
@@ -64,9 +68,11 @@ def agenda_item_snapshot(item, context):
 
 def paper_markdown(data):
     text=f"# Einladung\n\n{data['committee']}\n\nTermin: {data['starts_at']}\n\nOrt: {data['location']}\n\n## Tagesordnung\n\n"
-    for item in data['items']:text+=f"{item['position']}. {'Öffentlich' if item['public'] else 'Nichtöffentlich'}: {item['title']}\n\n"
     for item in data['items']:
-        text+=f"## TOP {item['position']} · {item['title']}\n\n{item['markdown']}\n\n"
+        label=display_label(item) if 'display_label' in item else f"{item['position']}."
+        text+=f"{label} {'Öffentlich' if item['public'] else 'Nichtöffentlich'}: {item['title']}\n\n"
+    for item in data['items']:
+        text+=f"## {display_label(item)} · {item['title']}\n\n{item['markdown']}\n\n"
         if item['template']:text+=f"### {item['template']['number']} · {item['template']['subject']} · Version {item['template']['version']}\n\n{item['template']['markdown']}\n\n"
     return text
 
@@ -89,6 +95,7 @@ def invitation_letter(meeting, now, revision, shortened):
         "revision": revision,
         "chair_name": meeting.chair.get_full_name().strip(),
         "shortened": shortened,
+        "layout": "din5008-b",
     }
 
 
@@ -125,7 +132,8 @@ def issue(context,meeting_id,version,reason='',exception_confirmed=False):
     for recipient in eligible_contexts(obj):
         if recipient.user_id in seen:continue
         seen.add(recipient.user_id)
-        personal=meeting_snapshot(obj,recipient);personal['context_id']=str(recipient.pk);personal['letter']=data['letter']
+        personal=meeting_snapshot(obj,recipient);personal['context_id']=str(recipient.pk)
+        personal['letter']={**data['letter'], 'recipient_name': recipient.user.get_full_name().strip()}
         InvitationDelivery.objects.create(invitation=invitation,user=recipient.user,snapshot=personal)
         Notification.objects.create(user=recipient.user,text='Eine Sitzungseinladung oder ein Nachtrag liegt vor.',path=f'/sitzungen/{obj.pk}/')
     AuditEvent.objects.create(actor=context.user,action='meeting.invited',object_id=str(obj.pk),metadata={'revision':revision,'digest':invitation.digest,'exception':exception_confirmed,'reason':reason})

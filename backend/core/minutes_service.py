@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import Minutes,MinutesVersion,Meeting,ItemNote,Decision,Notification,AuditEvent
 from .meetings_service import meeting_access,lock_meeting
+from .agenda_numbering import agenda_numbers, display_label, grouped_agenda
 
 def snapshot(obj):return {'kind':obj.kind,'markdown':obj.markdown,'public_markdown':obj.public_markdown,'state':obj.state}
 
@@ -64,10 +65,15 @@ def generated(meeting):
     events = list(meeting.events.filter(kind__in=["presence", "conflict", "quorum"]).select_related("item"))
     if not events:
         text += "Keine Ereignisse im Anwesenheitsjournal erfasst.\n"
+    items=list(meeting.items.filter(removed=False))
+    numbers=agenda_numbers(items)
     for e in events:
-        p=e.payload;text+=f'- {e.occurred_at.isoformat()} · TOP {e.item.position if e.item_id else "–"} · {e.kind} · {people.get(p.get("participant_id"),"")} · {p}\n'
-    for item in meeting.items.filter(removed=False):
-        text+=f'\n## TOP {item.position} · {item.title} · {"öffentlich" if item.public else "nichtöffentlich"}\n\n'
+        p=e.payload
+        label=numbers.get(str(e.item_id), {}).get("display_label") or (display_label(e.item) if e.item_id else "TOP –")
+        text+=f'- {e.occurred_at.isoformat()} · {label} · {e.kind} · {people.get(p.get("participant_id"),"")} · {p}\n'
+    for item in (item for group in grouped_agenda(items) for item in group["items"]):
+        label=numbers[str(item.pk)]["display_label"]
+        text+=f'\n## {label} · {item.title} · {"öffentlich" if item.public else "nichtöffentlich"}\n\n'
         note=ItemNote.objects.filter(item=item).first()
         if note:text+=note.markdown+'\n\n'
         for motion in item.motions.all():text+=f'### Antrag · {motion.applicant}\n\n{motion.wording}\n\n'

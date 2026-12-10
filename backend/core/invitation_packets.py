@@ -12,6 +12,8 @@ from docx import Document
 from .models import Attachment,Template
 from .templates_service import template_access
 from .document_export import blocks,export
+from .agenda_numbering import display_label
+from .invitation_letter import LETTER_LAYOUT, render_invitation_letter
 
 def calendar(data):
     from django.utils.dateparse import parse_datetime
@@ -45,8 +47,7 @@ def attachment_pdf(binary,name,media):
     else:raise ValidationError('Anlage kann nicht als PDF ausgegeben werden.')
     return export(name,text,'pdf')[0]
 
-def packet_parts(data):
-    """Build trusted navigation separately from the stored document text."""
+def _invitation_time(data):
     when = data["starts_at"]
     try:
         starts_at, ends_at = parse_datetime(when), parse_datetime(data.get("ends_at", ""))
@@ -59,8 +60,17 @@ def packet_parts(data):
             when += " Uhr"
     except (TypeError, ValueError, OverflowError):
         pass  # Least transform older copies without reliable timezone metadata.
+    return when
+
+
+def packet_parts(data):
+    """Build trusted navigation separately from the stored document text."""
+    when = _invitation_time(data)
     letter = data.get("letter")
-    if letter:
+    if letter and letter.get("layout") == LETTER_LAYOUT:
+        parts = [("h2", "Tagesordnung"), ("p", f"{data['committee']} · {when}"),
+                 ("p", f"Sitzungsort: {data['location']}")]
+    elif letter:
         date_label = date.fromisoformat(letter["issued_on"]).strftime("%d.%m.%Y")
         subject = "Einladung zur Sitzung" if letter["revision"] == 1 else "Einladung zur Sitzung · aktualisierte Fassung"
         parts = [
@@ -95,14 +105,15 @@ def packet_parts(data):
         if heading:
             parts.append(("h3", heading))
         for index, item in items:
-            label = f"TOP {item['position']} · {item['title']}"
+            top_label = display_label(item)
+            label = f"{top_label} · {item['title']}"
             if not letter:
                 label += " (öffentlich)" if item["public"] else " (nichtöffentlich)"
             parts.append(("internal_link", (f"bm-top-{index}", label)))
             if item.get("template"):
-                parts.append(("internal_link", (f"bm-paper-{index}", f"Vorlage zu TOP {item['position']} · {item['template']['subject']}")))
+                parts.append(("internal_link", (f"bm-paper-{index}", f"Vorlage zu {top_label} · {item['template']['subject']}")))
     for index, item in enumerate(data["items"], 1):
-        parts.append(("internal_heading", (f"bm-top-{index}", f"TOP {item['position']} · {item['title']}")))
+        parts.append(("internal_heading", (f"bm-top-{index}", f"{display_label(item)} · {item['title']}")))
         parts.extend(blocks(item["markdown"]))
         if template := item.get("template"):
             number = f"{template['number']} · " if template["number"] else ""
@@ -112,7 +123,7 @@ def packet_parts(data):
     return parts
 
 
-def _trusted_jumps(reader):
+def _trusted_jumps(reader, page_offset=0):
     """Extract internal page coordinates from our own ReportLab output only."""
     indices = {page.indirect_reference.idnum: index for index, page in enumerate(reader.pages)}
     for index, page in enumerate(reader.pages):
@@ -123,7 +134,7 @@ def _trusted_jumps(reader):
                 continue
             target = indices.get(getattr(dest[0], "idnum", None))
             if target is not None:
-                yield index, Link(rect=tuple(map(float, link["/Rect"])), target_page_index=target,
+                yield index + page_offset, Link(rect=tuple(map(float, link["/Rect"])), target_page_index=target + page_offset,
                                   fit=Fit.xyz(left=float(dest[2]), top=float(dest[3])))
 
 
@@ -146,11 +157,17 @@ def packet(data,context=None,asset_loader=None):
             if hashlib.sha256(binary).hexdigest()!=meta['digest']:raise ValidationError('Prüfsumme einer Anlage stimmt nicht.')
             converted=attachment_pdf(binary,meta['name'],meta['media_type'])
             files.append((meta['name'],converted,len(PdfReader(io.BytesIO(converted)).pages)))
+    letter = data.get("letter") or {}
+    prefix = []
+    if letter.get("layout") == LETTER_LAYOUT:
+        issued_on = date.fromisoformat(letter["issued_on"]).strftime("%d.%m.%Y")
+        prefix.append(PdfReader(io.BytesIO(render_invitation_letter(data, _invitation_time(data), issued_on))))
+    offset = len(prefix)  # One DIN letter page precedes all existing agenda and attachment destinations.
     parts = packet_parts(data)
     base=export(data['title'],'','pdf',organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]
     # Resolve page references after rendering; iterate until the cover page count stabilizes.
     for attempt in range(4):
-        base_count=len(PdfReader(io.BytesIO(base)).pages);start=base_count+1
+        base_count=len(PdfReader(io.BytesIO(base)).pages);start=offset+base_count+1
         metadata=[]
         for name,binary,count in files:metadata.append(f'{name} · Seiten {start}–{start+count-1}');start+=count
         base=export(data['title'],'','pdf',metadata=metadata,organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]
@@ -159,8 +176,8 @@ def packet(data,context=None,asset_loader=None):
         raise ValidationError("Seitenverweise der Gesamtmappe sind nicht stabil.")
     writer=PdfWriter()
     own = PdfReader(io.BytesIO(base))
-    jumps = list(_trusted_jumps(own))
-    for reader in [own]+[PdfReader(io.BytesIO(f[1])) for f in files]:
+    jumps = list(_trusted_jumps(own, offset))
+    for reader in prefix+[own]+[PdfReader(io.BytesIO(f[1])) for f in files]:
         for page in reader.pages:
             page.pop("/Annots", None)
         writer.append(reader,import_outline=False,excluded_fields=["/Annots", "/AA", "/A"])

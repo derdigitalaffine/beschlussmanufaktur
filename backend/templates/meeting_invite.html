@@ -28,11 +28,11 @@
     <h2>Tagesordnung</h2>
     {% if public_items %}
     <h3>Öffentlicher Teil</h3>
-    <ul>{% for item in public_items %}<li>TOP {{ item.position }} · {{ item.title }}</li>{% endfor %}</ul>
+    <ul>{% for item in public_items %}<li>{{ item.display_label }} · {{ item.title }}</li>{% endfor %}</ul>
     {% endif %}
     {% if private_items %}
     <h3>Nichtöffentlicher Teil</h3>
-    <ul>{% for item in private_items %}<li>TOP {{ item.position }} · {{ item.title }}</li>{% endfor %}</ul>
+    <ul>{% for item in private_items %}<li>{{ item.display_label }} · {{ item.title }}</li>{% endfor %}</ul>
     {% endif %}
     {% if not public_items and not private_items %}<p>Die Tagesordnung fehlt noch.</p>{% endif %}
   </section>
