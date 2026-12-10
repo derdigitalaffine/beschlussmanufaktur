@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# GitHub runner only: no ports or real settings, two unique disposable projects.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true ]] || {
+  echo "Dieser Restore-Smoke ist nur für isolierte GitHub-CI-Runner vorgesehen." >&2
+  exit 2
+}
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+work=$(mktemp -d)
+nonce=$(openssl rand -hex 8)
+source_project="bm-external-restore-$nonce-source"
+target_project="bm-external-restore-$nonce-target"
+
+# Both this script and ops/backup.py use the same test project and no .env file.
+export COMPOSE_DISABLE_ENV_FILE=1
+unset COMPOSE_ENV_FILES COMPOSE_PROFILES
+export PROTECTED_SECRET_KEY="external-test-protected-only-$(openssl rand -hex 32)"
+export PUBLIC_SECRET_KEY="external-test-public-only-$(openssl rand -hex 32)"
+export PROTECTED_DB_PASSWORD="$(openssl rand -hex 24)"
+export PUBLIC_DB_PASSWORD="$(openssl rand -hex 24)"
+export PROTECTED_HOST=gremien.localhost PUBLIC_HOST=info.localhost
+export PROTECTED_DATA_ENCRYPTION_KEY="" EXCHANGE_SOURCE="" EXCHANGE_PROTECTED_KEY="" EXCHANGE_PUBLIC_KEY=""
+export SMTP_HOST="" SMTP_USER="" SMTP_PASSWORD="" SMTP_FROM=""
+
+compose() { docker compose -f "$root/compose.external.yaml" "$@"; }
+cleanup() {
+  compose -p "$source_project" down -v >/dev/null 2>&1 || true
+  compose -p "$target_project" down -v >/dev/null 2>&1 || true
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+export COMPOSE_PROJECT_NAME="$source_project"
+compose build protected public backup-tools restore-tools
+compose up -d --wait protected-db public-db
+for role in protected public; do
+  compose run --rm --no-deps "$role" python manage.py migrate --noinput >/dev/null
+done
+
+compose run --rm --no-deps protected python manage.py shell -c '
+from pathlib import Path
+from uuid import uuid4
+from core.models import ExternalDocument
+ExternalDocument.objects.create(id=uuid4(), organization_id=uuid4(), title="Geschützte CI-Vorlage",
+                                markdown="Nur geschützte Testdaten", version=7)
+Path("/app/data/restore-fixture.bin").write_bytes(b"protected files fixture")
+'
+compose run --rm --no-deps public python manage.py shell -c '
+from uuid import uuid4
+from core.models import PublicRecord
+PublicRecord.objects.create(id=uuid4(), organization_id=uuid4(), kind="template",
+                            title="Öffentliche CI-Vorlage", body="Öffentliche Testdaten", version=3)
+'
+compose run --rm --no-deps restore-tools python -c '
+from pathlib import Path
+Path("/backup/caddy/restore-fixture.bin").write_bytes(b"caddy storage fixture")
+Path("/backup/tls/restore-fixture.bin").write_bytes(b"tls runtime fixture")
+'
+# Only the two application services and their databases run; no published Caddy ports.
+compose up -d --wait protected public
+umask 077
+openssl rand -base64 32 > "$work/backup.key"
+python ops/backup.py backup --stack external --target "$work/backups" --key-file "$work/backup.key"
+archives=("$work"/backups/bm-external-*.bmbak)
+[[ "${#archives[@]}" == 1 && -s "${archives[0]}" ]]
+archive=${archives[0]}
+for role in protected public; do
+  [[ "$(compose exec -T "$role" python manage.py maintenance status)" == off ]]
+done
+
+export COMPOSE_PROJECT_NAME="$target_project"
+compose up -d --wait protected-db public-db
+python ops/backup.py restore --stack external --archive "$archive" --destination "$work/verified" --key-file "$work/backup.key" --apply
+
+compose run --rm --no-deps protected python manage.py shell -c '
+from pathlib import Path
+from django.conf import settings
+from core.maintenance import enabled
+from core.models import ExternalDocument, PublicRecord
+assert settings.SERVER_ROLE == "protected" and enabled()
+assert ExternalDocument.objects.get(title="Geschützte CI-Vorlage").version == 7
+assert not PublicRecord.objects.exists()
+assert Path("/app/data/restore-fixture.bin").read_bytes() == b"protected files fixture"
+'
+compose run --rm --no-deps public python manage.py shell -c '
+from pathlib import Path
+from django.conf import settings
+from core.maintenance import enabled
+from core.models import ExternalDocument, PublicRecord
+assert settings.SERVER_ROLE == "public" and enabled()
+assert PublicRecord.objects.get(title="Öffentliche CI-Vorlage").version == 3
+assert not ExternalDocument.objects.exists()
+assert not Path("/app/data/restore-fixture.bin").exists()
+'
+compose run --rm --no-deps backup-tools python -c '
+from pathlib import Path
+assert Path("/backup/caddy/restore-fixture.bin").read_bytes() == b"caddy storage fixture"
+assert Path("/backup/tls/restore-fixture.bin").read_bytes() == b"tls runtime fixture"
+'
+# Only target databases are running: specifically exercise the nonempty DB guard.
+if python ops/backup.py restore --stack external --archive "$archive" --destination "$work/rejected" --key-file "$work/backup.key" --apply >"$work/rejected.log" 2>&1; then
+  echo "Der Restore-Guard hat eine belegte Datenbank nicht gesperrt." >&2
+  exit 1
+fi
+grep -Fq 'Zieldatenbank nicht leer' "$work/rejected.log"
+printf 'External restore: isolated protected/public data, maintenance flags, files and TLS/Caddy volume markers verified.\n'
