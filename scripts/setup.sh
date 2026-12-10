@@ -166,7 +166,7 @@ write_env() {
 }
 require_private_env() {
   [[ -f "$ENV_FILE" && ! -L "$ENV_FILE" ]] || die "Konfigurationsdatei fehlt oder ist ein Symlink: $ENV_FILE"
-  python3 - "$ENV_FILE" "$STACK" <<'PY'
+  python3 - "$ENV_FILE" "$STACK" "$CONFIG_ONLY" <<'PY'
 import base64,os,re,stat,sys,uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -175,6 +175,8 @@ mode=stat.S_IMODE(p.stat().st_mode)
 if mode & 0o077:
     sys.exit("FEHLER: .env muss ausschließlich für den Eigentümer lesbar sein (chmod 600).")
 values={}
+port_values={}
+default_ports={"HTTP_PORT":"80","HTTPS_PORT":"443"}
 for line in p.read_text(encoding="utf-8").splitlines():
     line=line.strip()
     if not line or line.startswith("#"):
@@ -185,6 +187,9 @@ for line in p.read_text(encoding="utf-8").splitlines():
     key=key.strip()
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*",key):
         sys.exit("FEHLER: Ungültiger Variablenname in .env.")
+    if key in default_ports:
+        # Keep quotes until we can distinguish an inline comment from a literal.
+        port_values[key]=val
     val=val.strip()
     if val.startswith("'") and val.endswith("'"):
         val=val[1:-1].replace("\\'","'")
@@ -213,6 +218,31 @@ def origin(key):
         sys.exit("FEHLER: Unsicherer HTTPS-Origin: "+key)
     try: u.port
     except ValueError: sys.exit("FEHLER: Ungültiger Port: "+key)
+def invalid_host_port(key,source):
+    sys.exit("FEHLER: Ungültiger Hostport: "+key+" ("+source+"). Erlaubt: 1–65535.")
+def check_listener_ports(config,source):
+    ports=[]
+    for key,default in default_ports.items():
+        raw=config.get(key) or default
+        if not re.fullmatch(r"[0-9]{1,5}",raw) or not 1<=int(raw)<=65535:
+            invalid_host_port(key,source)
+        ports.append(int(raw))
+    if ports[0]==ports[1]:
+        sys.exit("FEHLER: HTTP_PORT und HTTPS_PORT müssen verschieden sein ("+source+").")
+# Accept ordinary dotenv quotes and inline comments for numeric port settings.
+# Expressions or ranges are not single ports and cannot be tested without Docker.
+file_ports={}
+for key,raw in port_values.items():
+    match=re.fullmatch(r"""[ 	]*(?:'([0-9]{0,5})'|"([0-9]{0,5})"|([0-9]{0,5}))(?:[ 	]+#.*)?[ 	]*""",raw)
+    if not match:
+        invalid_host_port(key,".env")
+    file_ports[key]=next(value for value in match.groups() if value is not None)
+check_listener_ports(file_ports,".env")
+if sys.argv[3]!="1":
+    # Explicit shell variables win over --env-file; empty values use Compose's :- defaults.
+    overrides={key:os.environ[key] for key in default_ports if key in os.environ}
+    if overrides:
+        check_listener_ports({**file_ports,**overrides},"Shell-Umgebung")
 def fernet(key):
     required(key)
     try: valid=base64.urlsafe_b64decode(values[key].encode())
@@ -564,7 +594,7 @@ else
   dns_hint "$(read_value PUBLIC_HOST)"
 fi
 warn "Caddy nutzt im ausgelieferten Caddyfile 'tls internal'. Private Root-CA vor Browserverwendung auf Endgeräten vertrauenswürdig installieren."
-warn "DNS, Firewall, ausgehenden SMTP-Zugang und Port 80/443 auf dem Host kontrollieren."
+warn "DNS, Firewall, ausgehenden SMTP-Zugang und die konfigurierten HTTP-/HTTPS-Hostports kontrollieren."
 confirm "Erstinstallation ausführen? Zuerst werden Images gebaut, danach starten Datenbanken und Migrationen." || die "Deployment nicht gestartet."
 
 CURRENT_STEP="Build"
