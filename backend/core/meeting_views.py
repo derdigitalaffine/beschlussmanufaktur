@@ -9,16 +9,18 @@ from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.urls import reverse
+from django.db.models import Max
 from django.views.decorators.http import require_http_methods,require_POST
 from . import meeting_focus
 from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
-from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
+from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,invitation_letter,invitation_notice,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
 from .templates_service import template_access,render_markdown
 from .document_export import export
 
 class MeetingForm(forms.ModelForm):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
+    short_notice_min_hours=forms.IntegerField(label="Örtliche Mindestfrist bei Dringlichkeit (Stunden)", required=False, min_value=1, max_value=96, help_text="Nur bei örtlicher Vorgabe eintragen, z. B. 24 für den Verbandsgemeinderat Otterbach-Otterberg.")
     class Meta:
         model=Meeting
         fields=['committee','title','starts_at','ends_at','room','location','chair','scribe','statutory_count','invitation_days','proposal_deadline','release_deadline','public_notice','public_enabled']
@@ -33,6 +35,16 @@ class MeetingForm(forms.ModelForm):
         self.fields['scribe'].queryset=people.filter(memberships__organization=organization,memberships__role='clerk',memberships__revoked_at__isnull=True,is_active=True).distinct()
         self.fields['invitation_days'].max_value=60
         self.fields['statutory_count'].max_value=1000
+        self.initial.setdefault("short_notice_min_hours", self.instance.rules.get("short_notice_min_hours"))
+
+    def save(self, commit=True):
+        self.instance.rules = {**self.instance.rules}
+        minimum = self.cleaned_data["short_notice_min_hours"]
+        if minimum is None:
+            self.instance.rules.pop("short_notice_min_hours", None)
+        else:
+            self.instance.rules["short_notice_min_hours"] = minimum
+        return super().save(commit=commit)
 
 class AgendaForm(forms.ModelForm):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
@@ -197,9 +209,9 @@ def agenda(request,meeting_id,item_id=None):
 
 class IssueForm(forms.Form):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
-    reason=forms.CharField(label='Begründung / Nachtrag / Fristausnahme',max_length=1000,required=False,widget=forms.Textarea)
-    exception_confirmed=forms.BooleanField(label='Verkürzte Frist ist fachlich geprüft und durch die zuständige Stelle bestätigt',required=False)
-    confirm=forms.BooleanField(label='Tagesordnung, Fassungen, Empfängerkreis und Bekanntmachung sind geprüft')
+    reason=forms.CharField(label='Interne Begründung für Nachtrag oder Dringlichkeit',max_length=1000,required=False,widget=forms.Textarea,help_text='Wird dokumentiert, aber nicht in das Anschreiben übernommen.')
+    exception_confirmed=forms.BooleanField(label='Dringlichkeit und örtliche Mindestfrist sind geprüft und bestätigt',required=False)
+    confirm=forms.BooleanField(label='Vorsitz, Tagesordnung, Fassungen, Empfängerkreis, Bekanntmachung und fristgerechter Zugang sind geprüft')
 
 @login_required
 @require_http_methods(['GET','POST'])
@@ -211,7 +223,17 @@ def invite(request,meeting_id):
         try:issue(context,obj.pk,form.cleaned_data['expected_version'],form.cleaned_data['reason'],form.cleaned_data['exception_confirmed'])
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:messages.success(request,'Einladungsstand fixiert; Versand wird im Hintergrund ausgeführt.');return redirect('meeting_detail',meeting_id=obj.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Einladung / Nachtrag ausgeben'})
+    now = timezone.now()
+    days, required = invitation_notice(obj, now)
+    revision = (obj.invitations.aggregate(n=Max("revision"))["n"] or 0) + 1
+    items = obj.items.filter(removed=False).only("public", "position", "title")
+    return render(request, "meeting_invite.html", {
+        "context": context, "form": form, "obj": obj,
+        "public_items": [item for item in items if item.public],
+        "private_items": [item for item in items if not item.public],
+        "revision": revision, "days": max(days, 0), "required": required,
+        "letter": invitation_letter(obj, now, revision, days < required),
+    })
 
 class AmendmentForm(forms.Form):
     kind=forms.ChoiceField(label='Art der Änderung',choices=MeetingAmendment._meta.get_field('kind').choices)

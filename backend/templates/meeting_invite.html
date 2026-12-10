@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Einladung prüfen · {{ obj.title }}{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block content %}
+<a class="ui-back bm-work-back" href="{% url 'meeting_detail' obj.pk %}">← Zur Sitzung</a>
+<section class="page-heading">
+  <span class="eyebrow">Sitzungsdienst · Fassung {{ revision }}</span>
+  <h1>Einladung prüfen</h1>
+  <p>{{ obj.title }}</p>
+</section>
+<div class="bm-task-grid">
+  <section class="card bm-task-main" aria-labelledby="invitation-preview">
+    <h2 id="invitation-preview">Vorschau des Anschreibens</h2>
+    <p class="muted">Entwurf für den Sitzungsdienst. Persönliche Ausgaben enthalten nur die für den Empfänger freigegebenen TOPs und Unterlagen.</p>
+    <p><strong>{{ obj.organization.name }} · {{ obj.committee.name }}</strong></p>
+    <p>Guten Tag,</p>
+    <p>hiermit lade ich Sie zur folgenden Sitzung ein: {{ obj.title }}.</p>
+    <dl>
+      <dt>Termin</dt><dd>{{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr</dd>
+      <dt>Sitzungsort</dt><dd>{{ obj.location|default:"Fehlt noch" }}</dd>
+    </dl>
+    <p>Die Tagesordnung ist Bestandteil dieses Anschreibens.</p>
+    {% if letter.shortened %}
+    <p><strong>Hinweis zur verkürzten Einladungsfrist:</strong> Wegen Dringlichkeit wird die Einladungsfrist verkürzt (§ 34 Abs. 3 GemO Rheinland-Pfalz). Der Hinweis erscheint bei bestätigter Verkürzung im PDF.</p>
+    {% endif %}
+    <p>Mit freundlichen Grüßen<br>{% if letter.chair_name %}{{ letter.chair_name }}<br>{% endif %}Vorsitz des Gremiums</p>
+    <h2>Tagesordnung</h2>
+    {% if public_items %}
+    <h3>Öffentlicher Teil</h3>
+    <ul>{% for item in public_items %}<li>TOP {{ item.position }} · {{ item.title }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if private_items %}
+    <h3>Nichtöffentlicher Teil</h3>
+    <ul>{% for item in private_items %}<li>TOP {{ item.position }} · {{ item.title }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if not public_items and not private_items %}<p>Die Tagesordnung fehlt noch.</p>{% endif %}
+  </section>
+  <section class="card bm-task-main" aria-labelledby="invitation-issue">
+    <h2 id="invitation-issue">Einladung ausgeben</h2>
+    <p>Bei sofortigem Zugang verbleiben {{ days }} volle Kalendertage. Regelfrist: {{ required }}. Die Anwendung kann den tatsächlichen Zugang nicht feststellen.</p>
+    <p>Bei Dringlichkeit auch die örtliche Mindestfrist und öffentliche Bekanntmachung prüfen. Für den Verbandsgemeinderat Otterbach-Otterberg sieht die Geschäftsordnung mindestens 24 Stunden vor.</p>
+    <form method="post" class="bm-task-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="bm-task-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        {% if field.is_hidden %}{{ field }}{% else %}
+        <div class="bm-task-field">
+          {{ field.label_tag }} {{ field }}
+          {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="bm-task-help">{{ field.help_text }}</p>{% endif %}
+          {% if field.errors %}<div class="bm-task-error">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endif %}
+      {% endfor %}
+      <div class="bm-task-actions"><button class="primary" type="submit">Einladung ausgeben</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}
