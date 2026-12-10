@@ -31,3 +31,35 @@ class DecisionTests(MeetingFixture,TestCase):
         self.a.revoked_at=timezone.now();self.a.save();self.assertFalse(access(self.a,self.d))
     def test_views(self):
         self.assertContains(self.client.get('/beschluesse/'),'Straße sanieren');self.assertContains(self.client.get(f'/beschluesse/{self.d.pk}/'),'Beschlusswortlaut')
+
+    def test_stale_close_restores_only_the_failed_review_form(self):
+        self.act('complete', progress='Ausführung dokumentiert')
+        self.d.refresh_from_db()
+        current=self.d.version
+        response=self.client.post(f'/beschluesse/{self.d.pk}/', {
+            'version':current-1, 'action':'close', 'progress':'Prüfvermerk nur für den Abschluss',
+        })
+        self.assertContains(response,'Änderung nicht übernommen.')
+        self.assertContains(response,'id="decision-close-section" open')
+        self.assertContains(response,'required>Prüfvermerk nur für den Abschluss</textarea>',count=1)
+        self.assertContains(response,'rows="6" maxlength="100000">Ausführung dokumentiert</textarea>')
+        self.assertNotContains(response,'id="decision-not-required-section" open')
+        self.d.refresh_from_db()
+        self.assertEqual(self.d.version,current)
+        self.assertEqual(self.d.status,'reported')
+        self.assertEqual(self.d.updates.count(),1)
+
+    def test_stale_review_text_remains_readable_when_action_is_no_longer_available(self):
+        self.act('complete',progress='Ausführung dokumentiert')
+        self.d.refresh_from_db()
+        reported_version=self.d.version
+        self.act('close',progress='Zwischenzeitlich bestätigt')
+        response=self.client.post(f'/beschluesse/{self.d.pk}/', {
+            'version':reported_version,'action':'close','progress':'Mein noch ungespeicherter Kommentar',
+        })
+        self.assertContains(response,'Nicht gespeicherter Eingabetext')
+        self.assertContains(response,'Mein noch ungespeicherter Kommentar',count=1)
+        self.assertNotContains(response,'id="decision-reopen-section" open')
+        self.d.refresh_from_db()
+        self.assertEqual(self.d.status,'closed')
+        self.assertEqual(self.d.updates.count(),2)
