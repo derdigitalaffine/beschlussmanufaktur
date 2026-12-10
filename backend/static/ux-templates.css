@@ -6,6 +6,7 @@
 .template-worklist .template-status-filter[aria-current="page"] { box-shadow:inset 0 0 0 2px var(--ui-brand); font-weight:700; }
 .template-worklist .template-status-filter:focus-visible { outline:2px solid var(--ui-brand); outline-offset:3px; }
 .template-worklist .ui-filter { margin-top:1.5rem; }
+.template-worklist .template-reference { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .template-worklist .ui-item-meta span:not(:last-child)::after { content:""; }
 .template-worklist .template-open { color:var(--ui-brand); text-decoration:none; font-size:.83rem; font-weight:750; white-space:nowrap; }
 .template-worklist .template-open:hover { text-decoration:underline; text-underline-offset:3px; }
@@ -16,6 +17,11 @@
   .template-worklist .ui-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media(max-width:600px) {
+  .template-worklist { overflow-wrap:anywhere; }
+  .template-worklist .ui-filter { grid-template-columns:minmax(0,1fr); }
+  .template-worklist .ui-filter-field { min-width:0; }
+  .template-worklist .ui-kicker,.template-worklist .template-open,.template-worklist .ui-button { white-space:normal; }
+  .template-worklist .ui-button { min-width:0; }
   .template-worklist .ui-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .template-worklist .template-notification { flex-direction:column; gap:.2rem; }
 }

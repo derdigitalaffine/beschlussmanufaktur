@@ -35,8 +35,8 @@
 
   <form method="get" action="{% url 'templates' %}" class="ui-filter" role="search" aria-label="Vorlagen durchsuchen und filtern">
     <div class="ui-filter-field">
-      <label for="template-search">Betreff suchen</label>
-      <input id="template-search" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Stichwort aus dem Betreff">
+      <label for="template-search">Betreff, Vorlagennummer oder Aktenzeichen</label>
+      <input id="template-search" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="z. B. Schulweg oder AZ 32/17">
     </div>
     <div class="ui-filter-field">
       <label for="template-state">Bearbeitungsstand</label>
@@ -67,6 +67,7 @@
           <h3 class="ui-item-title"><a href="{% url 'template_detail' obj.pk %}">{{ obj.subject }}</a></h3>
           <div class="ui-item-meta">
             <span>Fassung {{ obj.version }}</span>
+            {% if obj.reference %}<span class="template-reference">Aktenzeichen: {{ obj.reference }}</span>{% endif %}
             <span>{{ obj.get_classification_display }}</span>
             {% if obj.unit %}<span>Fachbereich: {{ obj.unit }}</span>{% endif %}
             <span>Geändert: {{ obj.updated_at|date:"d.m.Y" }}</span>
