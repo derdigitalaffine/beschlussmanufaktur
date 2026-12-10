@@ -60,7 +60,7 @@ expect_preflight_failure() {
   local error="$1"; shift
   : > "$BM_TEST_DOCKER_LOG"
   if "$@" > "$work/preflight.log" 2>&1; then
-    echo "Fehler: ungültige Hostports in vorhandener Konfiguration akzeptiert." >&2; exit 1
+    echo "Fehler: ungültige Port- oder Originwerte in vorhandener Konfiguration akzeptiert." >&2; exit 1
   fi
   grep -Fq "$error" "$work/preflight.log"
   [[ ! -s "$BM_TEST_DOCKER_LOG" ]]
@@ -98,3 +98,27 @@ sed "s/^HTTPS_PORT=.*/HTTPS_PORT='8444 # kein Kommentar im Wert'/" "$work/intern
 expect_preflight_failure "Ungültiger Hostport: HTTPS_PORT" \
   bash setup.sh --stack internal --env-file "$work/edited.env" --check
 echo 'Setup-Port-Preflight: bestehende Dateien und wirksame Shell-Overrides geprüft, kein Docker vor einem Portfehler.'
+
+# A generated valid env can later be edited manually. Treat origin ports just
+# like the wizard does, not as arbitrary parseable URL integers.
+for key in APPLICATION_URL CSRF_TRUSTED_ORIGINS; do
+  for port in 0 65536; do
+    sed "s@^$key=.*@$key='https://ris.intern.invalid:$port'@" "$work/internal.env" > "$work/edited.env"
+    expect_preflight_failure "Ungültiger Port: $key" \
+      bash setup.sh --stack internal --env-file "$work/edited.env" --check
+  done
+  sed "s@^$key=.*@$key='https://[vertraulicher-origin-marker'@" "$work/internal.env" > "$work/edited.env"
+  expect_preflight_failure "Unsicherer HTTPS-Origin: $key" \
+    bash setup.sh --stack internal --env-file "$work/edited.env" --check
+  ! grep -Eq 'Traceback|vertraulicher-origin-marker' "$work/preflight.log"
+done
+cp "$work/custom.env" "$work/valid_origin.env"
+bash setup.sh --stack internal --env-file "$work/valid_origin.env" --check > "$work/origin.log" 2>&1
+grep -Fq 'Compose-Konfiguration gültig' "$work/origin.log"
+cmp "$work/custom.env" "$work/valid_origin.env"
+for edge in 1 65535; do
+  sed "s@^APPLICATION_URL=.*@APPLICATION_URL='https://ris.intern.invalid:$edge'@" "$work/internal.env" > "$work/valid_origin.env"
+  bash setup.sh --stack internal --env-file "$work/valid_origin.env" --check > "$work/origin.log" 2>&1
+  grep -Fq 'Compose-Konfiguration gültig' "$work/origin.log"
+done
+echo 'Setup-Origin-Preflight: [1, 65535] akzeptiert, fehlerhafte Origin-Werte werden nicht ausgegeben.'
