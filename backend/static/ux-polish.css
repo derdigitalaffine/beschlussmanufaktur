@@ -184,8 +184,18 @@ body.bm-private-ui{
   .bm-private-ui .header-context{border-color:rgba(255,255,255,.17)}
   .bm-private-ui .account-actions{gap:.65rem}
   .bm-private-ui .global-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
-  .bm-private-ui .global-nav a{font-size:.82rem;padding:.62rem .55rem}
+  .bm-private-ui .global-nav a{
+    font-size:.82rem;padding:.62rem .55rem;min-inline-size:0;overflow-wrap:anywhere;
+  }
   .bm-private-ui .workspace-toolbar{gap:.8rem}
+  .bm-private-ui .global-search{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch;
+  }
+  .bm-private-ui .global-search label{inset-inline-start:0;inset-block-start:0}
+  .bm-private-ui .global-search input{padding-inline:.75rem}
+  .bm-private-ui .global-search button{
+    position:static;min-height:41px;padding:.4rem .8rem;white-space:normal;
+  }
   .bm-private-ui .context-panel{padding:1.1rem}
 }
 @media(max-width:420px){
