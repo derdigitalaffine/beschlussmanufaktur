@@ -150,6 +150,10 @@ except (AssertionError, ValueError):
     sys.exit(1)
 PY
 }
+same_dns_name() {
+  local LC_ALL=C
+  [[ "${1,,}" == "${2,,}" ]]
+}
 require_hostname() {
   valid_hostname "$2" || die "$1: nur ein Hostname ohne Protokoll/Port/Pfad, keine Wildcards."
 }
@@ -279,10 +283,25 @@ else:
     if values["PROTECTED_DB_PASSWORD"]==values["PUBLIC_DB_PASSWORD"]:
         sys.exit("FEHLER: Die beiden Datenbanken brauchen verschiedene Passwörter.")
     fernet("PROTECTED_DATA_ENCRYPTION_KEY")
-    host("PROTECTED_HOST")
-    host("PUBLIC_HOST")
-    if values["PROTECTED_HOST"]==values["PUBLIC_HOST"]:
-        sys.exit("FEHLER: Geschütztes und öffentliches Portal brauchen verschiedene Hosts.")
+    host_keys=("PROTECTED_HOST","PUBLIC_HOST")
+    host_defaults=dict(zip(host_keys,("gremien.localhost","info.localhost")))
+    def check_external_hosts(config,source):
+        names=[]
+        for key in host_keys:
+            value=config[key]
+            if not valid_host(value):
+                sys.exit("FEHLER: Ungültiger Hostname: "+key+" ("+source+").")
+            names.append(value.lower())  # DNS names are case-insensitive.
+        if names[0]==names[1]:
+            sys.exit("FEHLER: Geschütztes und öffentliches Portal brauchen verschiedene Hosts ("+source+").")
+    for key in host_keys:
+        required(key)
+    file_hosts={key:values[key] for key in host_keys}
+    check_external_hosts(file_hosts,".env")
+    if sys.argv[3]!="1" and any(key in os.environ for key in host_keys):
+        # Same precedence and empty-value defaults as compose.external.yaml.
+        effective={key:os.environ.get(key,file_hosts[key]) or host_defaults[key] for key in host_keys}
+        check_external_hosts(effective,"Shell-Umgebung")
     required("TLS_EXTERNAL_AGENT_KEY",32)
 if values.get("EXCHANGE_SOURCE"):
     try: uuid.UUID(values["EXCHANGE_SOURCE"])
@@ -460,7 +479,7 @@ if (( ! CHECK_ONLY )); then
       prompt public "Hostname des öffentlichen Bürgerportals" "info.localhost"
       require_hostname PROTECTED_HOST "$protected"
       require_hostname PUBLIC_HOST "$public"
-      [[ "$protected" != "$public" ]] || die "Öffentliches und geschütztes Portal müssen getrennte Hosts erhalten."
+      same_dns_name "$protected" "$public" && die "Öffentliches und geschütztes Portal müssen getrennte Hosts erhalten."
       write_env PROTECTED_HOST "$protected"
       write_env PUBLIC_HOST "$public"
       write_env PROTECTED_SECRET_KEY "$(random_token)"
