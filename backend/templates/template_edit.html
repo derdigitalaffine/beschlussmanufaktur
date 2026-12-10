@@ -37,8 +37,11 @@
   {% if form.errors %}
   <div class="notice template-editor-errors" role="alert" aria-labelledby="template-form-error-title" tabindex="-1">
     <h2 id="template-form-error-title">Eingaben prüfen</h2>
-    <p>Die Fassung wurde nicht gespeichert. Korrigieren Sie die gekennzeichneten Felder. Bereits eingegebener Text bleibt erhalten.</p>
+    <p>Die Fassung wurde nicht gespeichert. Bereits eingegebener Text bleibt erhalten.</p>
     {% if form.non_field_errors %}<div>{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.expected_version.errors %}
+    <p>Der Versionsstand fehlt oder ist ungültig. Sichern Sie Ihre Eingaben und öffnen Sie das Formular erneut.</p>
+    {% endif %}
     <ul>
       {% for field in form.visible_fields %}
       {% if field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ field.errors|striptags }}</li>{% endif %}
@@ -63,9 +66,7 @@
         {% if field.name == 'subject' or field.name == 'reference' or field.name == 'classification' or field.name == 'unit' %}
         <div class="template-field {% if field.name == 'subject' %}template-field-wide{% endif %}{% if field.errors %} has-error{% endif %}">
           <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-label="Pflichtfeld">*</span>{% endif %}</label>
-          {{ field }}
-          {% if field.help_text %}<p class="template-help">{{ field.help_text }}</p>{% endif %}
-          {% for error in field.errors %}<p class="template-field-error" role="alert">{{ error }}</p>{% endfor %}
+          {% include "partials/template_editor_field_feedback.html" %}
         </div>
         {% endif %}
         {% endfor %}
@@ -78,8 +79,7 @@
       {% if field.name == 'markdown' %}
       <div class="template-field template-field-wide{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }} <span class="required" aria-label="Pflichtfeld">*</span></label>
-        {{ field }}
-        {% for error in field.errors %}<p class="template-field-error" role="alert">{{ error }}</p>{% endfor %}
+        {% include "partials/template_editor_field_feedback.html" %}
       </div>
       {% endif %}
       {% endfor %}
@@ -92,8 +92,7 @@
       {% if field.name == 'public_markdown' %}
       <div class="template-field template-field-wide{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% for error in field.errors %}<p class="template-field-error" role="alert">{{ error }}</p>{% endfor %}
+        {% include "partials/template_editor_field_feedback.html" %}
       </div>
       {% endif %}
       {% endfor %}
@@ -107,9 +106,7 @@
         {% if field.name|slice:":6" == 'extra_' %}
         <div class="template-field{% if field.errors %} has-error{% endif %}">
           <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-label="Pflichtfeld">*</span>{% endif %}</label>
-          {{ field }}
-          {% if field.help_text %}<p class="template-help">{{ field.help_text }}</p>{% endif %}
-          {% for error in field.errors %}<p class="template-field-error" role="alert">{{ error }}</p>{% endfor %}
+          {% include "partials/template_editor_field_feedback.html" %}
         </div>
         {% endif %}
         {% endfor %}
@@ -123,8 +120,7 @@
       {% if field.name == 'reason' %}
       <div class="template-field template-field-wide{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-label="Pflichtfeld">*</span>{% endif %}</label>
-        {{ field }}
-        {% for error in field.errors %}<p class="template-field-error" role="alert">{{ error }}</p>{% endfor %}
+        {% include "partials/template_editor_field_feedback.html" %}
       </div>
       {% endif %}
       {% endfor %}
