@@ -62,6 +62,25 @@ class TemplateWorklistUITests(SimpleTestCase):
         self.assertIn('value="review" selected', html)
         self.assertIn("1 Vorlage angezeigt · Bearbeitungsstand: In Prüfung", html)
 
+    def test_result_has_a_single_named_open_link_and_retains_status(self):
+        row = template_row("Sachstand zur barrierefreien Haltestelle", "review")
+        response = self.render_page({}, [row])
+        results = response.content.decode().split('aria-labelledby="template-results"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(results.count(f'href="/vorlagen/{row.pk}/"'), 1)
+        self.assertIn(row.subject, results)
+        self.assertIn("Vorgang öffnen", results)
+        self.assertIn("In Prüfung", results)
+        self.assertIn("Fassung 2", results)
+
+    def test_empty_list_shows_one_create_link_only_for_an_author(self):
+        self.context.role = "author"
+        empty = self.render_page({}, [])
+        self.assertContains(empty, 'href="/vorlagen/neu/"', count=1)
+        self.assertContains(empty, "Neue Vorlage erstellen")
+        self.assertContains(empty, "Keine passenden Vorlagen")
+        self.context.role = "reviewer"
+        self.assertNotContains(self.render_page({}, []), 'href="/vorlagen/neu/"')
+
     def test_unknown_state_uses_valid_default_without_hidden_matches(self):
         draft = template_row("Ein erlaubter Entwurf", "draft")
         response = self.render_page({"state": "not-a-state"}, [draft])
