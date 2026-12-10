@@ -18,6 +18,13 @@
       </div>
     </div>
     {% if error %}<div class="notice decision-error" role="alert" tabindex="-1"><strong>Änderung nicht übernommen.</strong> {{ error }} Prüfen Sie die aktuelle Fassung und Ihre Eingaben.</div>{% endif %}
+    {% if unavailable_draft %}
+    <details class="decision-secondary" open>
+      <summary>Nicht gespeicherter Eingabetext</summary>
+      <p class="ui-small">Diese Aktion ist in der aktuellen Fassung nicht verfügbar. Sie können den Text kopieren.</p>
+      <div class="decision-progress-text">{{ unavailable_draft|linebreaksbr }}</div>
+    </details>
+    {% endif %}
   </header>
 
   <section class="ui-panel ui-panel--padded" aria-labelledby="decision-info">
@@ -118,42 +125,42 @@
     </details>
 
     {% if can_close %}
-    <details class="decision-secondary decision-risk-action">
+    <details class="decision-secondary decision-risk-action" id="decision-close-section"{% if recovery_action == 'close' %} open{% endif %}>
       <summary>Gemeldete Erledigung prüfen und abschließen</summary>
       <p class="ui-small">Erst nach inhaltlicher Prüfung bestätigen. Die Begründung wird mit der neuen Fassung dokumentiert.</p>
       <form class="decision-form" method="post">
         {% csrf_token %}
         <input name="version" type="hidden" value="{{ obj.version }}">
         <label for="decision-close">Prüfvermerk / Begründung</label>
-        <textarea id="decision-close" name="progress" rows="4" maxlength="100000" required>{{ reason_value }}</textarea>
+        <textarea id="decision-close" name="progress" rows="4" maxlength="100000" required>{% if recovery_action == 'close' %}{{ reason_value }}{% endif %}</textarea>
         <button class="ui-button" name="action" value="close" type="submit">Erledigung geprüft bestätigen</button>
       </form>
     </details>
     {% endif %}
 
     {% if can_not_required %}
-    <details class="decision-secondary decision-risk-action">
+    <details class="decision-secondary decision-risk-action" id="decision-not-required-section"{% if recovery_action == 'not_required' %} open{% endif %}>
       <summary>Feststellen, dass keine Umsetzung erforderlich ist</summary>
       <p class="ui-small">Diese fachliche Entscheidung schließt die Aufgabe. Halten Sie den Grund nachvollziehbar fest.</p>
       <form class="decision-form" method="post">
         {% csrf_token %}
         <input name="version" type="hidden" value="{{ obj.version }}">
         <label for="decision-not-required">Begründung</label>
-        <textarea id="decision-not-required" name="progress" rows="4" maxlength="100000" required>{{ reason_value }}</textarea>
+        <textarea id="decision-not-required" name="progress" rows="4" maxlength="100000" required>{% if recovery_action == 'not_required' %}{{ reason_value }}{% endif %}</textarea>
         <button class="ui-button" name="action" value="not_required" type="submit">Keine Umsetzung erforderlich</button>
       </form>
     </details>
     {% endif %}
 
     {% if can_reopen %}
-    <details class="decision-secondary decision-risk-action">
+    <details class="decision-secondary decision-risk-action" id="decision-reopen-section"{% if recovery_action == 'reopen' %} open{% endif %}>
       <summary>Beschluss erneut eröffnen</summary>
       <p class="ui-small">Die erneute Bearbeitung wird als neuer Sachstand dokumentiert und setzt den Status auf „Offen“.</p>
       <form class="decision-form" method="post">
         {% csrf_token %}
         <input name="version" type="hidden" value="{{ obj.version }}">
         <label for="decision-reopen">Grund der Wiedereröffnung</label>
-        <textarea id="decision-reopen" name="progress" rows="4" maxlength="100000" required>{{ reason_value }}</textarea>
+        <textarea id="decision-reopen" name="progress" rows="4" maxlength="100000" required>{% if recovery_action == 'reopen' %}{{ reason_value }}{% endif %}</textarea>
         <button class="ui-button" name="action" value="reopen" type="submit">Erneut eröffnen</button>
       </form>
     </details>
