@@ -169,26 +169,32 @@
   <section id="einladungen" aria-labelledby="invitations-title">
     <div class="ui-section-heading"><h2 id="invitations-title">Ihre Einladungen und Gesamtmappen</h2></div>
     {% for delivery in deliveries %}
+    {% with revision=delivery.invitation.revision %}
     <article class="ui-panel ui-panel--padded meeting-invitation">
       <div class="meeting-amendment-header">
-        <div><span class="ui-kicker">Versandstand {{ delivery.invitation.revision }}</span><h3>{{ delivery.invitation.created_at|date:"d.m.Y, H:i" }} Uhr</h3></div>
+        <div>
+          <h3>Versandstand {{ revision }}</h3>
+          <p class="ui-small">Erstellt am <time class="meeting-invitation-created" datetime="{{ delivery.invitation.created_at|date:'c' }}">{{ delivery.invitation.created_at|date:"d.m.Y, H:i" }} Uhr</time></p>
+          {% if forloop.first and not forloop.last %}<p class="ui-small"><strong>Neuester in diesem Arbeitskontext</strong></p>{% endif %}
+        </div>
         {% if delivery.delivered_at %}<span class="ui-tag" data-tone="success">Technisch versendet</span>
         {% else %}<span class="ui-tag" data-tone="attention">Versand ausstehend</span>{% endif %}
       </div>
       {% if delivery.error %}<p class="ui-note">{{ delivery.error }}</p>{% endif %}
       <div class="ui-inline-links">
-        <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'pdf' %}">PDF-Gesamtmappe herunterladen</a>
-        <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'ics' %}">Kalenderdatei herunterladen</a>
+        <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'pdf' %}" aria-label="PDF-Gesamtmappe herunterladen: Versandstand {{ revision }}">PDF-Gesamtmappe herunterladen</a>
+        <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'ics' %}" aria-label="Kalenderdatei herunterladen: Versandstand {{ revision }}">Kalenderdatei herunterladen</a>
       </div>
       {% if delivery.seen_at %}
       <p class="ui-small">Kenntnisnahme vermerkt am <time datetime="{{ delivery.seen_at|date:'c' }}">{{ delivery.seen_at|date:"d.m.Y, H:i" }} Uhr</time>.</p>
       {% else %}
       <form method="post" action="{% url 'meeting_invitation_seen' delivery.pk %}">
         {% csrf_token %}
-        <button class="ui-button" type="submit">Kenntnisnahme vermerken</button>
+        <button class="ui-button" type="submit" aria-label="Kenntnisnahme vermerken: Versandstand {{ revision }}">Kenntnisnahme vermerken</button>
       </form>
       {% endif %}
     </article>
+    {% endwith %}
     {% empty %}
     <div class="ui-empty"><h3>Kein persönlicher Versandstand</h3><p>Für diesen Arbeitskontext ist keine Einladung zugeordnet. Gegebenenfalls wurde die Einladung an eine andere Organisationsrolle zugestellt.</p></div>
     {% endfor %}
