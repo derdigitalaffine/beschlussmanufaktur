@@ -42,6 +42,54 @@ class MinutesTests(MeetingFixture,TestCase):
     def test_pages_and_export(self):
         self.assertContains(self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/'),'Niederschrift')
         r=self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/1/pdf/');self.assertEqual(r.status_code,200);self.assertTrue(r.content.startswith(b'%PDF'))
+    def test_archive_has_named_actions_and_historical_review_status(self):
+        self.approve()
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        response = self.client.get(url, {"version": "2"})
+        self.assertContains(response, 'aria-current="page">Fassung 2 · Wird angezeigt')
+        self.assertNotContains(response, 'href="?version=2"')
+        self.assertContains(response, 'href="?version=1">Fassung 1 lesen')
+        self.assertContains(response, 'href="?version=3">Fassung 3 lesen')
+        self.assertContains(response, ">Durch Schriftführung geprüft</span>")
+        self.assertContains(response, ">Durch Vorsitz geprüft</span>")
+        self.assertContains(response, ">Entwurf</span>")
+        self.assertNotContains(response, "scribe_checked")
+        self.assertContains(response, f'href="{url}2/pdf/" aria-label="PDF herunterladen: Fassung 2"')
+        self.assertContains(response, f'href="{url}2/docx/" aria-label="Word herunterladen: Fassung 2"')
+        self.assertContains(response, "Zur aktuellen Fassung zurückkehren", count=1)
+        self.assertNotContains(response, 'name="version"')
+        exported = self.client.get(f"{url}2/docx/")
+        self.assertEqual(exported.status_code, 200)
+        self.assertTrue(exported.content.startswith(b"PK"))
+
+    @override_settings(SERVER_ROLE="protected")
+    def test_archive_read_only_role_keeps_files_hidden_without_export_right(self):
+        from django.utils import timezone
+        from .models import ExchangeState
+
+        ExchangeState.objects.create(channel="protected", revision=1, received_at=timezone.now())
+        self.meeting.permission_snapshot = {str(self.m.pk): ["private"]}
+        self.meeting.save(update_fields=["permission_snapshot"])
+        self.client.force_login(self.member)
+        session = self.client.session
+        session["context_id"] = str(self.m.pk)
+        session.save()
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        # The production URL configuration is selected once at import time.
+        # Load fresh protected routes without mutating the internal test URLconf.
+        from pathlib import Path
+        from runpy import run_path
+        from types import ModuleType
+
+        protected_urls = ModuleType("minutes_protected_test_urls")
+        protected_urls.urlpatterns = run_path(str(Path(__file__).resolve().parents[1] / "config" / "urls.py"))["urlpatterns"]
+        with self.settings(ROOT_URLCONF=protected_urls):
+            response = self.client.get(url)
+            self.assertContains(response, "Fassung 1 lesen")
+            self.assertNotContains(response, "PDF herunterladen")
+            self.assertNotContains(response, "Word herunterladen")
+            self.assertEqual(self.client.get(f"{url}1/pdf/").status_code, 403)
+
     def test_unavailable_archive_never_falls_back_to_current_text_or_actions(self):
         self.action("save", data={"kind": "result", "markdown": "AKTUELLER TEXT", "public_markdown": ""})
         self.minutes.refresh_from_db()

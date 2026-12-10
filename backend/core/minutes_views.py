@@ -12,6 +12,17 @@ from .minutes_service import create,change,renderable_minutes
 from .document_export import export
 from .templates_service import render_markdown
 
+
+_MINUTES_STATUS = {
+    "draft": ("Entwurf", "attention"),
+    "scribe_checked": ("Durch Schriftführung geprüft", "info"),
+    "approved": ("Durch Vorsitz geprüft", "success"),
+}
+
+
+def _minutes_status(state, fallback):
+    return _MINUTES_STATUS.get(state, (fallback, "neutral")) if isinstance(state, str) else (fallback, "neutral")
+
 @login_required
 @require_http_methods(['GET','POST'])
 def workspace(request,meeting_id):
@@ -29,7 +40,7 @@ def workspace(request,meeting_id):
         except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Fassung prüfen.'
         else:return redirect('minutes',meeting_id=obj.pk)
     editable=meeting_access(context,'protocol',obj) and request.user.pk in (obj.scribe_id,obj.chair_id)
-    versions=minutes.versions.order_by('-version') if minutes else []
+    versions=minutes.versions.select_related('actor', 'correction_meeting').order_by('-version') if minutes else []
     chosen = None
     requested_versions = request.GET.getlist("version") if request.method == "GET" else []
     if minutes and len(requested_versions) == 1:
@@ -50,8 +61,9 @@ def workspace(request,meeting_id):
     else:
         shown = {}
     if minutes:
-        states={'draft':('Entwurf','attention'),'scribe_checked':('Durch Schriftführung geprüft','info'),'approved':('Durch Vorsitz geprüft','success')}
-        minutes.ui_status,minutes.ui_tone=states.get(minutes.state,('Weiterer Prüfstand','neutral'))
+        minutes.ui_status, minutes.ui_tone = _minutes_status(minutes.state, "Weiterer Prüfstand")
+        for version in versions:
+            version.ui_status, version.ui_tone = _minutes_status(version.snapshot.get("state"), "Archivstand")
     can_publish=bool(editable and settings.SERVER_ROLE=='internal' and meeting_access(context,'invite',obj))
     return render(request,'minutes.html',{
         'context':context,'obj':obj,'minutes':minutes,'editable':editable,
@@ -69,8 +81,7 @@ def download(request,meeting_id,version,format):
     if not meeting_access(context,'private',obj) or not meeting_access(context,'export',obj):raise PermissionDenied
     v=get_object_or_404(MinutesVersion,minutes__meeting=obj,version=version)
     if format not in ('pdf','docx'):raise Http404
-    label = {"draft": "Entwurf", "scribe_checked": "Durch Schriftführung geprüft",
-             "approved": "Durch Vorsitz geprüft"}.get(v.snapshot.get("state"), "Archivstand")
+    label, _ = _minutes_status(v.snapshot.get("state"), "Archivstand")
     data,mime=export('Niederschrift · '+obj.title,renderable_minutes(v.snapshot['markdown']),format,
                      subtitle=f'Fassung {v.version} · {label}',organization_id=obj.organization_id,
                      suppress_body_title=True)

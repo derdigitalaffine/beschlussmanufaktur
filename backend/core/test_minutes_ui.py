@@ -84,12 +84,13 @@ class MinutesUITests(SimpleTestCase):
         self.assertIn("<title>Niederschrift · Archivfassung 2", html)
         self.assertIn("Archivfassung 2 · nur lesen", html)
         self.assertIn("Aktuelle Fassung: 4", html)
-        self.assertIn('href="?version=2" aria-current="page"', html)
-        self.assertNotIn('href="?version=4" aria-current="page"', html)
+        self.assertIn('aria-current="page">Fassung 2 · Wird angezeigt', html)
+        self.assertNotIn('href="?version=2"', html)
+        self.assertIn('href="?version=4">Fassung 4 lesen', html)
         self.assertIn("Archivtext lesen", html)
         self.assertIn("Zur aktuellen Fassung zurückkehren", html)
         self.assertIn("/niederschrift/2/pdf/", html)
-        self.assertIn('aria-label="Fassung 2 als PDF herunterladen"', html)
+        self.assertIn('aria-label="PDF herunterladen: Fassung 2"', html)
         self.assertNotIn("Öffentliche Fassung 4 bereitgestellt", html)
         self.assertNotIn("Prüf- und Veröffentlichungsweg", html)
         self.assertNotIn('name="version"', html)
@@ -98,6 +99,6 @@ class MinutesUITests(SimpleTestCase):
 
 def minutes_as_archive(version):
     return SimpleNamespace(
-        version=version, snapshot={"state": "draft"},
+        version=version, snapshot={"state": "draft"}, ui_status="Entwurf", ui_tone="attention",
         actor=SimpleNamespace(email="archiv@example.invalid"),
     )
