@@ -19,6 +19,13 @@
     </div>
   </header>
 
+  {% if form.errors %}
+  <div class="ui-note">
+    <p role="alert">Die Beziehung wurde nicht hinzugefügt. Ihre Eingaben sind erhalten.</p>
+    <a href="#registry-relation-form">Zu den Fehlern im Beziehungsformular</a>
+  </div>
+  {% endif %}
+
   <nav class="registry-section-nav" aria-label="Bereiche der Stammdaten">
     <a href="#organisationsstruktur">Organisationsstruktur</a>
     <a href="#stammdaten">Stammdaten</a>
@@ -134,7 +141,7 @@
       <p>Nur erweiterte Organisationsstruktur</p>
     </div>
     <p class="ui-note">Diese Verknüpfungen dokumentieren organisatorische Beziehungen und Zuständigkeiten. Sie erzeugen <strong>keine</strong> neuen Benutzer- oder Datenzugriffsrechte.</p>
-    <details class="ui-panel ui-panel--padded registry-relations" {% if user.advanced_mode %}open{% endif %}>
+    <details class="ui-panel ui-panel--padded registry-relations"{% if user.advanced_mode or form.errors %} open{% endif %}>
       <summary>Beziehungen anzeigen und verwalten ({{ relations|length }})</summary>
       {% if relations %}
       <ul class="registry-relations-list">
@@ -152,14 +159,15 @@
       {% else %}
       <p class="ui-small">Bisher sind keine zusätzlichen Organisationsbeziehungen hinterlegt.</p>
       {% endif %}
-      <div class="registry-relation-form">
-        <h3>Neue Beziehung hinzufügen</h3>
+      <section id="registry-relation-form" class="registry-relation-form"
+               aria-labelledby="registry-relation-form-title" tabindex="-1">
+        <h3 id="registry-relation-form-title">Neue Beziehung hinzufügen</h3>
         <form method="post">
           {% csrf_token %}
           {{ form.as_p }}
           <button class="ui-button" type="submit">Beziehung hinzufügen</button>
         </form>
-      </div>
+      </section>
     </details>
   </section>
 
