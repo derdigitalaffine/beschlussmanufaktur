@@ -284,20 +284,25 @@ dns_hint() {
   fi
 }
 check_existing_services() {
-  local existing="" other_project=""
+  local existing="" other_project="" other_containers=""
   # Separate Hostgrenze: nie beide Compose-Projekte auf demselben Docker-Host.
   other_project=beschlussmanufaktur-external
   [[ "$STACK" == external ]] && other_project=beschlussmanufaktur
-  if [[ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$other_project")" ]]; then
+  if ! other_containers="$(docker ps -aq --filter "label=com.docker.compose.project=$other_project" 2>/dev/null)"; then
+    die "Die andere Betriebszone konnte nicht geprüft werden. Docker-Kontext und Zugriff auf die Containerliste prüfen. Installation nicht gestartet."
+  fi
+  if [[ -n "$other_containers" ]]; then
     die "Andere Betriebszone auf demselben Docker-Host erkannt ($other_project). Intern/extern getrennt betreiben."
   fi
   # Auch gestoppte Anwendungskontainer zeigen eine bereits betriebene Installation an.
-  existing="$(compose ps --all --services 2>/dev/null || true)"
+  if ! existing="$(compose ps --all --services 2>/dev/null)"; then
+    die "Bestehende Dienste konnten nicht geprüft werden. Docker-Kontext und Zugriff auf die Compose-Dienstliste prüfen. Installation nicht gestartet."
+  fi
   while IFS= read -r svc; do
     [[ -n "$svc" ]] || continue
     case "$svc" in
       db|protected-db|public-db) ;;
-      *) die "Dienste laufen bereits ($svc). Dieses Skript ist NUR für Erstinstallationen; Updates nach docs/12-installation.md." ;;
+      *) die "Bereits vorhandener Dienst erkannt ($svc). Dieses Skript ist NUR für Erstinstallationen; Updates nach docs/12-installation.md." ;;
     esac
   done <<< "$existing"
 }
