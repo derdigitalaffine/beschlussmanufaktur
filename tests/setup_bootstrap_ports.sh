@@ -42,3 +42,59 @@ for invalid in 0 65536; do
   [[ ! -e "$work/rejected.env" ]]
 done
 echo 'Setup-Portprüfung: eindeutige Schlüssel, dezimale Ports und konsistente Origins.'
+
+# --check must catch manifest-level errors even without a running Docker daemon.
+# A stub records if the setup reaches Docker at all; no host ports are probed.
+mkdir "$work/bin"
+cat > "$work/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$BM_TEST_DOCKER_LOG"
+exit 0
+STUB
+chmod +x "$work/bin/docker"
+export PATH="$work/bin:$PATH"
+export BM_TEST_DOCKER_LOG="$work/docker.log"
+unset HTTP_PORT HTTPS_PORT
+
+expect_preflight_failure() {
+  local error="$1"; shift
+  : > "$BM_TEST_DOCKER_LOG"
+  if "$@" > "$work/preflight.log" 2>&1; then
+    echo "Fehler: ungültige Hostports in vorhandener Konfiguration akzeptiert." >&2; exit 1
+  fi
+  grep -Fq "$error" "$work/preflight.log"
+  [[ ! -s "$BM_TEST_DOCKER_LOG" ]]
+}
+for stack in internal external; do
+  sed "s/^HTTP_PORT=.*/HTTP_PORT='00443'/" "$work/$stack.env" > "$work/edited.env"
+  cp "$work/edited.env" "$work/expected.env"
+  expect_preflight_failure "HTTP_PORT und HTTPS_PORT" \
+    bash setup.sh --stack "$stack" --env-file "$work/edited.env" --check
+  cmp "$work/expected.env" "$work/edited.env"
+done
+for key in HTTP_PORT HTTPS_PORT; do
+  for invalid in 0 65536 'x-invalid-port-marker' '8080-8090'; do
+    sed "s/^$key=.*/$key='$invalid'/" "$work/internal.env" > "$work/edited.env"
+    expect_preflight_failure "Ungültiger Hostport: $key" \
+      bash setup.sh --stack internal --env-file "$work/edited.env" --check
+    ! grep -Fq 'x-invalid-port-marker' "$work/preflight.log"
+  done
+done
+expect_preflight_failure "Shell-Umgebung" env HTTP_PORT=8444 \
+  bash setup.sh --stack internal --env-file "$work/custom.env" --check
+expect_preflight_failure "Ungültiger Hostport: HTTPS_PORT" env HTTPS_PORT=65536 \
+  bash setup.sh --stack external --env-file "$work/external.env" --check
+# A real invocation must stop before engine checks, builds or migrations.
+expect_preflight_failure "Shell-Umgebung" env HTTP_PORT=443 \
+  bash setup.sh --stack external --env-file "$work/external.env"
+# Empty settings keep Compose's default values; valid effective overrides need no daemon.
+sed '/^HTTP_PORT=/d; s/^HTTPS_PORT=.*/HTTPS_PORT="" # Standardport/' "$work/internal.env" > "$work/edited.env"
+bash setup.sh --stack internal --env-file "$work/edited.env" --check > "$work/valid.log" 2>&1
+env HTTP_PORT=8444 HTTPS_PORT=8445 bash setup.sh --stack external --env-file "$work/external.env" --check > "$work/overrides.log" 2>&1
+grep -Fq "Compose-Konfiguration gültig" "$work/overrides.log"
+sed "s/^HTTP_PORT=.*/HTTP_PORT=8080 # Kommentar/; s/^HTTPS_PORT=.*/HTTPS_PORT='8444' # Kommentar/" "$work/internal.env" > "$work/commented.env"
+bash setup.sh --stack internal --env-file "$work/commented.env" --check > "$work/comments.log" 2>&1
+sed "s/^HTTPS_PORT=.*/HTTPS_PORT='8444 # kein Kommentar im Wert'/" "$work/internal.env" > "$work/edited.env"
+expect_preflight_failure "Ungültiger Hostport: HTTPS_PORT" \
+  bash setup.sh --stack internal --env-file "$work/edited.env" --check
+echo 'Setup-Port-Preflight: bestehende Dateien und wirksame Shell-Overrides geprüft, kein Docker vor einem Portfehler.'
