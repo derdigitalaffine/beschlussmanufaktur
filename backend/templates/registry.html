@@ -74,15 +74,17 @@
       <li class="ui-item">
         <div class="ui-item-main">
           <span class="ui-kicker">{{ record.get_kind_display }}</span>
-          <h3 class="ui-item-title"><a href="{% url 'registry_edit' 'record' record.pk %}">{{ record.name }}</a></h3>
+          <h3 class="ui-item-title">
+            <a href="{% url 'registry_edit' 'record' record.pk %}"
+               aria-label="{{ record.name }} · {{ record.get_kind_display }}{% if record.starts_on %} · gültig ab {{ record.starts_on|date:"d.m.Y" }}{% endif %}{% if record.archived %} · historisch archiviert{% endif %}">{{ record.name }}</a>
+          </h3>
           <div class="ui-item-meta">
-            {% if record.starts_on %}<span>Gültig ab {{ record.starts_on|date:"d.m.Y" }}</span>{% endif %}
-            {% if record.ends_on %}<span>Ende: {{ record.ends_on|date:"d.m.Y" }}</span>{% else %}<span>Kein Ende eingetragen</span>{% endif %}
+            {% if record.starts_on %}<span>Gültig ab <time datetime="{{ record.starts_on|date:"Y-m-d" }}">{{ record.starts_on|date:"d.m.Y" }}</time></span>{% endif %}
+            {% if record.ends_on %}<span>Ende: <time datetime="{{ record.ends_on|date:"Y-m-d" }}">{{ record.ends_on|date:"d.m.Y" }}</time></span>{% else %}<span>Kein Ende eingetragen</span>{% endif %}
           </div>
         </div>
         <div class="ui-item-aside">
           {% if record.archived %}<span class="ui-tag">Historisch archiviert</span>{% else %}<span class="ui-tag" data-tone="info">Im Register</span>{% endif %}
-          <a class="registry-open" href="{% url 'registry_edit' 'record' record.pk %}">Datensatz öffnen <span aria-hidden="true">↗</span></a>
         </div>
       </li>
       {% endfor %}
@@ -104,24 +106,23 @@
     {% if mandates %}
     <ul class="ui-list registry-list">
       {% for mandate in mandates %}
+      {% firstof mandate.user.get_full_name mandate.user.email mandate.person "Unbenannte Besetzung" as mandate_label %}
       <li class="ui-item">
         <div class="ui-item-main">
           <span class="ui-kicker">{{ mandate.committee }}</span>
           <h3 class="ui-item-title">
-            <a href="{% url 'registry_edit' 'mandate' mandate.pk %}">
-              {% firstof mandate.user.get_full_name mandate.user.email mandate.person "Unbenannte Besetzung" %}
-            </a>
+            <a href="{% url 'registry_edit' 'mandate' mandate.pk %}"
+               aria-label="{{ mandate_label }} · {{ mandate.committee }} · {{ mandate.function }} · Beginn {{ mandate.starts_on|date:"d.m.Y" }}{% if mandate.archived %} · historisch archiviert{% endif %}">{{ mandate_label }}</a>
           </h3>
           <p class="ui-item-note">{{ mandate.function }}{% if mandate.faction %} · {{ mandate.faction }}{% endif %}</p>
           <div class="ui-item-meta">
-            <span>Beginn: {{ mandate.starts_on|date:"d.m.Y" }}</span>
-            {% if mandate.ends_on %}<span>Ende: {{ mandate.ends_on|date:"d.m.Y" }}</span>{% else %}<span>Ende offen</span>{% endif %}
+            <span>Beginn: <time datetime="{{ mandate.starts_on|date:"Y-m-d" }}">{{ mandate.starts_on|date:"d.m.Y" }}</time></span>
+            {% if mandate.ends_on %}<span>Ende: <time datetime="{{ mandate.ends_on|date:"Y-m-d" }}">{{ mandate.ends_on|date:"d.m.Y" }}</time></span>{% else %}<span>Ende offen</span>{% endif %}
             {% if mandate.substitutes_for %}<span>Vertretung</span>{% endif %}
           </div>
         </div>
         <div class="ui-item-aside">
           {% if mandate.archived %}<span class="ui-tag">Historisch archiviert</span>{% else %}<span class="ui-tag" data-tone="info">Besetzung erfasst</span>{% endif %}
-          <a class="registry-open" href="{% url 'registry_edit' 'mandate' mandate.pk %}">Besetzung öffnen <span aria-hidden="true">↗</span></a>
         </div>
       </li>
       {% endfor %}
@@ -151,7 +152,8 @@
           <div class="registry-relation-meta">
             <span class="ui-small">Beginn: {{ relation.starts_on|date:"d.m.Y"|default:"Nicht hinterlegt" }}</span>
             <span class="ui-small">Ende: {{ relation.ends_on|date:"d.m.Y"|default:"Offen" }}</span>
-            <a href="{% url 'relation_edit' relation.pk %}">Beziehung bearbeiten</a>
+            <a href="{% url 'relation_edit' relation.pk %}"
+               aria-label="Beziehung bearbeiten: {{ relation.target.name }}{% if relation.starts_on %} · Beginn {{ relation.starts_on|date:"d.m.Y" }}{% endif %}{% if relation.ends_on %} · Ende {{ relation.ends_on|date:"d.m.Y" }}{% endif %}">Beziehung bearbeiten</a>
           </div>
         </li>
         {% endfor %}
