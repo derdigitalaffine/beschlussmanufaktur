@@ -36,6 +36,24 @@ class Blocks(HTMLParser):
 def blocks(markdown):
     parser=Blocks();parser.feed(render_markdown(markdown));parser.flush();return parser.blocks
 
+class _NavigationHeading(Paragraph):
+    """Expose the same destination as both inline link and PDF bookmark."""
+
+    navigation = None
+
+    def split(self, availWidth, availHeight):
+        fragments = super().split(availWidth, availHeight)
+        if fragments:
+            # The inline anchor and outline entry belong to the first fragment.
+            fragments[0].navigation = self.navigation
+        return fragments
+
+    def draw(self):
+        super().draw()
+        if self.navigation:
+            self.canv.addOutlineEntry(*self.navigation)
+
+
 def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id=None, *, pdf_parts=None, suppress_body_title=False, number_pages=True):
     from .models import PortalConfiguration
     brand=PortalConfiguration.objects.filter(organization_id=organization_id).first() if organization_id else None
@@ -98,20 +116,23 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
     if subtitle:elements.append(Paragraph(escape(subtitle),styles['BMSubtitle']))
     elements.append(Spacer(1,13))
     usable=A4[0]-100
+    navigation_labels = {text[0]: text[1] for tag, text in parts if tag == "internal_link"}
     for tag,text in parts:
         if tag in ("internal_link", "internal_heading", "internal_subheading"):
             key, label = text
             # This path accepts application-generated destinations only;
             # imported Markdown still has all link markup stripped by Blocks.
-            if not re.fullmatch(r"bm-(?:top|paper)-[1-9][0-9]*", key):
+            if not re.fullmatch(r"bm-(?:agenda-1|(?:top|paper)-[1-9][0-9]*)", key):
                 raise ValueError("Ungültiges internes Sprungziel.")
             if tag == "internal_link":
                 content = f'<link href="#{key}" color="#003762"><u>{escape(label)}</u></link>'
-                style = styles["BMBody"]
+                elements.append(Paragraph(content, styles["BMBody"]))
             else:
                 content = f'<a name="{key}"/>{escape(label)}'
                 style = styles["BMH2" if tag == "internal_heading" else "BMH3"]
-            elements.append(Paragraph(content, style))
+                heading = _NavigationHeading(content, style)
+                heading.navigation = (navigation_labels.get(key, label), key)
+                elements.append(heading)
             continue
         if tag=='table':
             if not text:continue

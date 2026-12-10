@@ -3,7 +3,7 @@ from datetime import UTC,date
 from django.core.exceptions import PermissionDenied,ValidationError
 from pypdf import PdfReader,PdfWriter
 from pypdf.annotations import Link
-from pypdf.generic import Fit
+from pypdf.generic import Fit, NameObject, TextStringObject
 from reportlab.pdfgen import canvas
 from PIL import Image
 from docx import Document
@@ -53,8 +53,9 @@ def packet_parts(data):
     """Build trusted navigation separately from the stored document text."""
     when = invitation_time(data)
     letter = data.get("letter")
+    agenda_heading = ("internal_heading", ("bm-agenda-1", "Tagesordnung"))
     if letter and letter.get("layout") == LETTER_LAYOUT:
-        parts = [("h2", "Tagesordnung"), ("p", f"{data['committee']} · {when}"),
+        parts = [agenda_heading, ("p", f"{data['committee']} · {when}"),
                  ("p", f"Sitzungsort: {data['location']}")]
     elif letter:
         date_label = date.fromisoformat(letter["issued_on"]).strftime("%d.%m.%Y")
@@ -76,12 +77,12 @@ def packet_parts(data):
         if letter["chair_name"]:
             parts.append(("p", letter["chair_name"]))
         parts.append(("p", "Vorsitz des Gremiums"))
-        parts.append(("h2", "Tagesordnung"))
+        parts.append(agenda_heading)
     else:
         # A legacy snapshot never gains a new date, signatory or urgency statement.
         parts = [("h2", "Einladung"), ("p", data["committee"]),
                  ("p", f"Termin: {when}"), ("p", f"Ort: {data['location']}"),
-                 ("h2", "Tagesordnung")]
+                 agenda_heading]
     indexed = list(enumerate(data["items"], 1))
     groups = ((True, "Öffentlicher Teil"), (False, "Nichtöffentlicher Teil")) if letter else ((None, ""),)
     for visibility, heading in groups:
@@ -178,5 +179,15 @@ def packet(data,context=None,asset_loader=None):
     for key in ['/OpenAction','/AA','/AcroForm','/Names','/Outlines','/Threads','/StructTreeRoot']:writer._root_object.pop(key,None)
     for page_index, link in jumps:
         writer.add_annotation(page_index, link)
+    if prefix:
+        writer.add_outline_item("Anschreiben", 0)
+    # Rebuild only our agenda/section bookmarks as local destinations, never
+    # copy an outline, action or catalog from an uploaded attachment.
+    for destination in own.outline:
+        page_index = own.get_destination_page_number(destination)
+        if destination.typ == "/XYZ" and page_index is not None and 0 <= page_index < len(own.pages):
+            writer.add_outline_item(destination.title, page_index + offset,
+                                    fit=Fit.xyz(left=float(destination.left), top=float(destination.top)))
+    writer.root_object[NameObject("/Lang")] = TextStringObject("de-DE")
     writer.add_metadata({'/Title':data['title'],'/Author':'Beschlussmanufaktur','/Subject':'Sitzungsunterlagen'})
     output=io.BytesIO();writer.write(output);return output.getvalue()

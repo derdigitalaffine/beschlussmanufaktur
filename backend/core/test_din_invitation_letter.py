@@ -6,6 +6,7 @@ from uuid import uuid4
 from django.test import SimpleTestCase
 from pypdf import PdfReader
 from reportlab.lib.units import mm
+from reportlab.pdfgen import canvas
 
 from .invitation_packets import packet
 
@@ -32,6 +33,45 @@ def invitation():
 
 
 class DinInvitationTests(SimpleTestCase):
+    def test_viewer_bookmarks_point_to_the_same_sections_as_the_table_of_contents(self):
+        data = invitation()
+        data["items"][0]["markdown"] = "\n\n".join(f"Fiktiver Absatz {n}." for n in range(90))
+        reader = PdfReader(io.BytesIO(packet(data)))
+        self.assertEqual(reader.root_object["/Lang"], "de-DE")
+        bookmarks = reader.outline
+        self.assertEqual([entry.title for entry in bookmarks], [
+            "Anschreiben", "Tagesordnung", "TOP 1 ÖS · Öffentlicher Schulweg",
+            "Vorlage zu TOP 1 ÖS · Querung am Rathaus", "TOP 1 NÖS · Personalangelegenheit",
+        ])
+        self.assertEqual([reader.get_destination_page_number(entry) for entry in bookmarks[:2]], [0, 1])
+        links = [annotation.get_object()["/Dest"] for annotation in reader.pages[1]["/Annots"]]
+        self.assertEqual(len(links), 3)
+        for bookmark, link in zip(bookmarks[2:], links, strict=True):
+            page = reader.pages[reader.get_destination_page_number(bookmark)]
+            self.assertEqual(page.indirect_reference, link[0])
+            self.assertAlmostEqual(float(bookmark.top), float(link[3]), places=3)
+        self.assertGreater(reader.get_destination_page_number(bookmarks[3]), 1)
+
+    def test_only_the_application_bookmarks_survive_packet_assembly(self):
+        data = invitation()
+        raw_file = io.BytesIO()
+        attachment = canvas.Canvas(raw_file)
+        attachment.bookmarkPage("attachment")
+        attachment.addOutlineEntry("Fremdes Anlagen-Lesezeichen", "attachment")
+        attachment.drawString(40, 750, "Fiktiver Bauplan")
+        attachment.save()
+        raw = raw_file.getvalue()
+        self.assertEqual(PdfReader(io.BytesIO(raw)).outline[0].title, "Fremdes Anlagen-Lesezeichen")
+        data["items"][0]["template"]["attachments"].append({
+            "id": str(uuid4()), "digest": hashlib.sha256(raw).hexdigest(),
+            "name": "Bauplan.pdf", "media_type": "application/pdf", "checked": True,
+        })
+        reader = PdfReader(io.BytesIO(packet(data, asset_loader=lambda asset: raw)))
+        self.assertEqual(len(reader.outline), 5)
+        self.assertNotIn("Fremdes Anlagen-Lesezeichen", [entry.title for entry in reader.outline])
+        self.assertIn("Fiktiver Bauplan", reader.pages[-1].extract_text())
+        self.assertFalse(any(key in reader.root_object for key in ("/OpenAction", "/AA", "/Names", "/StructTreeRoot")))
+
     def test_letter_uses_a4_named_address_block_and_separate_agenda(self):
         reader = PdfReader(io.BytesIO(packet(invitation())))
         self.assertEqual(len(reader.pages), 2)
@@ -83,3 +123,5 @@ class DinInvitationTests(SimpleTestCase):
         self.assertNotIn("Elektronische Ausfertigung", reader.pages[0].extract_text())
         self.assertNotIn("Nora Muster", reader.pages[0].extract_text())
         self.assertNotIn("TOP 1 NÖS", reader.pages[0].extract_text())
+        self.assertEqual(reader.outline[0].title, "Tagesordnung")
+        self.assertEqual(reader.get_destination_page_number(reader.outline[0]), 0)
