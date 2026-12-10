@@ -47,6 +47,8 @@ Optionen:
   --help                     diese Hilfe
 
 WICHTIG: Extern und intern auf ZWEI getrennten Hosts ausführen.
+  internal = nur internes Fachsystem. external = geschütztes und öffentliches Portal.
+  Ein vollständiges Einzelserver-Profil (single) ist noch nicht verfügbar (#109/#110).
 Kein automatisches Update, keine Root-CA-Installation, kein Firewall-Setup
 und keine Freigabe zum produktiven Einsatz. Niemals 'docker compose down -v'.
 HELP
@@ -66,7 +68,11 @@ done
 (( ! (CONFIG_ONLY && CHECK_ONLY) )) || die "--config-only und --check schließen sich aus."
 (( ! (INITIAL_USER_ONLY && (CONFIG_ONLY || CHECK_ONLY)) )) || die "--initial-user-only ist nicht mit --check oder --config-only kombinierbar."
 [[ -n "$STACK" ]] || die "Bitte --stack internal oder --stack external angeben."
-[[ "$STACK" == internal || "$STACK" == external ]] || die "Ungültiger Stack."
+case "$STACK" in
+  internal|external) ;;
+  single) die "Das vollständige Einzelserver-Profil (--stack single) ist noch nicht verfügbar. --stack internal installiert nur das Fachsystem. Die beiden vorhandenen Stacks nicht auf demselben Host starten. Stand: docs/12-installation.md und #109/#110." ;;
+  *) die "Ungültiger Stack. Unterstützt: internal oder external (siehe --help)." ;;
+esac
 (( ! INITIAL_USER_ONLY )) || [[ "$STACK" == internal ]] || die "Ein erstes Verwaltungskonto darf nur im internen Fachsystem erstellt werden."
 [[ "$ENV_FILE" = /* ]] || ENV_FILE="$PWD/$ENV_FILE"
 # Innerhalb des Repositorys nur Namen verwenden, die .gitignore verlässlich abdeckt.
