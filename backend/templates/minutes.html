@@ -150,21 +150,27 @@
 
   <section class="ui-panel ui-panel--padded" id="minutes-versions" aria-labelledby="minutes-versions-title">
     <div class="ui-section-heading"><h2 id="minutes-versions-title">Fassungen und Prüfungen</h2><span class="ui-small">Revisionssicher dokumentierte Bearbeitungsstände</span></div>
-    {% if not archive_unavailable %}<a class="ui-back" href="{% url 'minutes' obj.pk %}">Aktuelle Fassung</a>{% endif %}
     {% if versions %}
     <ol class="minutes-version-list">
       {% for v in versions %}
-      <li>
+      <li{% if chosen and chosen.version == v.version %} class="minutes-version-current"{% endif %}>
         <div class="minutes-version-body">
-          <strong><a href="?version={{ v.version }}"{% if chosen and chosen.version == v.version %} aria-current="page"{% endif %}>Fassung {{ v.version }}</a></strong>
-          <span class="ui-small">{{ v.snapshot.state }} · {{ v.actor.email }} · <time datetime="{{ v.created_at|date:'c' }}">{{ v.created_at|date:"d.m.Y, H:i" }} Uhr</time></span>
+          <div class="minutes-version-head">
+            {% if chosen and chosen.version == v.version %}
+            <strong aria-current="page">Fassung {{ v.version }} · Wird angezeigt</strong>
+            {% else %}
+            <a class="ui-button minutes-version-open" href="?version={{ v.version }}">Fassung {{ v.version }} lesen</a>
+            {% endif %}
+            <span class="ui-tag" data-tone="{{ v.ui_tone }}">{{ v.ui_status }}</span>
+          </div>
+          <span class="ui-small">{{ v.actor.email }} · <time datetime="{{ v.created_at|date:'c' }}">{{ v.created_at|date:"d.m.Y, H:i" }} Uhr</time></span>
           {% if v.reason %}<p>{{ v.reason }}</p>{% endif %}
           {% if v.correction_meeting %}<p class="ui-small">Berichtigung in {{ v.correction_meeting.title }}</p>{% endif %}
         </div>
         {% if can_export %}
-        <div class="ui-inline-links">
-          <a href="{% url 'minutes_export' obj.pk v.version 'pdf' %}" aria-label="Fassung {{ v.version }} als PDF herunterladen">PDF</a>
-          <a href="{% url 'minutes_export' obj.pk v.version 'docx' %}" aria-label="Fassung {{ v.version }} als DOCX herunterladen">DOCX</a>
+        <div class="minutes-version-downloads">
+          <a class="ui-button" href="{% url 'minutes_export' obj.pk v.version 'pdf' %}" aria-label="PDF herunterladen: Fassung {{ v.version }}">PDF herunterladen</a>
+          <a class="ui-button" href="{% url 'minutes_export' obj.pk v.version 'docx' %}" aria-label="Word herunterladen: Fassung {{ v.version }}">Word herunterladen</a>
         </div>
         {% endif %}
       </li>
