@@ -206,6 +206,17 @@ async function noHorizontalOverflow(page, name) {
     assert.equal(await publicPage.locator('.bm-workbench').count(), 0);
     assert.equal(await publicPage.locator('script[src*="workbench.js"]').count(), 0);
     assert.equal(await publicPage.locator('form[method="get"] [name="organisation"]').count(), 1);
+    const publicInput = publicPage.getByRole('searchbox', { name: 'Suchbegriff' });
+    const field = await publicInput.evaluate(node => ({fill: getComputedStyle(node).backgroundColor,
+      border: getComputedStyle(node).borderTopColor}));
+    assert.ok(contrast(field.fill, field.border) >= 3, 'Public search field has a visible outline');
+    await publicPage.keyboard.press('Tab');
+    await publicPage.keyboard.press('Tab');
+    assert.equal(await publicInput.evaluate(node => node.matches(':focus-visible')), true);
+    const publicFocus = await publicInput.evaluate(node => getComputedStyle(node).outlineColor);
+    assert.ok(contrast(publicFocus, 'rgb(255,255,255)') >= 3, 'Keyboard focus contrasts against the search panel');
+    assert.ok((await publicPage.getByRole('link', {name:'Zurücksetzen'}).boundingBox()).height >= 44,
+      'Filter reset is large enough for touch');
     await noHorizontalOverflow(publicPage, 'Public search 360px');
     await publicPage.screenshot({ path: 'workbench-public-360.png', fullPage: true });
     assert.deepEqual(pageErrors, [], 'No uncaught browser errors');
