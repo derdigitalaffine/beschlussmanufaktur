@@ -127,6 +127,45 @@ class DinInvitationTests(SimpleTestCase):
         for index, page in enumerate(reader.pages, 1):
             self.assertIn(f"Seite {index} / 3", page.extract_text())
 
+    def test_visual_annexes_keep_their_own_bottom_edge(self):
+        from PIL import Image
+        from .invitation_packets import attachment_pdf
+
+        data = invitation()
+        raw_file = io.BytesIO()
+        source = canvas.Canvas(raw_file, pagesize=(300, 240))
+        source.drawString(20, 180, "Fiktiver Originalplan")
+        source.drawString(20, 22, "Revisionsstand der Anlage")
+        source.showPage()
+        source.setFillColorRGB(0.2, 0.4, 0.6)
+        source.rect(0, 0, 300, 38, fill=1, stroke=0)
+        source.save()
+        raw_image = io.BytesIO()
+        Image.new("RGB", (300, 240), "#003762").save(raw_image, "PNG")
+        attachments = [
+            ("Plan.pdf", "application/pdf", raw_file.getvalue()),
+            ("Bild.png", "image/png", raw_image.getvalue()),
+        ]
+        for name, media, blob in attachments:
+            data["items"][0]["template"]["attachments"].append({
+                "id": str(uuid4()), "digest": hashlib.sha256(blob).hexdigest(),
+                "name": name, "media_type": media, "checked": True,
+            })
+        by_name = {name: blob for name, _, blob in attachments}
+        reader = PdfReader(io.BytesIO(packet(data, asset_loader=lambda asset: by_name[asset["name"]])))
+        self.assertEqual(len(reader.pages), 5)
+        self.assertEqual(reader.page_labels, ["1", "2", "3", "4", "5"])
+        agenda_text = reader.pages[1].extract_text()
+        self.assertIn("Plan.pdf · Seiten 3–4", agenda_text)
+        self.assertIn("Bild.png · Seiten 5–5", agenda_text)
+        self.assertIn("Seite 2 / 5", agenda_text)
+        expected = [page for name, media, blob in attachments
+                    for page in PdfReader(io.BytesIO(attachment_pdf(blob, name, media))).pages]
+        for original, assembled in zip(expected, reader.pages[2:], strict=True):
+            self.assertEqual(original.mediabox, assembled.mediabox)
+            self.assertEqual(original.get_contents().get_data(), assembled.get_contents().get_data())
+        self.assertIn("Revisionsstand der Anlage", reader.pages[2].extract_text())
+
     def test_previous_letter_layout_never_invents_address_or_din_first_page(self):
         data = invitation()
         data["letter"].pop("layout")
