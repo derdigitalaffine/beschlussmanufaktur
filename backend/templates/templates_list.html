@@ -64,7 +64,12 @@
       <li class="ui-item">
         <div class="ui-item-main">
           <span class="ui-kicker">{{ obj.kind.name }}{% if obj.number %} · {{ obj.number }}{% else %} · Noch ohne endgültige Nummer{% endif %}</span>
-          <h3 class="ui-item-title"><a href="{% url 'template_detail' obj.pk %}">{{ obj.subject }}</a></h3>
+          <h3 class="ui-item-title">
+            <a class="template-open" href="{% url 'template_detail' obj.pk %}">
+              <span>{{ obj.subject }}</span>
+              <span class="template-open-cue">Vorgang öffnen</span>
+            </a>
+          </h3>
           <div class="ui-item-meta">
             <span>Fassung {{ obj.version }}</span>
             {% if obj.reference %}<span class="template-reference">Aktenzeichen: {{ obj.reference }}</span>{% endif %}
@@ -75,7 +80,6 @@
         </div>
         <div class="ui-item-aside">
           <span class="ui-tag" data-tone="{{ obj.ui_tone }}">{{ obj.ui_status }}</span>
-          <a class="template-open" href="{% url 'template_detail' obj.pk %}">Vorgang öffnen<span aria-hidden="true"> ↗</span></a>
         </div>
       </li>
       {% endfor %}
@@ -88,7 +92,6 @@
       <a class="ui-button" href="{% url 'templates' %}">Alle zugänglichen Vorlagen ansehen</a>
       {% else %}
       <p>Hier erscheinen erstellte, zur Prüfung zugewiesene und bereitgestellte Vorlagen. Bei fehlendem Zugriff wenden Sie sich an den zuständigen Fachbereich.</p>
-      {% if can_create %}<a class="ui-button ui-button--primary" href="{% url 'template_new' %}">Erste Vorlage erstellen</a>{% endif %}
       {% endif %}
     </div>
     {% endif %}
