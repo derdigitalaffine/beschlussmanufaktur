@@ -38,6 +38,8 @@ class MeetingDetailUITests(SimpleTestCase):
             position=1, parent=None, public=True,
             title="Haushaltsplan 2027", id=uuid4(), template=None,
         )
+        next_item = SimpleNamespace(position=4, parent=None, public=False,
+                                    title='Bau & "Wege"', id=uuid4(), template=None)
         request = self.factory.get("/sitzungen/" + str(obj.pk) + "/")
         request.user = SimpleNamespace(is_authenticated=True, username="clerk")
         request.resolver_match = resolve(request.path)
@@ -46,7 +48,7 @@ class MeetingDetailUITests(SimpleTestCase):
         with patch("core.shell.active_context", return_value=self.context):
             html = render_to_string("meeting_detail.html", {
                 "context":self.context,"obj":obj,
-                "data":SimpleNamespace(items=[item]),
+                "data":SimpleNamespace(items=[item, next_item]),
                 "can_plan":True,"can_invite":True,"can_chair":True,
                 "amendments":[],"deliveries":[],"memberships":[],
             }, request=request)
@@ -59,6 +61,9 @@ class MeetingDetailUITests(SimpleTestCase):
             self.assertIn(marker, html)
         self.assertIn('aria-current="step"', html)
         self.assertIn('data-tone="attention"', html)
+        self.assertIn('aria-label="TOP bearbeiten: 1 · Haushaltsplan 2027"', html)
+        self.assertIn('aria-label="TOP bearbeiten: 4 · Bau &amp; &quot;Wege&quot;"', html)
+        self.assertIn('<span class="visually-hidden">Tagesordnungspunkt </span>4', html)
 
     @override_settings(SERVER_ROLE="protected")
     def test_protected_server_never_offers_internal_change_routes(self):
