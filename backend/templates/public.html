@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% block guest_body_class %}bm-public-ui{% endblock %}
 {% block title %}{% firstof portal.title "Bürgerinformation" %} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-onboarding.css' %}">{% endblock %}
 {% block content %}

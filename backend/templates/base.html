@@ -19,7 +19,7 @@
 {% if portal %}<link rel="stylesheet" href="/portal.css">{% endif %}
 {% if not user.is_authenticated %}<link rel="stylesheet" href="{% static 'ux-guest.css' %}">{% endif %}
 </head>
-<body{% if user.is_authenticated %} class="bm-private-ui" data-bm-route="{{ request.resolver_match.url_name|default:'' }}"{% else %} class="{% if portal %}bm-public-ui{% else %}bm-guest-ui{% endif %}"{% endif %}>
+<body{% if user.is_authenticated %} class="bm-private-ui" data-bm-route="{{ request.resolver_match.url_name|default:'' }}"{% else %} class="{% block guest_body_class %}{% if portal %}bm-public-ui{% else %}bm-guest-ui{% endif %}{% endblock %}"{% endif %}>
 <a class="skip-link" href="#inhalt">Direkt zum Inhalt</a>
 <header class="topbar">
   <div class="topbar-main">

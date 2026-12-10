@@ -243,8 +243,11 @@
 }
 .bm-public-ui #inhalt .bm-public-field :where(input,select){
   width:100%;min-width:0;max-width:100%;min-height:45px;
-  border:1px solid #c4d6cd;border-radius:10px;
-  background:#fafdfa;color:#214646;
+  border:1px solid #71869a;border-radius:10px;
+  background:#fff;color:var(--bm-reading-ink);
+}
+.bm-public-ui #inhalt .bm-public-filter :where(input,select,a,button):focus-visible{
+  outline:3px solid var(--bm-reading-ink);outline-offset:3px;
 }
 .bm-public-ui #inhalt .bm-public-filter-actions{
   display:flex;align-items:center;flex-wrap:wrap;gap:.8rem;
@@ -255,10 +258,11 @@
   min-width:225px;font-weight:800;
 }
 .bm-public-ui #inhalt .bm-public-filter-actions>a{
-  text-decoration:none;font-size:.82rem;font-weight:740;
-  padding:.65rem .4rem;color:#236e61;
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  text-underline-offset:.18em;font-size:.82rem;font-weight:740;
+  padding:.65rem .55rem;color:var(--bm-reading-ink);
 }
-.bm-public-ui #inhalt .bm-public-filter-actions>a:hover{text-decoration:underline}
+.bm-public-ui #inhalt .bm-public-filter-actions>a:hover{background:var(--bm-reading-tint);border-radius:8px}
 .bm-public-ui #inhalt .bm-public-list{display:grid;gap:1rem}
 .bm-public-ui #inhalt .bm-public-result{
   border-left:4px solid #aecfbd;border-radius:17px;
