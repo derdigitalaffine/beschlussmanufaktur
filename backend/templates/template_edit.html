@@ -85,9 +85,13 @@
       {% endfor %}
     </section>
 
-    <details class="ui-panel ui-panel--padded template-optional-section" {% if form.public_markdown.errors %}open{% endif %}>
-      <summary>03 · Gesonderte öffentliche Fassung</summary>
-      <p class="ui-note">Nicht die interne Fassung automatisch öffentlich übernehmen. Personenbezogene, vertrauliche und nicht freigegebene Inhalte müssen vor einer Veröffentlichung separat geprüft werden.</p>
+    {% with draft_words=form.public_markdown.value|default_if_none:""|wordcount %}
+    <details class="ui-panel ui-panel--padded template-optional-section" id="public-draft-editor"{% if form.public_markdown.errors or form.errors and draft_words %} open{% endif %}>
+      <summary>
+        <span>03 · Öffentliche Fassung</span>
+        <span class="template-draft-status">{% if form.public_markdown.errors %}Eingabe prüfen{% elif draft_words %}Entwurf vorhanden{% else %}Noch kein Text{% endif %}</span>
+      </summary>
+      <p class="ui-note"><strong>Speichern macht den Text nicht öffentlich.</strong> Prüfen Sie diesen Text vor der separaten Freigabe auf personenbezogene oder vertrauliche Angaben. Der interne Vorlagentext wird hier nicht automatisch übernommen.</p>
       {% for field in form.visible_fields %}
       {% if field.name == 'public_markdown' %}
       <div class="template-field template-field-wide{% if field.errors %} has-error{% endif %}">
@@ -97,6 +101,7 @@
       {% endif %}
       {% endfor %}
     </details>
+    {% endwith %}
 
     {% if kind.fields %}
     <section class="ui-panel ui-panel--padded template-edit-section" aria-labelledby="template-extras-title">
