@@ -43,3 +43,13 @@
  .meeting-detail .meeting-agenda-list .ui-item-aside { grid-column:2; }
  .meeting-detail .meeting-quick-actions { flex-direction:column; gap:.55rem; }
 }
+
+.meeting-detail .agenda-tap {display:inline-flex;align-items:center;min-block-size:44px;max-inline-size:100%;text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}
+.agenda-reader #vorlage {scroll-margin-top:1.2rem}
+.agenda-reader .ui-panel + .ui-panel {margin-top:1.2rem}
+.agenda-reader .agenda-readable {max-inline-size:76ch;line-height:1.65;overflow-wrap:anywhere}
+.agenda-reader .agenda-readable :is(table,pre) {display:block;max-inline-size:100%;overflow-x:auto}
+.meeting-detail .agenda-tap {color:var(--bm-reading-ink)}
+.agenda-reader .agenda-attachments {padding-inline-start:1.35rem}
+.agenda-reader .agenda-attachments li {overflow-wrap:anywhere}
+.agenda-reader .agenda-attachments a:focus-visible {outline:3px solid var(--bm-reading-ink);outline-offset:3px}

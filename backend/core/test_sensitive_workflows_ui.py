@@ -122,7 +122,11 @@ class SensitiveWorkflowsUIContracts(SimpleTestCase):
             self.assertIn(contract, protected)
 
     def test_live_and_vote_payloads_keep_original_dom_protocol(self):
-        live = source("live_workspace.html")
+        workspace = source("live_workspace.html")
+        roster = source("partials/live_roster.html")
+        self.assertIn("{% include 'partials/live_roster.html' %}", workspace)
+        self.assertIn("{% include 'partials/live_roster_actions.html' %}", roster)
+        live = workspace + roster + source("partials/live_roster_actions.html")
         vote = source("votes.html")
         for contract in [
             'id="live-connection"', 'id="live-heartbeat"',

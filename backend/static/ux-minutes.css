@@ -31,3 +31,9 @@
  .minutes-workflow .minutes-actions button { width:100%; }
  .minutes-workflow .minutes-version-list li { align-items:flex-start; flex-direction:column; }
 }
+
+.minutes-workflow .minutes-preview table:has(thead th:nth-child(4):last-child),
+.minutes-workflow .minutes-preview table:has(thead th:nth-child(2):last-child) {display:table;width:100%;table-layout:fixed;margin:1rem 0;border-collapse:collapse}
+.minutes-workflow .minutes-preview :is(th,td) {padding:.6rem .45rem;vertical-align:top;text-align:left;border-bottom:1px solid var(--bm-reading-divider);overflow-wrap:anywhere}
+.minutes-workflow .minutes-preview thead {background:var(--bm-reading-tint);color:var(--bm-reading-ink)}
+.minutes-workflow .minutes-preview tbody tr:nth-child(even) {background:var(--bm-reading-stripe)}

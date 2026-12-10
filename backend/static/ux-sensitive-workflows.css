@@ -378,3 +378,7 @@
 @media(forced-colors:active){
   .bm-private-ui #inhalt :where(.bm-sensitive-tag,.bm-sensitive-main,.bm-sensitive-aside,.bm-sensitive-error){border:1px solid CanvasText}
 }
+
+.live-agenda-link {display:inline-flex;align-items:center;min-block-size:44px;overflow-wrap:anywhere}
+.bm-private-ui[data-bm-route="live_workspace"] #inhalt :is(.page-heading,.live-grid) {overflow-wrap:anywhere}
+.bm-private-ui[data-bm-route="live_workspace"] #inhalt .live-roster-actions button {min-block-size:44px}

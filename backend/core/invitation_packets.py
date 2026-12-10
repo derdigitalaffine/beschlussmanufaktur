@@ -1,14 +1,17 @@
 import io,hashlib
 from datetime import UTC
 from django.core.exceptions import PermissionDenied,ValidationError
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from pypdf import PdfReader,PdfWriter
+from pypdf.annotations import Link
+from pypdf.generic import Fit
 from reportlab.pdfgen import canvas
 from PIL import Image
 from docx import Document
 from .models import Attachment,Template
 from .templates_service import template_access
-from .document_export import export
-from .meetings_service import paper_markdown
+from .document_export import blocks,export
 
 def calendar(data):
     from django.utils.dateparse import parse_datetime
@@ -42,6 +45,54 @@ def attachment_pdf(binary,name,media):
     else:raise ValidationError('Anlage kann nicht als PDF ausgegeben werden.')
     return export(name,text,'pdf')[0]
 
+def packet_parts(data):
+    """Build trusted navigation separately from the stored document text."""
+    when = data["starts_at"]
+    try:
+        starts_at, ends_at = parse_datetime(when), parse_datetime(data.get("ends_at", ""))
+        if starts_at and timezone.is_aware(starts_at):
+            start = timezone.localtime(starts_at)
+            when = start.strftime("%d.%m.%Y, %H:%M")
+            if ends_at and timezone.is_aware(ends_at):
+                end = timezone.localtime(ends_at)
+                when += " bis " + end.strftime("%H:%M" if end.date() == start.date() else "%d.%m.%Y, %H:%M")
+            when += " Uhr"
+    except (TypeError, ValueError, OverflowError):
+        pass  # Least transform older copies without reliable timezone metadata.
+    parts = [("h2", "Einladung"), ("p", data["committee"]),
+             ("p", f"Termin: {when}"), ("p", f"Ort: {data['location']}"),
+             ("h2", "Tagesordnung")]
+    for index, item in enumerate(data["items"], 1):
+        visibility = "öffentlich" if item["public"] else "nichtöffentlich"
+        parts.append(("internal_link", (f"bm-top-{index}", f"TOP {item['position']} · {item['title']} ({visibility})")))
+        if item.get("template"):
+            parts.append(("internal_link", (f"bm-paper-{index}", f"Vorlage zu TOP {item['position']} · {item['template']['subject']}")))
+    for index, item in enumerate(data["items"], 1):
+        parts.append(("internal_heading", (f"bm-top-{index}", f"TOP {item['position']} · {item['title']}")))
+        parts.extend(blocks(item["markdown"]))
+        if template := item.get("template"):
+            number = f"{template['number']} · " if template["number"] else ""
+            parts.append(("internal_subheading", (f"bm-paper-{index}",
+                f"{number}{template['subject']} · Fassung {template['version']}")))
+            parts.extend(blocks(template["markdown"]))
+    return parts
+
+
+def _trusted_jumps(reader):
+    """Extract internal page coordinates from our own ReportLab output only."""
+    indices = {page.indirect_reference.idnum: index for index, page in enumerate(reader.pages)}
+    for index, page in enumerate(reader.pages):
+        for ref in page.get("/Annots", ()):
+            link = ref.get_object()
+            dest = link.get("/Dest", ())
+            if link.get("/Subtype") != "/Link" or len(dest) != 5 or dest[1] != "/XYZ":
+                continue
+            target = indices.get(getattr(dest[0], "idnum", None))
+            if target is not None:
+                yield index, Link(rect=tuple(map(float, link["/Rect"])), target_page_index=target,
+                                  fit=Fit.xyz(left=float(dest[2]), top=float(dest[3])))
+
+
 def packet(data,context=None,asset_loader=None):
     files=[];seen=set();metadata=[]
     for item in data['items']:
@@ -61,19 +112,24 @@ def packet(data,context=None,asset_loader=None):
             if hashlib.sha256(binary).hexdigest()!=meta['digest']:raise ValidationError('Prüfsumme einer Anlage stimmt nicht.')
             converted=attachment_pdf(binary,meta['name'],meta['media_type'])
             files.append((meta['name'],converted,len(PdfReader(io.BytesIO(converted)).pages)))
-    text=paper_markdown(data)
-    base=export(data['title'],text,'pdf',organization_id=data.get('organization_id'))[0]
+    parts = packet_parts(data)
+    base=export(data['title'],'','pdf',organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]
     # Resolve page references after rendering; iterate until the cover page count stabilizes.
     for attempt in range(4):
         base_count=len(PdfReader(io.BytesIO(base)).pages);start=base_count+1
         metadata=[]
         for name,binary,count in files:metadata.append(f'{name} · Seiten {start}–{start+count-1}');start+=count
-        updated=export(data['title'],text,'pdf',metadata=metadata,organization_id=data.get('organization_id'))[0]
-        if len(PdfReader(io.BytesIO(updated)).pages)==base_count:base=updated;break
-        base=updated
+        base=export(data['title'],'','pdf',metadata=metadata,organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]
+        if len(PdfReader(io.BytesIO(base)).pages)==base_count:break
+    else:
+        raise ValidationError("Seitenverweise der Gesamtmappe sind nicht stabil.")
     writer=PdfWriter()
-    for binary in [base]+[f[1] for f in files]:
-        reader=PdfReader(io.BytesIO(binary));writer.append(reader,import_outline=False)
+    own = PdfReader(io.BytesIO(base))
+    jumps = list(_trusted_jumps(own))
+    for reader in [own]+[PdfReader(io.BytesIO(f[1])) for f in files]:
+        for page in reader.pages:
+            page.pop("/Annots", None)
+        writer.append(reader,import_outline=False,excluded_fields=["/Annots", "/AA", "/A"])
     total=len(writer.pages)
     if total>2000:raise ValidationError('Gesamtmappe überschreitet 2000 Seiten.')
     for index,page in enumerate(writer.pages):
@@ -84,5 +140,7 @@ def packet(data,context=None,asset_loader=None):
         c.setFillColorRGB(1,1,1);c.rect(0,10,float(page.mediabox.width),24,fill=1,stroke=0);c.setFillColorRGB(0,0,0);c.setFont('Helvetica',9);c.drawRightString(float(page.mediabox.width)-35,20,f'Seite {index+1} / {total}');c.save()
         page.merge_page(PdfReader(io.BytesIO(stamp.getvalue())).pages[0])
     for key in ['/OpenAction','/AA','/AcroForm','/Names','/Outlines','/Threads','/StructTreeRoot']:writer._root_object.pop(key,None)
+    for page_index, link in jumps:
+        writer.add_annotation(page_index, link)
     writer.add_metadata({'/Title':data['title'],'/Author':'Beschlussmanufaktur','/Subject':'Sitzungsunterlagen'})
     output=io.BytesIO();writer.write(output);return output.getvalue()

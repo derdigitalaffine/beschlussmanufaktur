@@ -7,12 +7,14 @@ from django.db import transaction
 from django.http import HttpResponse,Http404
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
+from django.utils.safestring import mark_safe
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods,require_POST
 from . import meeting_focus
 from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
-from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,paper_markdown,personal_invitation_deliveries
-from .templates_service import template_access
+from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
+from .templates_service import template_access,render_markdown
 from .document_export import export
 
 class MeetingForm(forms.ModelForm):
@@ -130,7 +132,54 @@ def detail(request,meeting_id):
         'context':context,'obj':obj,'data':data,
         'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
+        'participants':obj.roster.select_related('substitutes_for').order_by('name', 'id')
+            if meeting_access(context, 'private', obj) else (),
         'memberships':Membership.objects.filter(organization=obj.organization).select_related('user'),
+    })
+
+@login_required
+@require_http_methods(["GET"])
+def agenda_read(request, meeting_id, item_id):
+    context = active_context(request)
+    obj = get_object_or_404(Meeting, pk=meeting_id)
+    if not meeting_access(context, "read", obj):
+        raise PermissionDenied
+    items = obj.items.filter(removed=False).select_related("template")
+    if not meeting_access(context, "private", obj):
+        items = items.filter(public=True)
+    item = get_object_or_404(items, pk=item_id)
+    data = agenda_item_snapshot(item, context)
+    template = data["template"]
+    can_export = bool(settings.SERVER_ROLE == "internal" and template and item.template_id
+                      and template["id"] == str(item.template_id)
+                      and template_access(context, "export", item.template))
+    attachments = []
+    if template:
+        if can_export:
+            available = {str(pk): digest for pk, digest in item.template.attachments
+                         .filter(removed_at__isnull=True, checked=True).values_list("pk", "digest")}
+            for asset in template["attachments"]:
+                href = (reverse("attachment_download", args=[asset["id"]])
+                        if available.get(asset["id"]) == asset["digest"] else "")
+                attachments.append({"name": asset["name"], "url": href})
+        elif settings.SERVER_ROLE == "protected":
+            from .models import ExternalDocument
+            from .replica_views import document_access
+            replica = ExternalDocument.objects.filter(pk=template["id"]).first()
+            available = ({asset["id"]: asset["digest"] for asset in replica.attachments if asset["checked"]}
+                         if replica and document_access(request, replica, "export") else {})
+            for asset in template["attachments"]:
+                href = (reverse("replica_asset", args=[template["id"], asset["id"]])
+                        if available.get(asset["id"]) == asset["digest"] else "")
+                attachments.append({"name": asset["name"], "url": href})
+        else:
+            attachments = [{"name": asset["name"], "url": ""} for asset in template["attachments"]]
+    return render(request, "meeting_agenda_read.html", {
+        "context": context, "obj": obj, "item": item, "data": data,
+        "body": mark_safe(render_markdown(data["markdown"])),
+        "template_body": mark_safe(render_markdown(template["markdown"])) if template else "",
+        "can_plan": settings.SERVER_ROLE == "internal" and meeting_access(context, "plan", obj),
+        "can_export_template": can_export, "attachments": attachments,
     })
 
 @login_required

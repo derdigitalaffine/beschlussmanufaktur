@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}TOP {{ item.position }} · {{ item.title }} · Beschlussmanufaktur{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-meeting-detail.css' %}">{% endblock %}
+{% block content %}
+<div class="workpage meeting-detail agenda-reader">
+  <header class="ui-header">
+    <a class="ui-back agenda-tap" href="{% url 'meeting_detail' obj.pk %}#tagesordnung">← Zur Tagesordnung</a>
+    {% if obj.state == "live" %}<a class="ui-back agenda-tap" href="{% url 'live_workspace' obj.pk %}">Zur Live-Sitzung</a>{% endif %}
+    <div class="ui-hero">
+      <div>
+        <span class="ui-kicker">{{ obj.title }} · TOP {{ item.position }}</span>
+        <h1>{{ item.title }}</h1>
+        {% if item.public %}<span class="ui-tag" data-tone="success">Öffentlich</span>{% else %}<span class="ui-tag" data-tone="attention">Nichtöffentlich</span>{% endif %}
+      </div>
+      <div class="ui-hero-actions">
+        {% if data.template %}<a class="ui-button ui-button--primary" href="#vorlage">Zur Beschlussvorlage</a>{% endif %}
+        {% if can_plan and obj.state == "preparation" %}<a class="ui-button" href="{% url 'meeting_agenda_edit' obj.pk item.pk %}">TOP bearbeiten</a>{% endif %}
+      </div>
+    </div>
+  </header>
+  {% if body %}
+  <section class="ui-panel ui-panel--padded" aria-labelledby="top-docs">
+    <h2 id="top-docs">Unterlage zum Tagesordnungspunkt</h2>
+    <div class="markdown agenda-readable">{{ body }}</div>
+  </section>
+  {% endif %}
+  {% if data.template %}
+  <section id="vorlage" class="ui-panel ui-panel--padded" aria-labelledby="top-template" tabindex="-1">
+    <div class="ui-section-heading">
+      <div><span class="ui-kicker">Verknüpfte Vorlage · Fassung {{ data.template.version }}</span>
+        <h2 id="top-template">{% if data.template.number %}{{ data.template.number }} · {% endif %}{{ data.template.subject }}</h2></div>
+      {% if can_export_template %}<a class="ui-button" href="{% url 'template_version_export' data.template.id 'pdf' data.template.version %}">Fassung {{ data.template.version }} als PDF</a>{% endif %}
+    </div>
+    <div class="markdown agenda-readable">{{ template_body }}</div>
+    {% if attachments %}
+    <h3>Anlagen zur Vorlage</h3>
+    <ul class="agenda-attachments">{% for attachment in attachments %}
+      <li>{% if attachment.url %}<a class="agenda-tap" href="{{ attachment.url }}" aria-label="{{ attachment.name }} herunterladen">{{ attachment.name }}</a>
+      {% else %}{{ attachment.name }} <span class="ui-small">· In dieser Ansicht nicht zum Download verfügbar</span>{% endif %}</li>
+    {% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% elif not body %}
+  <section class="ui-empty"><h2>Keine Unterlage in dieser Ansicht</h2><p>Zu diesem TOP steht im aktuellen Arbeitskontext kein Zusatztext oder Vorlagendokument bereit.</p></section>
+  {% endif %}
+</div>
+{% endblock %}
