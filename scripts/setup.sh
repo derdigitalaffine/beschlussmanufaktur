@@ -214,11 +214,18 @@ def host(key):
         sys.exit("FEHLER: Ungültiger Hostname: "+key)
 def origin(key):
     required(key)
-    u=urlsplit(values[key])
+    try:
+        u=urlsplit(values[key])
+    except ValueError:
+        sys.exit("FEHLER: Unsicherer HTTPS-Origin: "+key)
     if u.scheme!="https" or not valid_host(u.hostname) or u.username or u.password or u.path or u.query or u.fragment:
         sys.exit("FEHLER: Unsicherer HTTPS-Origin: "+key)
-    try: u.port
-    except ValueError: sys.exit("FEHLER: Ungültiger Port: "+key)
+    try:
+        port=u.port
+    except ValueError:
+        sys.exit("FEHLER: Ungültiger Port: "+key)
+    if port is not None and not 1<=port<=65535:
+        sys.exit("FEHLER: Ungültiger Port: "+key)
 def invalid_network_value(key,source):
     if key in ("SMTP_STARTTLS","SMTP_SSL"):
         sys.exit("FEHLER: "+key+": true oder false erwartet ("+source+").")
