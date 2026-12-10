@@ -31,12 +31,24 @@ def workspace(request,meeting_id):
     editable=meeting_access(context,'protocol',obj) and request.user.pk in (obj.scribe_id,obj.chair_id)
     versions=minutes.versions.order_by('-version') if minutes else []
     chosen = None
-    requested = request.GET.get("version", "")
-    if minutes and 1 <= len(requested) <= 10 and requested.isascii() and requested.isdecimal():
-        number = int(requested)
-        if 0 < number <= 2**31 - 1:
-            chosen = versions.filter(version=number).first()
-    shown=chosen.snapshot if chosen else pending if error and pending else {'markdown':minutes.markdown,'public_markdown':minutes.public_markdown,'kind':minutes.kind} if minutes else {}
+    requested_versions = request.GET.getlist("version") if request.method == "GET" else []
+    if minutes and len(requested_versions) == 1:
+        requested = requested_versions[0]
+        if 1 <= len(requested) <= 10 and requested.isascii() and requested.isdecimal():
+            number = int(requested)
+            if 0 < number <= 2**31 - 1:
+                chosen = versions.filter(version=number).first()
+    archive_unavailable = bool(requested_versions and chosen is None)
+    if archive_unavailable:
+        shown = {}
+    elif chosen:
+        shown = chosen.snapshot
+    elif error and pending:
+        shown = pending
+    elif minutes:
+        shown = {'markdown':minutes.markdown,'public_markdown':minutes.public_markdown,'kind':minutes.kind}
+    else:
+        shown = {}
     if minutes:
         states={'draft':('Entwurf','attention'),'scribe_checked':('Durch Schriftführung geprüft','info'),'approved':('Durch Vorsitz geprüft','success')}
         minutes.ui_status,minutes.ui_tone=states.get(minutes.state,('Weiterer Prüfstand','neutral'))
@@ -46,7 +58,7 @@ def workspace(request,meeting_id):
         'can_publish':can_publish,'can_export':meeting_access(context,'export',obj),
         'error':error,'shown':shown,
         'preview':mark_safe(render_markdown(shown.get('markdown',''))),
-        'versions':versions,'chosen':chosen,
+        'versions':versions,'chosen':chosen,'archive_unavailable':archive_unavailable,
         'corrections':Meeting.objects.filter(committee=obj.committee,starts_at__gt=obj.starts_at),
     })
 

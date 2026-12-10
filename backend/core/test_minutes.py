@@ -42,13 +42,37 @@ class MinutesTests(MeetingFixture,TestCase):
     def test_pages_and_export(self):
         self.assertContains(self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/'),'Niederschrift')
         r=self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/1/pdf/');self.assertEqual(r.status_code,200);self.assertTrue(r.content.startswith(b'%PDF'))
-    def test_invalid_archive_number_does_not_break_current_view(self):
+    def test_unavailable_archive_never_falls_back_to_current_text_or_actions(self):
+        self.action("save", data={"kind": "result", "markdown": "AKTUELLER TEXT", "public_markdown": ""})
+        self.minutes.refresh_from_db()
         url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
-        for value in ("²", "123456789012345678901", "0"):
-            with self.subTest(value=value):
-                response = self.client.get(url, {"version": value})
-                self.assertContains(response, "Aktuelle Fassung bearbeiten")
-                self.assertNotContains(response, "Archivtext lesen")
+        for query in ("version=", "version=%C2%B2", "version=123456789012345678901", "version=0",
+                      "version=2147483648", "version=99999", "version=1&version=2"):
+            with self.subTest(query=query):
+                response = self.client.get(f"{url}?{query}")
+                self.assertContains(response, "Archivfassung nicht verfügbar")
+                self.assertContains(response, f'href="{url}">Aktuellen Stand öffnen')
+                self.assertContains(response, 'href="?version=1"')
+                self.assertNotContains(response, "AKTUELLER TEXT")
+                self.assertNotContains(response, 'name="version"')
+                self.assertNotContains(response, 'value="publish"')
+        self.assertContains(self.client.get(url), "AKTUELLER TEXT")
+        saved = self.client.get(url, {"version": "1"})
+        self.assertContains(saved, "Archivfassung 1 · nur lesen")
+        self.assertNotContains(saved, "AKTUELLER TEXT")
+        self.assertNotContains(saved, 'name="version"')
+        self.assertEqual(self.client.get(f"{url}99999/pdf/").status_code, 404)
+
+    def test_stale_post_on_archive_query_preserves_input_and_does_not_change_version(self):
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        response = self.client.post(f"{url}?version=1", {"version": "0", "kind": "result",
+                                    "action": "save", "markdown": "MEINE NICHT GESPEICHERTEN EINGABEN"})
+        self.assertContains(response, "Änderung nicht übernommen.")
+        self.assertContains(response, "MEINE NICHT GESPEICHERTEN EINGABEN")
+        self.assertNotContains(response, "Archivfassung 1 · nur lesen")
+        self.minutes.refresh_from_db()
+        self.assertEqual(self.minutes.version, 1)
+        self.assertNotIn("MEINE NICHT GESPEICHERTEN EINGABEN", self.minutes.markdown)
 
     def test_correction_reason_archived(self):
         self.approve();self.action('correct',reason='Berichtigung beraten');self.assertEqual(self.minutes.versions.latest('version').reason,'Berichtigung beraten')
@@ -60,8 +84,10 @@ class MinutesTests(MeetingFixture,TestCase):
 
 
 class MinutesEmptyArchiveTests(MeetingFixture, TestCase):
-    def test_numeric_version_link_before_first_draft_shows_empty_view(self):
+    def test_numeric_version_link_before_first_draft_explains_unavailable_archive(self):
         url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
         response = self.client.get(url, {"version": "2"})
         self.assertContains(response, "Noch keine Niederschrift angelegt")
+        self.assertContains(response, "Archivfassung nicht verfügbar")
+        self.assertNotContains(response, 'value="create"')
         self.assertNotContains(response, "Archivfassung 2")

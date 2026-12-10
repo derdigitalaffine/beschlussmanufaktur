@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Niederschrift{% if chosen %} · Archivfassung {{ chosen.version }}{% endif %} · {{ obj.title }} · Beschlussmanufaktur{% endblock %}
+{% block title %}Niederschrift{% if chosen %} · Archivfassung {{ chosen.version }}{% elif archive_unavailable %} · Archivfassung nicht verfügbar{% endif %} · {{ obj.title }} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-minutes.css' %}">{% endblock %}
 {% block content %}
 <div class="workpage minutes-workflow">
@@ -14,6 +14,8 @@
           {% if chosen %}
           <span class="ui-tag">Archivfassung {{ chosen.version }} · nur lesen</span>
           <span>Aktuelle Fassung: {{ minutes.version }}</span>
+          {% elif archive_unavailable %}
+          <span class="ui-tag" data-tone="attention">Archivfassung nicht verfügbar</span>
           {% elif minutes %}
           <span class="ui-tag" data-tone="{{ minutes.ui_tone }}">{{ minutes.ui_status }}</span>
           <span>Fassung {{ minutes.version }}</span>
@@ -27,7 +29,7 @@
           {% endif %}
         </div>
       </div>
-      {% if minutes %}
+      {% if minutes and not archive_unavailable %}
       <div class="ui-hero-actions">
         {% if chosen %}
         <a class="ui-button ui-button--primary" href="#minutes-text">Archivtext lesen</a>
@@ -42,7 +44,15 @@
     {% if error %}<div role="alert" class="notice minutes-error" tabindex="-1"><strong>Änderung nicht übernommen.</strong> {{ error }} Vergleichen Sie die Fassung und Ihre Eingaben.</div>{% endif %}
   </header>
 
-  {% if minutes and not chosen %}
+  {% if archive_unavailable %}
+  <section class="ui-empty" aria-labelledby="minutes-archive-missing">
+    <h2 id="minutes-archive-missing">Der Archivlink führt zu keiner verfügbaren Fassung</h2>
+    <p>{% if minutes %}Der aktuelle Text wird nicht automatisch angezeigt. Wählen Sie unten eine archivierte Fassung oder öffnen Sie den aktuellen Stand bewusst.{% else %}Noch keine Niederschrift angelegt. Über die Übersicht sehen Sie den aktuellen Stand.{% endif %}</p>
+    <a class="ui-button ui-button--primary" href="{% url 'minutes' obj.pk %}">Aktuellen Stand öffnen</a>
+  </section>
+  {% endif %}
+
+  {% if minutes and not chosen and not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" aria-labelledby="minutes-progress-title">
     <div class="ui-section-heading"><h2 id="minutes-progress-title">Prüf- und Veröffentlichungsweg</h2><span class="ui-small">Aktueller Stand: {{ minutes.ui_status }}</span></div>
     <ol class="minutes-stages">
@@ -55,7 +65,7 @@
   </section>
   {% endif %}
 
-  {% if not minutes %}
+  {% if not minutes and not archive_unavailable %}
   <section class="ui-empty">
     <h2>Noch keine Niederschrift angelegt</h2>
     <p>Der Entwurf kann nach Abschluss der Sitzung aus dem Sitzungsjournal erzeugt werden. Vorher bleiben die Ereignisse im Live-Sitzungsablauf maßgeblich.</p>
@@ -72,7 +82,7 @@
   {% endif %}
 
   {% if minutes %}
-  {% if editable and not chosen %}
+  {% if editable and not chosen and not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" id="minutes-editor" aria-labelledby="minutes-editor-title">
     <div class="ui-section-heading"><h2 id="minutes-editor-title">Aktuelle Fassung bearbeiten</h2><span class="ui-small">Fassung {{ minutes.version }}</span></div>
     <form method="post" class="minutes-form">
@@ -126,6 +136,7 @@
   </section>
   {% endif %}
 
+  {% if not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" id="minutes-text" aria-labelledby="minutes-text-title">
     <div class="ui-section-heading">
       <h2 id="minutes-text-title">{% if chosen %}Archivfassung {{ chosen.version }}{% else %}Gespeicherter Text{% endif %}</h2>
@@ -135,9 +146,11 @@
     {% if chosen %}<p><a class="ui-button" href="{% url 'minutes' obj.pk %}">Zur aktuellen Fassung zurückkehren</a></p>{% endif %}
   </section>
 
+  {% endif %}
+
   <section class="ui-panel ui-panel--padded" id="minutes-versions" aria-labelledby="minutes-versions-title">
     <div class="ui-section-heading"><h2 id="minutes-versions-title">Fassungen und Prüfungen</h2><span class="ui-small">Revisionssicher dokumentierte Bearbeitungsstände</span></div>
-    <a class="ui-back" href="{% url 'minutes' obj.pk %}">Aktuelle Fassung</a>
+    {% if not archive_unavailable %}<a class="ui-back" href="{% url 'minutes' obj.pk %}">Aktuelle Fassung</a>{% endif %}
     {% if versions %}
     <ol class="minutes-version-list">
       {% for v in versions %}
