@@ -23,6 +23,11 @@
 .template-detail .template-section > p + p { border-top:1px solid #edf1ed; padding-top:.7rem; }
 .template-detail .template-section :where(form) { padding:1rem 0; display:grid; gap:.7rem; max-width:770px; }
 .template-detail .template-section form + form { border-top:1px solid var(--ui-border); }
+.template-detail .template-review-steps { margin:1rem 0 0; padding-inline-start:1.55em; }
+.template-detail .template-review-steps > li { padding:.85rem 0; overflow-wrap:anywhere; }
+.template-detail .template-review-steps > li + li { border-top:1px solid var(--ui-border); }
+.template-detail .template-review-steps h3 { font-size:1.08rem; margin:0 0 .4rem; }
+.template-detail .template-review-steps p { margin:.25rem 0; }
 .template-detail .template-section form label { font-weight:670; font-size:.85rem; line-height:1.55; }
 .template-detail .template-section form :where(input:not([type=checkbox]):not([type=hidden]), select, textarea) { display:block; width:100%; max-width:100%; margin-top:.25rem; }
 .template-detail .template-section form button { width:fit-content; max-width:100%; min-height:44px; padding:.65rem 1rem; font-size:.85rem; font-weight:700; color:var(--ui-brand); background:#fff; border:1px solid #bdcfc2; border-radius:9px; }
