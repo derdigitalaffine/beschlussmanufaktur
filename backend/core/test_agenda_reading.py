@@ -50,6 +50,22 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         self.assertTrue(self.client.get(pdf_url).content.startswith(b"%PDF"))
         self.assertEqual(self.client.post(self.url(self.item_public)).status_code, 405)
 
+    def test_read_and_edit_routes_are_distinct_and_edit_can_save(self):
+        item = self.item_public
+        read = self.url(item)
+        edit = reverse("meeting_agenda_edit", args=[self.meeting.pk, item.pk])
+        self.assertNotEqual(read, edit)
+        self.assertContains(self.client.get(read), f'href="{edit}"')
+        self.assertContains(self.client.get(edit), 'name="expected_version"')
+        self.meeting.refresh_from_db()
+        response = self.client.post(edit, {
+            "expected_version": self.meeting.version, "position": 1,
+            "title": "Geänderter öffentlicher TOP", "template": str(self.template.pk),
+            "markdown": item.markdown, "public": "on",
+        })
+        self.assertRedirects(response, reverse("meeting_detail", args=[self.meeting.pk]))
+        self.assertContains(self.client.get(read), "Geänderter öffentlicher TOP")
+
     def test_approved_attached_file_can_be_downloaded_from_the_top(self):
         with TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
             content = b"Fiktive Anlage zum Schulweg"
