@@ -50,6 +50,25 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         self.assertTrue(self.client.get(pdf_url).content.startswith(b"%PDF"))
         self.assertEqual(self.client.post(self.url(self.item_public)).status_code, 405)
 
+    def test_meeting_reader_shows_facts_and_distinct_document_actions(self):
+        detail = self.client.get(reverse("meeting_detail", args=[self.meeting.pk]))
+        self.assertContains(detail, 'aria-label="Sitzungsdaten"')
+        for label in ("Termin", "Ort", "Gremium"):
+            self.assertContains(detail, f"</span>\n{label}</dt>")
+        public = self.url(self.item_public)
+        private = self.url(self.item_private)
+        self.assertContains(detail, f'href="{public}"', count=1)
+        self.assertContains(detail, f'href="{public}#vorlage"', count=1)
+        self.assertContains(detail, f'aria-describedby="agenda-paper-{self.item_public.pk}"')
+        self.assertContains(detail, "Vorlage öffnen", count=1)
+        self.assertContains(detail, f'href="{private}"', count=1)
+        self.assertNotContains(detail, f'href="{private}#vorlage"')
+        self.assertContains(detail, "TOP 1 ÖS")
+        self.assertContains(detail, "TOP 1 NÖS")
+        html = detail.content.decode()
+        self.assertLess(html.index('id="tagesordnung"'), html.index('id="ablauf"'))
+        self.assertNotContains(self.client.get(public), 'href="#anlagen"')
+
     def test_read_and_edit_routes_are_distinct_and_edit_can_save(self):
         item = self.item_public
         read = self.url(item)
@@ -76,7 +95,10 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
             self.template.save(update_fields=["version"])
             archive(self.template, self.clerk, "Musteranlage beigefügt")
             href = reverse("attachment_download", args=[asset.pk])
-            self.assertContains(self.client.get(self.url(self.item_public)), f'href="{href}"')
+            top = self.client.get(self.url(self.item_public))
+            self.assertContains(top, f'href="{href}"')
+            self.assertContains(top, 'href="#anlagen"')
+            self.assertContains(top, 'id="anlagen"')
             self.assertEqual(b"".join(self.client.get(href).streaming_content), content)
             asset.checked = False
             asset.save(update_fields=["checked"])

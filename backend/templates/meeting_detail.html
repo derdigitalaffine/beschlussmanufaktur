@@ -8,14 +8,17 @@
     <a class="ui-back" href="{% url 'meetings' %}">← Sitzungskalender</a>
     <div class="ui-hero meeting-hero">
       <div>
-        <span class="ui-kicker">{{ context.organization.name }} · {{ obj.committee }}</span>
+        <span class="ui-kicker">{{ context.organization.name }}</span>
         <h1>{{ obj.title }}</h1>
         <div class="meeting-contextline">
           <span class="ui-tag" data-tone="{{ obj.ui_tone }}">{{ obj.ui_status }}</span>
           <span>Fassung {{ obj.version }}</span>
-          <span><time datetime="{{ obj.starts_at|date:'c' }}">{{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr</time></span>
-          {% if obj.location %}<span>{{ obj.location }}</span>{% endif %}
         </div>
+        <dl class="reading-facts" aria-label="Sitzungsdaten">
+          {% include 'partials/reading_fact.html' with icon='meetings' label='Termin' value=obj.starts_at|date:'d.m.Y, H:i' datetime=obj.starts_at|date:'c' suffix=' Uhr' only %}
+          {% include 'partials/reading_fact.html' with icon='organization' label='Ort' value=obj.location|default:'Noch nicht angegeben' only %}
+          {% include 'partials/reading_fact.html' with icon='users' label='Gremium' value=obj.committee.name only %}
+        </dl>
       </div>
       <div class="ui-hero-actions">
         {% if can_plan and obj.state == 'preparation' %}
@@ -33,64 +36,40 @@
 
   <nav class="meeting-section-nav" aria-label="Bereiche dieser Sitzung">
     <a href="#tagesordnung">Tagesordnung</a>
+    <a href="#ablauf">Ablauf &amp; Werkzeuge</a>
     {% if participants %}<a href="#teilnehmende">Teilnehmende</a>{% endif %}
     <a href="#zustand">Zuständigkeit &amp; Fristen</a>
     <a href="#nachtraege">Nachträge</a>
     <a href="#einladungen">Einladungen &amp; Mappen</a>
   </nav>
 
-  <section class="ui-panel ui-panel--padded meeting-progress" aria-labelledby="process-title">
-    <div class="ui-section-heading"><h2 id="process-title">Ablauf dieser Sitzung</h2><span class="ui-small">Bearbeitungsstand: {{ obj.ui_status }}</span></div>
-    <ol class="meeting-stages">
-      <li {% if obj.state == 'preparation' %}aria-current="step"{% endif %}>
-        <span class="meeting-stage-count">1</span><div><strong>Vorbereitung</strong><span>Termin &amp; Tagesordnung</span></div>
-      </li>
-      <li {% if obj.state == 'invited' %}aria-current="step"{% endif %}>
-        <span class="meeting-stage-count">2</span><div><strong>Einladung</strong><span>Versandstand &amp; Unterlagen</span></div>
-      </li>
-      <li {% if obj.state == 'live' %}aria-current="step"{% endif %}>
-        <span class="meeting-stage-count">3</span><div><strong>Durchführung</strong><span>Schriftführung &amp; Abstimmung</span></div>
-      </li>
-      <li {% if obj.state == 'finished' %}aria-current="step"{% endif %}>
-        <span class="meeting-stage-count">4</span><div><strong>Nachbereitung</strong><span>Niederschrift &amp; Beschlüsse</span></div>
-      </li>
-    </ol>
-    <div class="meeting-quick-actions">
-      <a href="{% url 'live_workspace' obj.pk %}">Sitzungsführung</a>
-      <a href="{% url 'minutes' obj.pk %}">Niederschrift</a>
-      <a href="{% url 'personal_note' obj.pk %}">Meine persönliche Notiz</a>
-      <a href="{% url 'session_returns' obj.pk %}">Kontrollierte Rückgabe</a>
-      {% if can_invite %}<a href="{% url 'meeting_activate' obj.pk %}">Führenden Sitzungsserver festlegen</a>{% endif %}
-    </div>
-  </section>
-
   <section class="meeting-agenda" id="tagesordnung" aria-labelledby="agenda-title">
     <div class="ui-section-heading">
-      <div><span class="ui-kicker">Beratungsgegenstände</span><h2 id="agenda-title">Tagesordnung</h2></div>
+      <h2 id="agenda-title">Tagesordnung</h2>
       {% if can_plan %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">TOP hinzufügen</a>{% endif %}
     </div>
     {% if data.items %}
     {% for group in agenda_groups %}
-    <h3 class="ui-item-title">{{ group.title }}</h3>
-    <ol class="ui-list meeting-agenda-list">
+    <h3 class="agenda-group-heading" id="agenda-group-{{ forloop.counter }}">{{ group.title }}</h3>
+    <ol class="ui-list meeting-agenda-list" aria-labelledby="agenda-group-{{ forloop.counter }}">
       {% for item in group.items %}
-      <li class="ui-item">
+      <li class="ui-item agenda-reading-row">
         <div class="agenda-position" aria-hidden="true">{{ item.display_number }}</div>
         <div class="ui-item-main">
-          <div class="agenda-tags">
-            {% if item.parent %}<span class="ui-tag">Unterpunkt</span>{% endif %}
-            {% if item.public %}
-            <span class="ui-tag" data-tone="success">Öffentlich</span>
-            {% else %}
-            <span class="ui-tag" data-tone="attention">Nichtöffentlich</span>
-            {% endif %}
-          </div>
+          {% if item.parent %}<span class="ui-tag">Unterpunkt</span>{% endif %}
           <h4 class="ui-item-title"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}"><span class="visually-hidden">{{ item.display_label }} · </span>{{ item.title }}</a></h4>
           {% if item.template %}
-          <p class="ui-item-note"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage"><strong>Vorlage öffnen:</strong> {% if item.template.number %}{{ item.template.number }} · {% endif %}{{ item.template.subject }} · Fassung {{ item.template.version }}</a></p>
+          <div class="agenda-linked-document">
+            <a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage" aria-describedby="agenda-paper-{{ item.id }}">
+              {% include 'partials/reading_icon.html' with icon='documents' only %}Vorlage öffnen
+            </a>
+            <span class="ui-small" id="agenda-paper-{{ item.id }}">
+              {% if item.template.number %}{{ item.template.number }} · {% endif %}{{ item.template.subject }} · Fassung {{ item.template.version }}
+            </span>
+          </div>
           {% endif %}
         </div>
-        {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="Bearbeiten: {{ item.display_label }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
+        {% if can_plan %}<div class="ui-item-aside"><a class="agenda-tap" href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.display_label }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
       </li>
       {% endfor %}
     </ol>
@@ -116,6 +95,31 @@
       <p class="ui-small">Nach einer Einladung sind Änderungen nur über die vorgesehenen Nachtragsverfahren möglich. Bestehende Versandstände bleiben erhalten.</p>
     </details>
     {% endif %}
+  </section>
+
+  <section id="ablauf" class="ui-panel ui-panel--padded meeting-progress" aria-labelledby="process-title">
+    <div class="ui-section-heading"><h2 id="process-title">Ablauf und Werkzeuge</h2></div>
+    <ol class="meeting-stages">
+      <li {% if obj.state == 'preparation' %}aria-current="step"{% endif %}>
+        <span class="meeting-stage-count">1</span><div><strong>Vorbereitung</strong><span>Termin &amp; Tagesordnung</span></div>
+      </li>
+      <li {% if obj.state == 'invited' %}aria-current="step"{% endif %}>
+        <span class="meeting-stage-count">2</span><div><strong>Einladung</strong><span>Versandstand &amp; Unterlagen</span></div>
+      </li>
+      <li {% if obj.state == 'live' %}aria-current="step"{% endif %}>
+        <span class="meeting-stage-count">3</span><div><strong>Durchführung</strong><span>Schriftführung &amp; Abstimmung</span></div>
+      </li>
+      <li {% if obj.state == 'finished' %}aria-current="step"{% endif %}>
+        <span class="meeting-stage-count">4</span><div><strong>Nachbereitung</strong><span>Niederschrift &amp; Beschlüsse</span></div>
+      </li>
+    </ol>
+    <div class="meeting-quick-actions">
+      <a href="{% url 'live_workspace' obj.pk %}">Sitzungsführung</a>
+      <a href="{% url 'minutes' obj.pk %}">Niederschrift</a>
+      <a href="{% url 'personal_note' obj.pk %}">Meine persönliche Notiz</a>
+      <a href="{% url 'session_returns' obj.pk %}">Kontrollierte Rückgabe</a>
+      {% if can_invite %}<a href="{% url 'meeting_activate' obj.pk %}">Führenden Sitzungsserver festlegen</a>{% endif %}
+    </div>
   </section>
 
   {% if participants %}

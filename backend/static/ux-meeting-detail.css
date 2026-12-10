@@ -19,7 +19,6 @@
 .meeting-detail .meeting-agenda { margin:2rem 0; }
 .meeting-detail .meeting-agenda-list .ui-item { justify-content:flex-start; }
 .meeting-detail .agenda-position { display:grid; place-items:center; min-width:43px; height:43px; border-radius:10px; background:var(--ui-surface-alt); border:1px solid var(--ui-border); font-weight:780; color:var(--ui-brand); }
-.meeting-detail .agenda-tags { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.45rem; }
 .meeting-detail .ui-item-aside a { font-size:.85rem; font-weight:690; white-space:nowrap; }
 .meeting-detail .meeting-secondary { margin:1rem 0; }
 .meeting-detail .meeting-secondary summary { cursor:pointer; font-weight:730; padding:.2rem 0; }
@@ -59,3 +58,20 @@
 .agenda-reader .agenda-attachments {padding-inline-start:1.35rem}
 .agenda-reader .agenda-attachments li {overflow-wrap:anywhere}
 .agenda-reader .agenda-attachments a:focus-visible {outline:3px solid var(--bm-reading-ink);outline-offset:3px}
+
+/* Reading surfaces: labels carry all meaning, SVG supplements without JS dependency. */
+.meeting-detail .reading-glyph:empty {display:none}
+.meeting-detail .reading-glyph:not(:empty) {display:inline-flex;inline-size:1em;block-size:1em;flex:none;color:var(--bm-reading-ink)}
+.meeting-detail .reading-glyph svg {inline-size:100%;block-size:100%}
+.meeting-detail .reading-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.6rem;margin:1rem 0 0}
+.meeting-detail .reading-facts>div {padding:.6rem .75rem;border:1px solid var(--bm-reading-divider);border-radius:8px;background:var(--bm-reading-stripe)}
+.meeting-detail .reading-facts dt {display:flex;align-items:center;gap:.45rem;color:var(--bm-reading-ink);font-weight:750;font-size:.81rem}
+.meeting-detail .reading-facts dd {margin:.2rem 0 0;line-height:1.45}
+.meeting-detail .agenda-group-heading {color:var(--bm-reading-ink);margin:1rem 0 .45rem}
+.meeting-detail .agenda-position {color:var(--bm-reading-ink);background:var(--bm-reading-tint);border-color:var(--bm-reading-divider)}
+.meeting-detail .agenda-linked-document {display:flex;align-items:center;gap:.2rem .75rem;flex-wrap:wrap}
+.meeting-detail :is(.agenda-linked-document,.agenda-attachments) a {display:inline-flex;align-items:center;gap:.45rem;min-block-size:44px}
+.meeting-detail .agenda-linked-document a {font-weight:750}
+.meeting-detail .agenda-reading-row .ui-item-aside a {white-space:normal}
+.bm-private-ui .meeting-detail :is(.agenda-tap,#anlagen):focus-visible {outline:3px solid var(--bm-reading-ink);outline-offset:3px}
+.agenda-reader .meeting-section-nav .agenda-tap {gap:.4rem}

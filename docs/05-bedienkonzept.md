@@ -52,3 +52,13 @@ Vorgesehen werden semantische Struktur, Tastaturbedienung, Fokusführung, Screen
 ## Praktische Bedienabnahme
 
 Sachbearbeitung erstellt eine Vorlage; Fachbereichsleitung prüft; Sitzungsdienst lädt ein; Schriftführung führt einen Ablauf mit mehreren Abwesenheiten/Anträgen; Vorsitz übernimmt und prüft; Mandatsträger findet geänderte Unterlagen und stimmt ab; Bürger findet einen veröffentlichten Beschluss. Benötigte Hilfe, Fehlhandlungen und Nacharbeit werden dokumentiert. Konkrete Zeit-/Klickziele werden im ersten Prototyp vereinbart.
+
+## Oberflächenmuster für die nächsten Etappen
+
+Die Oberfläche soll zuerst die Arbeitsfrage beantworten: **Wo bin ich, welchen Stand sehe ich, und was tue ich als Nächstes?** Die Sitzung zeigt deshalb Status und Fassung, dann beschriftete Eckdaten und die Tagesordnung. Eine Vorlage oder Anlage ist eine verständlich beschriftete Leseaktion, kein Symbolrätsel. Lesen, Bearbeiten, Versand und Freigabe bleiben getrennt.
+
+- **Fakten** als beschriftete Werte statt in erklärenden Sätzen: Termin, Ort, Gremium, Frist, Fassung. **Sammlungen** als Listen oder Tabellen statt Kartenstapel mit je einem Absatz. **Prozesse** zeigen den aktuellen Schritt und die nächste zulässige Aktion; Nebenwege erst bei Bedarf.
+- **Fließtext** nur dort, wo er Inhalt ist: Vorlage, Beschlusswortlaut, Protokoll und Rechtshinweis bleiben vollständig. Sprunglinks, Abschnittsüberschriften, Anlagenlisten und semantische Tabellen machen lange Texte navigierbar; keine automatische Zusammenfassung anstelle eines Fachdokuments.
+- **Symbolsprache** aus der vorhandenen lokal gebündelten Font-Awesome-SVG-Auswahl. Kalender = Termin, Gebäude = Ort, Personen = Gremium, Dokument = Vorlage/Anlage. Symbole sind dekorative Ergänzung neben Text, keine Bedeutung ohne Text. Offizieller Briefkopf, Logos, Statusfarben und Mandantenbranding bleiben unabhängig.
+- **Reihenfolge**: Sitzung/TOP/Unterlagen als Muster; dann Vorlagen und Prüfstand, Niederschriften und Beschlusskontrolle, anschließend „Mein Arbeitsbereich“ und Bürgerportal. Schwere Echtzeit-/Offline-Ansichten bleiben an ihre bestehenden Freigabegates gebunden; keine Frameworkmigration aus optischem Anlass.
+- **Abnahme je Rolle**: richtige Unterlage finden, denselben Stand wiederfinden, Aktion korrekt vorhersagen. 320/390 CSS-Pixel, Touch ab 44 px im Kernpfad, 200 % Zoom, Desktop, sichtbarer Tastaturfokus und Kernlesen ohne JavaScript prüfen. Mobile Geräte und Screenreader separat fachlich abnehmen.

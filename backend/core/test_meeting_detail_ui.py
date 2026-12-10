@@ -67,8 +67,8 @@ class MeetingDetailUITests(SimpleTestCase):
             self.assertIn(marker, html)
         self.assertIn('aria-current="step"', html)
         self.assertIn('data-tone="attention"', html)
-        self.assertIn('aria-label="Bearbeiten: TOP 1 ÖS · Haushaltsplan 2027"', html)
-        self.assertIn('aria-label="Bearbeiten: TOP 1 NÖS · Bau &amp; &quot;Wege&quot;"', html)
+        self.assertIn('aria-label="TOP bearbeiten: TOP 1 ÖS · Haushaltsplan 2027"', html)
+        self.assertIn('aria-label="TOP bearbeiten: TOP 1 NÖS · Bau &amp; &quot;Wege&quot;"', html)
         self.assertIn('<span class="visually-hidden">TOP 1 NÖS · </span>', html)
 
     @override_settings(SERVER_ROLE="protected")
