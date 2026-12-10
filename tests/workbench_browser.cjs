@@ -140,6 +140,28 @@ async function noHorizontalOverflow(page, name) {
     assert.equal(await plain.locator('.ui-panel h2').count(), 5);
     await noHorizontalOverflow(plain, 'No-JS protected layout 360px');
 
+    await plain.setViewportSize({ width: 320, height: 800 });
+    await plain.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+    assert.equal(await plain.locator('html').evaluate(node => getComputedStyle(node).fontSize), '32px');
+    const toolbar = plain.locator('.workspace-toolbar');
+    const toolbarFits = await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth + 2);
+    assert.ok(toolbarFits, 'Native navigation links and search must fit at 320px and 200% text');
+    const destination = toolbar.getByRole('link', { name: 'Mein Arbeitsbereich' });
+    const query = toolbar.getByRole('searchbox', { name: 'Sitzungen und Vorlagen im Arbeitskontext suchen' });
+    const search = toolbar.getByRole('button', { name: 'Suchen' });
+    await destination.focus();
+    await plain.keyboard.press('Tab');
+    assert.equal(await query.evaluate(node => node === document.activeElement), true);
+    await query.fill('Bauausschuss');
+    await plain.keyboard.press('Tab');
+    assert.equal(await search.evaluate(node => node === document.activeElement), true);
+    const inputBox = await query.boundingBox();
+    const buttonBox = await search.boundingBox();
+    assert.ok(inputBox.x + inputBox.width <= buttonBox.x || inputBox.y + inputBox.height <= buttonBox.y,
+      'Search action must not cover the editable query');
+    await plain.keyboard.press('Enter');
+    await plain.waitForURL(url => url.searchParams.get('q') === 'Bauausschuss');
+
     const publicPage = await noJs.newPage();
     await publicPage.goto(`${base}/tests/fixtures/public_workbench.html`);
     assert.equal(await publicPage.getByRole('heading', { name: 'Entscheidungen nachvollziehen.' }).isVisible(), true);
