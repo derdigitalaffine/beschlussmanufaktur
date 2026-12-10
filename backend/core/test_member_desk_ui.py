@@ -60,6 +60,38 @@ class MemberDeskUITests(SimpleTestCase):
         self.assertContains(response,'name="favorite" type="hidden" value="1"')
         self.assertContains(response,'Als Favorit merken<span class="visually-hidden">: Ratssitzung im Dezember</span>')
 
+    def test_each_card_and_result_has_one_open_action_without_losing_secondary_actions(self):
+        meeting = meeting_row()
+        template = {
+            "id": uuid4(), "kind": "template", "title": "Haushaltsvorlage",
+            "url": "/vorlagen/haushalt/", "subtitle": "Vorlage 3/26",
+        }
+        with (
+            patch("core.member_views.active_context", return_value=self.context),
+            patch("core.shell.active_context", return_value=self.context),
+            patch("core.member_views.resources", return_value=[meeting, template]),
+            patch("core.member_views.WorkspaceEntry.objects.filter", return_value=[]),
+            patch("core.member_views.Notification.objects.filter") as notifications,
+        ):
+            notifications.return_value.order_by.return_value.__getitem__.return_value = []
+            response = desk(self.request())
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        focus = html.split('aria-labelledby="member-next-heading"', 1)[1].split("</section>", 1)[0]
+        results = html.split('aria-labelledby="my-resources"', 1)[1].split("</section>", 1)[0]
+        for area, resource in ((focus, meeting), (results, meeting), (results, template)):
+            with self.subTest(target=resource["url"], focus=area == focus):
+                self.assertEqual(area.count(f'href="{resource["url"]}"'), 1)
+        self.assertIn("Sitzung öffnen", focus)
+        self.assertIn("Sitzung öffnen", results)
+        self.assertIn("Unterlage öffnen", results)
+        self.assertIn("Persönliche Notiz", focus)
+        self.assertIn("Meine Notiz", results)
+        for area in (focus, results):
+            self.assertIn(f'href="/static/offline.html?meeting={meeting["id"]}"', area)
+        self.assertEqual(results.count('name="csrfmiddlewaretoken"'), 2)
+        self.assertEqual(results.count('name="resource_id"'), 2)
+
     def test_forged_favorite_not_in_allowed_resources_is_rejected(self):
         allowed=meeting_row()
         unknown_id=uuid4()
