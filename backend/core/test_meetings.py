@@ -53,6 +53,51 @@ class MeetingTests(MeetingFixture,TestCase):
         approve_amendment(self.h,change.pk,'Feststellung und Beschluss geprüft');self.meeting.refresh_from_db()
         issue(self.c,self.meeting.pk,self.meeting.version,'Genehmigter Nachtrag')
         self.assertEqual(len(first.snapshot['items']),1);self.assertEqual(MeetingInvitation.objects.latest('revision').revision,2)
+    def test_amendment_worklist_hides_approval_when_the_meeting_has_advanced(self):
+        self.item()
+        self.invite()
+        self.meeting.refresh_from_db()
+        current, stale, approved = [
+            MeetingAmendment.objects.create(
+                meeting=self.meeting, base_version=version, kind="urgent",
+                reason=reason, data={"title": "Nur Beispieldaten"}, requested_by=self.clerk, state=state,
+            )
+            for version, reason, state in (
+                (self.meeting.version, "Prüfbarer Beispielnachtrag", "pending"),
+                (self.meeting.version - 1, "Überholter Beispielnachtrag", "pending"),
+                (self.meeting.version - 1, "Erledigter Beispielnachtrag", "approved"),
+            )
+        ]
+        self.client.force_login(self.chair)
+        session = self.client.session
+        session["context_id"] = str(self.h.pk)
+        session.save()
+        url = f"/sitzungen/{self.meeting.pk}/"
+        response = self.client.get(url)
+        self.assertContains(response, ">Zur Prüfung</span>")
+        self.assertContains(response, ">Überholt</span>")
+        self.assertContains(response, ">Genehmigt</span>")
+        self.assertContains(response, f'Die Sitzung hat inzwischen Fassung {self.meeting.version}.')
+        self.assertContains(response, f'action="/nachtraege/{current.pk}/genehmigen/"')
+        self.assertNotContains(response, f'action="/nachtraege/{stale.pk}/genehmigen/"')
+        self.assertNotContains(response, f'action="/nachtraege/{approved.pk}/genehmigen/"')
+        self.assertContains(response, "Nachtrag ausdrücklich genehmigen", count=1)
+        self.meeting.state = "finished"
+        self.meeting.save(update_fields=["state"])
+        finished = self.client.get(url)
+        self.assertContains(finished, ">Nicht mehr prüfbar</span>")
+        self.assertNotContains(finished, "Nachtrag ausdrücklich genehmigen")
+        self.assertEqual(MeetingAmendment.objects.get(pk=current.pk).state, "pending")
+
+        self.client.force_login(self.member)
+        session = self.client.session
+        session["context_id"] = str(self.m.pk)
+        session.save()
+        member_view = self.client.get(url)
+        self.assertContains(member_view, self.meeting.title)
+        self.assertNotContains(member_view, "Überholter Beispielnachtrag")
+        self.assertNotContains(member_view, "Nachtrag ausdrücklich genehmigen")
+
     def test_stale_edit_rejected(self):
         self.item()
         with self.assertRaises(ValidationError):save_item(self.c,self.meeting.pk,1,{'title':'Stale'})
