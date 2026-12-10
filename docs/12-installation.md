@@ -98,6 +98,40 @@ Weitere Nutzer werden unter „Menschen und Rollen“ des ausgewählten Organisa
 
 Caddy erstellt eine lokale CA. Deren öffentliches Wurzelzertifikat liegt im Caddy-Datenvolume unter `caddy/pki/authorities/local/root.crt`. Über die Hostadministration auslesen und auf den vorgesehenen Endgeräten vertrauenswürdig installieren. Den privaten CA-Schlüssel niemals verteilen. Browserwarnungen nicht als dauerhaften Betriebsweg übergehen. Die spätere Umstellung auf Let's Encrypt im Adminbereich ist noch nicht implementiert.
 
+### HTTPS auf einer Test-VM prüfen
+
+Bei einem TLS-Fehler ohne HTTP-Status zuerst **Name und Port**, danach **Zertifikatsvertrauen und App** prüfen. Die folgenden Beispiele ändern keine Container oder Einstellungen. Führen Sie die Compose-Befehle mit demselben Projekt, derselben Compose-Datei und derselben `.env` wie beim Start aus (bei Bedarf auch mit Ihrem `--project-name`).
+
+```bash
+# Auf dem Testserver: Nur veröffentlichte Portbindung und den Hostnamen auslesen.
+docker compose --env-file .env -f compose.yaml port caddy 443
+docker compose --env-file .env -f compose.yaml exec -T caddy printenv SITE_ADDRESS
+```
+
+Für die externe Installation `compose.external.yaml` verwenden und `PROTECTED_HOST` bzw. `PUBLIC_HOST` einzeln abfragen und prüfen. Ein Mapping wie `0.0.0.0:8444` bedeutet: Von außen lautet der Port `8444`, nicht `443`. Verwenden Sie in der URL den konfigurierten DNS-Namen, **nicht** die VM-IP. Steht dort `localhost`, ist das zunächst eine Adresse für den lokalen Test auf dem Server. Für einen anderen Rechner einen internen DNS-Namen auf die VM zeigen lassen und `SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` und `APPLICATION_URL` wie oben aufeinander abstimmen. `SITE_ADDRESS` und `DJANGO_ALLOWED_HOSTS` enthalten dabei keinen veröffentlichten Port, die beiden Origins bei abweichendem HTTPS-Port schon. Der Aufruf per IP prüft einen anderen TLS-Namen; auch übersprungene Zertifikatsprüfung würde den falschen Namen beim Verbindungsaufbau nicht korrigieren.
+
+Fordern Sie für den ausgelieferten `tls internal`-Modus nur das **öffentliche** Zertifikat der Caddy-CA über einen vertrauenswürdigen Administrationsweg an (`root.crt`, nie `root.key`). Beispiel für einen Client im zugelassenen Netz, mit ersetztem Hostnamen, Port und Zertifikatspfad:
+
+```bash
+host=ris.intern.example
+port=8444
+ca=./caddy-local-root.crt
+curl --silent --show-error --output /dev/null --write-out 'HTTP %{http_code}\n' \
+  --connect-timeout 5 --max-time 10 --cacert "$ca" \
+  "https://$host:$port/health/ready/"
+```
+
+Falls der DNS-Eintrag noch fehlt, lässt sich auf einem Client mit direkter Verbindung für **diesen einen `curl`-Aufruf** die Auflösung mit `--resolve "$host:$port:192.0.2.10"` auf die tatsächliche, erlaubte VM-Adresse lenken. Dabei bleiben der Name in der URL und die Zertifikatsprüfung erhalten. Funktioniert der gezielte Aufruf, der normale Aufruf aber nicht, prüfen Sie DNS, Netzroute oder Proxy des Clients. Für regulären Browserzugriff müssen DNS und Zertifikatsvertrauen auf dem Endgerät korrekt eingerichtet sein.
+
+| Beobachtung | Nächster Schritt |
+| --- | --- |
+| Kein HTTP-Status, Verbindungsfehler | Veröffentlichte Portbindung, Firewall, DNS und Erreichbarkeit vom Client prüfen. |
+| TLS-Handshake bricht ab | URL-Host, Caddy-Site, Port und gegebenenfalls das ausgewählte Zertifikat prüfen. |
+| Zertifikat wird nicht vertraut oder der Name passt nicht | Richtige öffentliche CA-Datei verwenden und den angesprochenen DNS-Namen mit dem Zertifikat abgleichen. Zertifikatsprüfung nicht abschalten. |
+| `HTTP 502` | Caddy ist erreichbar, der Anwendungsdienst antwortet aber nicht korrekt. Status und Logs des zuständigen Dienstes prüfen. |
+| `HTTP 503` auf `/health/ready/` | Anwendungs- und Datenbankstatus prüfen. Kein Grund, die Datenbank zu löschen oder neu anzulegen. |
+| `HTTP 200` auf `/health/ready/` | HTTPS und Datenbank-Bereitschaft sind für diesen Aufruf bestätigt; Anmeldung, Mail, Rechte und Datenaustausch separat testen. |
+
 ## Externer Server
 
 Separater Host, eigene `.env`, getrennte `PROTECTED_SECRET_KEY`/`PUBLIC_SECRET_KEY` und `PROTECTED_DB_PASSWORD`/`PUBLIC_DB_PASSWORD`, Domains `PROTECTED_HOST` und `PUBLIC_HOST`. Diese Dateien verwenden keine interne Datenbankadresse und öffnen keine Verbindung ins interne Netz.
