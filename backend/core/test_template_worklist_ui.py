@@ -4,10 +4,13 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.db.models import Q
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve
 
+from .models import Membership, Organization, Template, TemplateKind
 from .template_views import index
+from .test_meetings import MeetingFixture
 
 
 def template_row(subject, state):
@@ -92,7 +95,8 @@ class TemplateWorklistUITests(SimpleTestCase):
             response = index(request)
             self.assertContains(response, "Zugänglicher Vorgang")
             queryset.return_value.filter.assert_called_once_with(
-                organization=self.context.organization, subject__icontains="Vorgang"
+                Q(subject__icontains="Vorgang") | Q(number__icontains="Vorgang") | Q(reference__icontains="Vorgang"),
+                organization=self.context.organization,
             )
 
     def test_reviewer_shortcut_keeps_encoded_search_context(self):
@@ -113,3 +117,47 @@ class TemplateWorklistUITests(SimpleTestCase):
         self.assertEqual(nav.count('aria-current="page"'), 1)
         self.assertIn('<strong>1</strong><span>Zurückgegeben</span>', nav)
         self.assertNotContains(response, hidden.subject)
+
+
+@override_settings(SERVER_ROLE="internal")
+class TemplateIdentifierSearchTests(MeetingFixture, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.author_context = Membership.objects.create(
+            user=self.clerk, organization=self.org, role="author",
+        )
+        session = self.client.session
+        session["context_id"] = str(self.author_context.pk)
+        session.save()
+        self.kind = TemplateKind.objects.create(organization=self.org, name="Testvorlage")
+        self.visible = Template.objects.create(
+            organization=self.org, kind=self.kind, author=self.clerk,
+            subject="Sanierung Gehweg", number="2026/073", reference="Bau & 32/17", state="review",
+        )
+        self.unreadable = Template.objects.create(
+            organization=self.org, kind=self.kind, author=self.member,
+            subject="Vertraulicher Vorgang", number="2026/073-F", reference="Bau & 32/17-Intern",
+            classification="restricted", state="review",
+        )
+        other = Organization.objects.create(name="Andere Gemeinde", kind="municipality")
+        other_kind = TemplateKind.objects.create(organization=other, name="Fremde Testvorlage")
+        self.outside = Template.objects.create(
+            organization=other, kind=other_kind, author=self.clerk,
+            subject="Anderer Arbeitskontext", number="2026/073", reference="Bau & 32/17", state="review",
+        )
+
+    def test_search_by_number_or_reference_keeps_organization_and_acl(self):
+        for term in ("2026/073", "Bau & 32/17", "Gehweg"):
+            with self.subTest(term=term):
+                result = self.client.get("/vorlagen/", {"q": term, "state": "review"})
+                self.assertEqual(list(result.context["objects"]), [self.visible])
+                self.assertEqual(result.context["accessible_count"], 1)
+                self.assertContains(result, "Aktenzeichen: Bau &amp; 32/17")
+                self.assertNotContains(result, self.unreadable.subject)
+                self.assertNotContains(result, self.outside.subject)
+
+    def test_search_by_an_unreadable_identifier_does_not_count_or_render_it(self):
+        result = self.client.get("/vorlagen/", {"q": "32/17-Intern"})
+        self.assertEqual(result.context["objects"], [])
+        self.assertEqual(result.context["accessible_count"], 0)
+        self.assertNotContains(result, self.unreadable.subject)

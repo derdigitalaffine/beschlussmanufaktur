@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404,JsonResponse,FileResponse
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
@@ -56,7 +57,12 @@ def index(request):
     query=request.GET.get('q','')[:100].strip()
     requested_state=request.GET.get('state','')[:30]
     state=requested_state if requested_state in TEMPLATE_LIST_STATES else ''
-    candidates=Template.objects.select_related('kind','organization','author','unit').filter(organization=context.organization,subject__icontains=query)[:500]
+    lookup = (
+        Q(subject__icontains=query) | Q(number__icontains=query) | Q(reference__icontains=query)
+    ) if query else Q()
+    candidates = Template.objects.select_related('kind','organization','author','unit').filter(
+        lookup, organization=context.organization,
+    )[:500]
     accessible=[obj for obj in candidates if template_access(context,'read',obj)]
     counts={key:0 for key in TEMPLATE_LIST_STATES}
     for obj in accessible:
