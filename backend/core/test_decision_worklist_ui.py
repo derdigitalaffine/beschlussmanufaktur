@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, SimpleTestCase, override_settings
-from django.urls import resolve
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from .decision_views import index
@@ -72,6 +72,18 @@ class DecisionWorklistUITests(SimpleTestCase):
         self.assertContains(response, "Wegesanierung")
         self.assertNotContains(response, "Haushaltsplanung")
         self.assertContains(response, "Mir zugewiesen")
+
+    def test_decision_has_one_named_navigation_target_and_keeps_status_labels(self):
+        past = timezone.localdate() - timedelta(days=4)
+        first = decision_row("Brücke & Tunnel", "in_progress", past, USER_ID)
+        second = decision_row("Altes Rathaus", "closed")
+        response = self.render_page({}, [first, second])
+        for item in (first, second):
+            self.assertContains(response, f'href="{reverse("decision", args=[item.pk])}"', count=1)
+        self.assertContains(response, "Brücke &amp; Tunnel")
+        self.assertContains(response, "Altes Rathaus")
+        self.assertContains(response, "Sachstand öffnen", count=2)
+        self.assertContains(response, 'data-tone="danger">Frist überschritten</span>', count=1)
 
     def test_unknown_state_and_focus_default_to_all(self):
         available = decision_row("Kita-Instandsetzung", "reported")

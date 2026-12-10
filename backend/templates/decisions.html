@@ -66,7 +66,12 @@
       <li class="ui-item{% if obj.overdue %} decision-overdue{% endif %}">
         <div class="ui-item-main">
           <span class="ui-kicker">{{ obj.vote.meeting.title }}</span>
-          <h3 class="ui-item-title"><a href="{% url 'decision' obj.pk %}">{{ obj.vote.item.title }}</a></h3>
+          <h3 class="ui-item-title">
+            <a class="decision-open" href="{% url 'decision' obj.pk %}">
+              <span class="decision-title-text">{{ obj.vote.item.title }}</span>
+              <span class="decision-open-cue">Sachstand öffnen <span aria-hidden="true">→</span></span>
+            </a>
+          </h3>
           <p class="ui-item-note">{{ obj.wording|truncatechars:220 }}</p>
           <div class="ui-item-meta">
             <span><strong>Zuständig:</strong>
@@ -81,7 +86,6 @@
         <div class="ui-item-aside">
           {% if obj.overdue %}<span class="ui-tag" data-tone="danger">Frist überschritten</span>{% endif %}
           <span class="ui-tag" data-tone="{{ obj.ui_tone }}">{{ obj.ui_status }}</span>
-          <a class="decision-open" href="{% url 'decision' obj.pk %}">Sachstand öffnen <span aria-hidden="true">↗</span></a>
         </div>
       </li>
       {% endfor %}
