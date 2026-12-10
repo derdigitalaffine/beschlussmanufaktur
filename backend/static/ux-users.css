@@ -7,11 +7,11 @@
 .users-workspace .users-search .ui-filter-field{display:grid;gap:.3rem}
 .users-workspace .users-search .ui-filter-field label{font-size:.83rem;font-weight:735}
 .users-workspace .users-search input{margin:0;min-height:44px}
-.users-workspace .users-list .ui-item{align-items:center}
+.users-workspace .users-list .ui-item{align-items:center;overflow-wrap:anywhere}
 .users-workspace .users-role-line{display:flex;flex-wrap:wrap;gap:.35rem;margin:.65rem 0 .15rem}
 .users-workspace .users-list .ui-item-title{font-size:1.03rem}
-.users-workspace .users-list .ui-item-aside{text-align:right}
-.users-workspace .users-action{font-size:.82rem;text-decoration:none;font-weight:730;white-space:nowrap}
+.users-workspace .users-list .ui-item-aside{text-align:right;max-inline-size:100%}
+.users-workspace .users-action{font-size:.82rem;text-decoration:none;font-weight:730}
 .users-workspace .users-action:hover{text-decoration:underline;text-underline-offset:3px}
 .users-workspace .users-action-risk{color:#844535}
 .users-workspace .users-pagination{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;margin:1rem 0}
@@ -38,7 +38,7 @@
 @media(max-width:700px){
  .users-workspace .users-search{grid-template-columns:minmax(0,1fr) auto}
  .users-workspace .users-search .ui-filter-field{grid-column:1/-1}
- .users-workspace .users-list .ui-item{align-items:stretch;gap:.65rem}
+ .users-workspace .users-list .ui-item{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:.65rem}
  .users-workspace .users-list .ui-item-aside{align-items:flex-start;text-align:left;flex-direction:row;gap:.6rem 1.2rem;flex-wrap:wrap}
 }
 @media(max-width:480px){
