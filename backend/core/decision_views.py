@@ -2,6 +2,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied,ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404,render,redirect
@@ -94,18 +95,31 @@ def index(request):
         str(obj.pk),
     ))
     state_filters=[{'value':key,'label':label,'count':counts[key]} for key,(label,_) in DECISION_LIST_STATES.items()]
-    # The dashboard shortcuts refine the current result instead of silently
-    # discarding the user's search and status selection.
+    page = Paginator(rows, 25).get_page(request.GET.get('page'))
+    route = reverse('decisions')
+    retained = {}
+    if query:
+        retained['q'] = query
+    if state:
+        retained['state'] = state
+
     def focus_url(target):
-        params={'focus':target}
-        if query:params['q']=query
-        if state:params['state']=state
-        return reverse('decisions')+'?'+urlencode(params)
+        # A new filter starts on the first page.
+        return route + '?' + urlencode({'focus': target, **retained})
+
+    def page_url(number):
+        params = {**retained, 'page': number}
+        if focus:
+            params['focus'] = focus
+        return route + '?' + urlencode(params)
+
     return render(request,'decisions.html',{
-        'context':context,'objects':rows,'query':query,'state':state,'focus':focus,
+        'context':context,'objects':page,'page':page,'query':query,'state':state,'focus':focus,
         'state_filters':state_filters,'accessible_count':len(accessible),
         'overdue_count':overdue_count,'mine_count':mine_count,
         'overdue_focus_url':focus_url('overdue'),'mine_focus_url':focus_url('mine'),
+        'previous_page_url': page_url(page.previous_page_number()) if page.has_previous() else '',
+        'next_page_url': page_url(page.next_page_number()) if page.has_next() else '',
         'active_count':len(accessible)-counts['closed']-counts['not_required'],
     })
 

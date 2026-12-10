@@ -129,3 +129,40 @@ class DecisionWorklistUITests(SimpleTestCase):
         self.assertContains(mine, "Brücke Nord")
         self.assertNotContains(mine, "Brücke Süd")
         self.assertContains(overdue, "Brücke Süd")
+
+
+    def test_pagination_keeps_authorized_filters_counts_and_order(self):
+        today = timezone.localdate()
+        valid = [
+            decision_row(f"Brücke & Tunnel {i:02}", "in_progress", today + timedelta(days=i - 4), USER_ID)
+            for i in range(27)
+        ]
+        denied = decision_row("Brücke & Tunnel intern", "in_progress", today - timedelta(days=8), USER_ID)
+        other_state = decision_row("Brücke & Tunnel abgeschlossen", "closed", today, USER_ID)
+        wrong_owner = decision_row("Brücke & Tunnel anderes Konto", "in_progress", today, uuid4())
+        rows = [*reversed(valid), denied, other_state, wrong_owner]
+        allowed = [*valid, other_state, wrong_owner]
+        filters = {"q": "Brücke & Tunnel", "state": "in_progress", "focus": "mine"}
+        first = self.render_page(filters, rows, allowed)
+        second = self.render_page({**filters, "page": "2"}, rows, allowed)
+
+        self.assertContains(first, "Beschlüsse 1–25 von 27 · Filter aktiv")
+        self.assertContains(second, "Beschlüsse 26–27 von 27 · Filter aktiv")
+        self.assertContains(first, "Seite 1 von 2")
+        self.assertContains(second, "Seite 2 von 2")
+        prefix = "/beschluesse/?q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"
+        self.assertContains(first, f'href="{prefix}&amp;page=2&amp;focus=mine" rel="next"')
+        self.assertContains(second, f'href="{prefix}&amp;page=1&amp;focus=mine" rel="prev"')
+        self.assertContains(second, 'href="/beschluesse/?focus=overdue&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"')
+        self.assertNotContains(second, 'rel="next"')
+        self.assertContains(first, "Brücke &amp; Tunnel 24")
+        self.assertNotContains(first, "Brücke &amp; Tunnel 25")
+        self.assertNotContains(second, "Brücke &amp; Tunnel 24")
+        self.assertContains(second, "Brücke &amp; Tunnel 25")
+        for response in (first, second):
+            self.assertContains(response, "29</strong><span>Zugängliche Beschlüsse")
+            self.assertContains(response, "27</strong><span>Mir zugewiesen")
+            self.assertNotContains(response, "Brücke &amp; Tunnel intern")
+
+        invalid = self.render_page({**filters, "page": "unbekannt"}, rows, allowed)
+        self.assertContains(invalid, "Seite 1 von 2")
