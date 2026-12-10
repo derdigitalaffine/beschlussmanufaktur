@@ -3,8 +3,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.template.loader import render_to_string
-from django.test import RequestFactory, SimpleTestCase, override_settings
-from django.urls import resolve
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import resolve, reverse
+from django.utils import timezone
+
+from .models import ReviewStep, Template, TemplateKind
+from .test_meetings import MeetingFixture
 
 
 @override_settings(SERVER_ROLE="internal")
@@ -55,3 +59,36 @@ class TemplateDetailUITests(SimpleTestCase):
         self.assertIn("zurückgegeben",html)
         self.assertIn("Diese Fassung zur Prüfung geben",html)
         self.assertIn("Vorlage bearbeiten",html)
+
+
+@override_settings(SERVER_ROLE="internal")
+class TemplateReviewGroupTests(MeetingFixture, TestCase):
+    def test_only_first_open_group_has_actions_and_completed_steps_remain_readable(self):
+        kind = TemplateKind.objects.create(organization=self.org, name="Testvorlage")
+        obj = Template.objects.create(organization=self.org, kind=kind, author=self.chair,
+                                      subject="Vorlage für den Prüfablauf", state="review")
+        steps = obj.review_steps
+        later = steps.create(version=obj.version, name="Zweite Prüfgruppe", role="clerk", group=2)
+        first = steps.create(version=obj.version, name="Erste offene Prüfung", role="clerk", group=1)
+        parallel = steps.create(version=obj.version, name="Parallel prüfen", role="clerk", group=1)
+        steps.create(version=obj.version, name="Zurückgabe aus früherem Durchlauf", role="clerk",
+                     group=1, state="returned", comment="Bitte den Sachverhalt ergänzen.",
+                     decided_by=self.chair, decided_at=timezone.now())
+        url = reverse("template_detail", args=[obj.pk])
+        def action(step):
+            return f'action="{reverse("template_review", args=[step.pk])}"'
+
+        page = self.client.get(url)
+        self.assertContains(page, "Wartet auf vorherige Prüfgruppe")
+        self.assertContains(page, "Bitte den Sachverhalt ergänzen.")
+        self.assertContains(page, action(first))
+        self.assertContains(page, action(parallel))
+        self.assertNotContains(page, action(later))
+        self.assertLess(page.content.index(b"Erste offene"), page.content.index(b"Zweite Pr"))
+
+        ReviewStep.objects.filter(pk__in=[first.pk, parallel.pk]).update(state="approved")
+        page = self.client.get(url)
+        self.assertContains(page, "Freigegeben")
+        self.assertContains(page, action(later))
+        self.assertNotContains(page, action(first))
+        self.assertNotContains(page, "Wartet auf vorherige Prüfgruppe")

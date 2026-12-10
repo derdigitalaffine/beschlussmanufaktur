@@ -128,8 +128,15 @@ def detail(request,template_id):
     obj=get_object_or_404(Template.objects.select_related('kind','organization','author','unit'),pk=template_id)
     if not template_access(context,'read',obj):raise PermissionDenied
     from .workflow import step_access
-    steps=list(obj.review_steps.filter(version=obj.version).select_related('template','decided_by','assigned__user'))
-    for step in steps:step.can_decide=step_access(context,step)
+    steps = list(obj.review_steps.filter(version=obj.version)
+                 .select_related('template', 'decided_by', 'assigned__user').order_by('group', 'pk'))
+    first_pending_group = next((step.group for step in steps if step.state == 'pending'), None)
+    for step in steps:
+        pending = obj.state == 'review' and step.state == 'pending'
+        step.waiting_for_previous_group = pending and step.group != first_pending_group
+        # The POST still rechecks the group under a lock. Here, avoid offering
+        # a later step that the current state cannot accept.
+        step.can_decide = pending and not step.waiting_for_previous_group and step_access(context, step)
     from .member_views import remember
     remember(context,'template',obj.pk)
     obj.ui_status,obj.ui_tone=TEMPLATE_LIST_STATES.get(obj.state,('Weiterer Bearbeitungsstand','neutral'))
