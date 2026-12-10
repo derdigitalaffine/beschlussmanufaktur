@@ -1,4 +1,5 @@
 @charset "UTF-8";
+.meeting-detail { overflow-wrap:anywhere; }
 .meeting-detail .meeting-hero { margin-top:.2rem; }
 .meeting-detail .meeting-contextline { display:flex; gap:.5rem 1.15rem; flex-wrap:wrap; align-items:center; color:var(--ui-muted); font-size:.88rem; margin-top:.7rem; }
 .meeting-detail .meeting-section-nav { display:flex; flex-wrap:wrap; gap:.4rem; border-bottom:1px solid var(--ui-border); padding-bottom:.85rem; margin:1.2rem 0 1.5rem; }
@@ -32,6 +33,8 @@
 .meeting-detail .meeting-checkbox input { width:auto; }
 .meeting-detail .meeting-invitation form { margin-top:1rem; }
 .meeting-detail .meeting-invitation .ui-inline-links { margin-top:1rem; }
+.meeting-detail .meeting-invitation .meeting-amendment-header > div { min-width:0; }
+.meeting-detail .meeting-invitation .ui-button { max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; text-align:left; }
 .meeting-detail #zustand,.meeting-detail #nachtraege,.meeting-detail #einladungen { margin:2rem 0; }
 @media(max-width:930px) { .meeting-detail .meeting-stages { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:580px) {
