@@ -23,7 +23,7 @@ class MemberTests(MeetingFixture,TestCase):
         save_note(self.m,self.meeting.pk,0,'Ratsmitglied');other=Membership.objects.create(user=self.member,organization=self.org,role='mayor');save_note(other,self.meeting.pk,0,'Andere Rolle');self.assertEqual(PersonalNote.objects.count(),2)
     def test_favorites_scoped_and_revoked_hidden(self):
         self.client.force_login(self.member);s=self.client.session;s['context_id']=str(self.m.pk);s.save()
-        self.assertEqual(self.client.post('/mein-bereich/',{'kind':'meeting','resource_id':str(self.meeting.pk)}).status_code,302);self.assertEqual(WorkspaceEntry.objects.get().owner_id,self.member.pk)
+        self.assertEqual(self.client.post('/mein-bereich/',{'kind':'meeting','resource_id':str(self.meeting.pk),'favorite':'1'}).status_code,302);self.assertEqual(WorkspaceEntry.objects.get().owner_id,self.member.pk)
         self.assertContains(self.client.get('/mein-bereich/'),'Ratssitzung')
     def test_wrong_body_no_search_result(self):
         from .models import Organization
@@ -32,3 +32,43 @@ class MemberTests(MeetingFixture,TestCase):
     def test_note_xss_escaped(self):
         self.client.post(f'/sitzungen/{self.meeting.pk}/notiz/',{'version':0,'markdown':'<script>alert(1)</script>'})
         r=self.client.get(f'/sitzungen/{self.meeting.pk}/notiz/');self.assertNotContains(r,'<script>alert(1)</script>')
+
+
+    def test_bookmark_retries_are_idempotent_and_preserve_recent_history(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        original_visit = timezone.now() - timedelta(days=2)
+        selected = WorkspaceEntry.objects.create(
+            owner=self.clerk, context=self.c, kind="meeting",
+            resource_id=self.meeting.pk, viewed_at=original_visit,
+        )
+        other_context = Membership.objects.create(
+            user=self.clerk, organization=self.org, role="author",
+        )
+        other_bookmark = WorkspaceEntry.objects.create(
+            owner=self.clerk, context=other_context, kind="meeting",
+            resource_id=self.meeting.pk, favorite=True,
+        )
+        data = {"kind": "meeting", "resource_id": str(self.meeting.pk), "q": "Ratssitzung"}
+        for desired in ("1", "1", "0", "0"):
+            response = self.client.post("/mein-bereich/", {**data, "favorite": desired})
+            self.assertRedirects(response, "/mein-bereich/?q=Ratssitzung", fetch_redirect_response=False)
+            selected.refresh_from_db()
+            self.assertEqual(selected.favorite, desired == "1")
+            self.assertEqual(selected.viewed_at, original_visit)
+        other_bookmark.refresh_from_db()
+        self.assertTrue(other_bookmark.favorite)
+
+    def test_missing_or_invalid_bookmark_action_does_not_change_favorite(self):
+        data = {"kind": "meeting", "resource_id": str(self.meeting.pk)}
+        for request_data in (data, {**data, "favorite": "toggle"}):
+            self.assertEqual(self.client.post("/mein-bereich/", request_data).status_code, 400)
+        self.assertFalse(WorkspaceEntry.objects.exists())
+
+    def test_removing_absent_bookmark_does_not_create_recent_activity(self):
+        response = self.client.post("/mein-bereich/", {
+            "kind": "meeting", "resource_id": str(self.meeting.pk), "favorite": "0",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(WorkspaceEntry.objects.exists())
