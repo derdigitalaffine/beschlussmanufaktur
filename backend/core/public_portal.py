@@ -1,5 +1,6 @@
 """Read-only queries over the positive public projection."""
 import uuid
+from datetime import UTC
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -93,17 +94,25 @@ _RECORD_KIND_LABELS = {
 }
 
 
-def _public_local_start(metadata):
-    """Use only the published timestamp; never guess the timezone for older records."""
-    raw = metadata.get("starts_at") if isinstance(metadata, dict) else None
+def _public_instant(metadata, key):
+    """Use only the published timestamp; never guess a legacy timezone."""
+    raw = metadata.get(key) if isinstance(metadata, dict) else None
     if not isinstance(raw, str):
         return None
     try:
-        starts_at = parse_datetime(raw)
-        if starts_at is not None and timezone.is_aware(starts_at):
-            return timezone.localtime(starts_at)
+        value = parse_datetime(raw)
+        return value.astimezone(UTC) if value is not None and timezone.is_aware(value) else None
     except (ValueError, TypeError, OverflowError):
-        pass
+        return None
+
+
+def _public_local_start(metadata):
+    starts_at = _public_instant(metadata, "starts_at")
+    if starts_at is not None:
+        try:
+            return timezone.localtime(starts_at)
+        except (ValueError, OverflowError):
+            pass
     return None
 
 
@@ -145,10 +154,25 @@ def detail(request,record_id):
 @require_GET
 def calendar_feed(request):
     from .invitation_packets import calendar
-    events=[]
-    for obj in selection(request).filter(kind='meeting')[:1000]:
-        if obj.metadata:events.extend(calendar({'id':str(obj.pk),'title':obj.title,**obj.metadata}).decode().split('\r\n')[3:-2])
-    response=HttpResponse('\r\n'.join(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beschlussmanufaktur//Bürgerkalender//DE',*events,'END:VCALENDAR','']),content_type='text/calendar; charset=utf-8');response['Content-Disposition']='attachment; filename="sitzungen.ics"';return response
+
+    events = []
+    for obj in selection(request).filter(kind="meeting")[:1000]:
+        starts_at = _public_instant(obj.metadata, "starts_at")
+        ends_at = _public_instant(obj.metadata, "ends_at")
+        if starts_at is None or ends_at is None or ends_at <= starts_at:
+            continue
+        location = obj.metadata.get("location")
+        # Never let legacy metadata override the record title or calendar identity.
+        event = {"id": str(obj.pk), "title": obj.title, "starts_at": starts_at.isoformat(),
+                 "ends_at": ends_at.isoformat(), "location": location if isinstance(location, str) else ""}
+        events.extend(calendar(event).decode().split("\r\n")[3:-2])
+    response = HttpResponse("\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Beschlussmanufaktur//Bürgerkalender//DE",
+        *events, "END:VCALENDAR", "",
+    ]), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="sitzungen.ics"'
+    return response
+
 
 @require_GET
 def api(request):
