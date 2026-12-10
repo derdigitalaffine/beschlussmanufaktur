@@ -72,7 +72,7 @@
     <ol class="ui-list meeting-agenda-list">
       {% for item in data.items %}
       <li class="ui-item">
-        <div class="agenda-position" aria-label="Tagesordnungspunkt {{ item.position }}">{{ item.position }}</div>
+        <div class="agenda-position"><span class="visually-hidden">Tagesordnungspunkt </span>{{ item.position }}</div>
         <div class="ui-item-main">
           <div class="agenda-tags">
             {% if item.parent %}<span class="ui-tag">Unterpunkt</span>{% endif %}
@@ -87,7 +87,7 @@
           <p class="ui-item-note"><strong>Verknüpfte Vorlage:</strong> {{ item.template.number }} · {{ item.template.subject }} · Fassung {{ item.template.version }}</p>
           {% endif %}
         </div>
-        {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}">TOP bearbeiten</a></div>{% endif %}
+        {% if can_plan %}<div class="ui-item-aside"><a href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.position }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
       </li>
       {% endfor %}
     </ol>
