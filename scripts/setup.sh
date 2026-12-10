@@ -175,8 +175,9 @@ mode=stat.S_IMODE(p.stat().st_mode)
 if mode & 0o077:
     sys.exit("FEHLER: .env muss ausschließlich für den Eigentümer lesbar sein (chmod 600).")
 values={}
-port_values={}
-default_ports={"HTTP_PORT":"80","HTTPS_PORT":"443"}
+network_values={}
+network_defaults={"HTTP_PORT":"80","HTTPS_PORT":"443","SMTP_PORT":"587",
+                  "SMTP_STARTTLS":"true","SMTP_SSL":"false"}
 for line in p.read_text(encoding="utf-8").splitlines():
     line=line.strip()
     if not line or line.startswith("#"):
@@ -187,9 +188,9 @@ for line in p.read_text(encoding="utf-8").splitlines():
     key=key.strip()
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*",key):
         sys.exit("FEHLER: Ungültiger Variablenname in .env.")
-    if key in default_ports:
+    if key in network_defaults:
         # Keep quotes until we can distinguish an inline comment from a literal.
-        port_values[key]=val
+        network_values[key]=val
     val=val.strip()
     if val.startswith("'") and val.endswith("'"):
         val=val[1:-1].replace("\\'","'")
@@ -218,31 +219,38 @@ def origin(key):
         sys.exit("FEHLER: Unsicherer HTTPS-Origin: "+key)
     try: u.port
     except ValueError: sys.exit("FEHLER: Ungültiger Port: "+key)
-def invalid_host_port(key,source):
-    sys.exit("FEHLER: Ungültiger Hostport: "+key+" ("+source+"). Erlaubt: 1–65535.")
-def check_listener_ports(config,source):
-    ports=[]
-    for key,default in default_ports.items():
-        raw=config.get(key) or default
-        if not re.fullmatch(r"[0-9]{1,5}",raw) or not 1<=int(raw)<=65535:
-            invalid_host_port(key,source)
-        ports.append(int(raw))
-    if ports[0]==ports[1]:
+def invalid_network_value(key,source):
+    if key in ("SMTP_STARTTLS","SMTP_SSL"):
+        sys.exit("FEHLER: "+key+": true oder false erwartet ("+source+").")
+    label="SMTP-Port" if key=="SMTP_PORT" else "Hostport"
+    sys.exit("FEHLER: Ungültiger "+label+": "+key+" ("+source+"). Erlaubt: 1–65535.")
+def check_network_settings(config,source):
+    effective={key:config.get(key) or default for key,default in network_defaults.items()}
+    for key in ("HTTP_PORT","HTTPS_PORT","SMTP_PORT"):
+        value=effective[key]
+        if not re.fullmatch(r"[0-9]{1,5}",value) or not 1<=int(value)<=65535:
+            invalid_network_value(key,source)
+    if int(effective["HTTP_PORT"])==int(effective["HTTPS_PORT"]):
         sys.exit("FEHLER: HTTP_PORT und HTTPS_PORT müssen verschieden sein ("+source+").")
-# Accept ordinary dotenv quotes and inline comments for numeric port settings.
-# Expressions or ranges are not single ports and cannot be tested without Docker.
-file_ports={}
-for key,raw in port_values.items():
-    match=re.fullmatch(r"""[ 	]*(?:'([0-9]{0,5})'|"([0-9]{0,5})"|([0-9]{0,5}))(?:[ 	]+#.*)?[ 	]*""",raw)
+    for key in ("SMTP_STARTTLS","SMTP_SSL"):
+        effective[key]=effective[key].lower()
+        if effective[key] not in ("true","false"):
+            invalid_network_value(key,source)
+    if effective["SMTP_STARTTLS"]==effective["SMTP_SSL"]=="true":
+        sys.exit("FEHLER: SMTP STARTTLS und SSL dürfen nicht beide aktiv sein ("+source+").")
+# Ordinary dotenv quotes and inline comments are allowed for these scalar settings.
+file_settings={}
+for key,raw in network_values.items():
+    match=re.fullmatch(r"""[ \t]*(?:'([A-Za-z0-9]{0,5})'|"([A-Za-z0-9]{0,5})"|([A-Za-z0-9]{0,5}))(?:[ \t]+#.*)?[ \t]*""",raw)
     if not match:
-        invalid_host_port(key,".env")
-    file_ports[key]=next(value for value in match.groups() if value is not None)
-check_listener_ports(file_ports,".env")
+        invalid_network_value(key,".env")
+    file_settings[key]=next(value for value in match.groups() if value is not None)
+check_network_settings(file_settings,".env")
 if sys.argv[3]!="1":
     # Explicit shell variables win over --env-file; empty values use Compose's :- defaults.
-    overrides={key:os.environ[key] for key in default_ports if key in os.environ}
+    overrides={key:os.environ[key] for key in network_defaults if key in os.environ}
     if overrides:
-        check_listener_ports({**file_ports,**overrides},"Shell-Umgebung")
+        check_network_settings({**file_settings,**overrides},"Shell-Umgebung")
 def fernet(key):
     required(key)
     try: valid=base64.urlsafe_b64decode(values[key].encode())
@@ -269,8 +277,6 @@ else:
     if values["PROTECTED_HOST"]==values["PUBLIC_HOST"]:
         sys.exit("FEHLER: Geschütztes und öffentliches Portal brauchen verschiedene Hosts.")
     required("TLS_EXTERNAL_AGENT_KEY",32)
-if values.get("SMTP_STARTTLS")=="true" and values.get("SMTP_SSL")=="true":
-    sys.exit("FEHLER: SMTP STARTTLS und SSL dürfen nicht beide aktiv sein.")
 if values.get("EXCHANGE_SOURCE"):
     try: uuid.UUID(values["EXCHANGE_SOURCE"])
     except ValueError: sys.exit("FEHLER: EXCHANGE_SOURCE muss eine UUID sein.")
@@ -467,7 +473,9 @@ if (( ! CHECK_ONLY )); then
       default_port=587
       [[ "$smtp_mode" == ssl ]] && default_port=465
       prompt smtp_port "SMTP-Port" "$default_port"
-      [[ "$smtp_port" =~ ^[0-9]+$ ]] && (( smtp_port>=1 && smtp_port<=65535 )) || die "SMTP-Port ungültig."
+      [[ "$smtp_port" =~ ^[0-9]{1,5}$ ]] || die "SMTP-Port ungültig."
+      smtp_port=$((10#$smtp_port))
+      (( smtp_port>=1 && smtp_port<=65535 )) || die "SMTP-Port ungültig."
       prompt smtp_user "SMTP-Benutzer" ""
       secret_prompt smtp_password "SMTP-Passwort"
       prompt smtp_from "Absenderadresse (E-Mail)" ""
