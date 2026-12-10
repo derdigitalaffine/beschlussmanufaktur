@@ -144,6 +144,55 @@ esac
         self.assertIn("Bereit: protected", result.stderr)
         self.assertIn("Bereit: public", result.stderr)
 
+    def test_external_dialog_rejects_case_equivalent_hosts_without_writing(self):
+        target = self.config.with_name("same-host.env")
+        result = subprocess.run(
+            ["bash", "setup.sh", "--stack", "external", "--env-file", str(target), "--config-only"],
+            cwd=ROOT, env=self.env, input="Portal.Example.Invalid\nportal.example.invalid\n\nn\n\n",
+            text=True, capture_output=True, timeout=15,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("getrennte Hosts", result.stderr)
+        self.assertFalse(target.exists())
+        self.assertFalse(self.log.exists())
+
+    def test_external_check_rejects_case_equivalent_hosts_in_file(self):
+        text = self.config.read_text().replace("info.localhost", "GREMIEN.LocalHost")
+        self.config.write_text(text)
+        for args, answer in ((["--check"], ""), (["--config-only"], ""), ([], "j\nn\n")):
+            with self.subTest(args=args):
+                result = subprocess.run(self.args + args, cwd=ROOT, env=self.env,
+                                        input=answer, text=True, capture_output=True, timeout=15)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("verschiedene Hosts (.env)", result.stderr)
+                self.assertNotIn("GREMIEN.LocalHost", result.stderr)
+                self.assertFalse(self.log.exists())
+                self.assertEqual(self.config.read_text(), text)
+
+    def test_external_check_validates_effective_shell_hosts_and_empty_default(self):
+        # The file itself is valid; the shell can change the name Compose sees.
+        source = self.config.read_text()
+        for overrides, reason in (
+            ({"PROTECTED_HOST": "INFO.LOCalhost"}, "verschiedene Hosts (Shell-Umgebung)"),
+            ({"PROTECTED_HOST": "https://not-a-host.invalid"}, "Ungültiger Hostname: PROTECTED_HOST (Shell-Umgebung)"),
+        ):
+            with self.subTest(overrides=overrides):
+                result = subprocess.run(self.args + ["--check"], cwd=ROOT, env={**self.env, **overrides},
+                                        text=True, capture_output=True, timeout=15)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
+                self.assertFalse(self.log.exists())
+                self.assertEqual(self.config.read_text(), source)
+        allowed = subprocess.run(
+            self.args + ["--check"], cwd=ROOT,
+            env={**self.env, "PROTECTED_HOST": "", "PUBLIC_HOST": "Portal.Beispiel.Invalid"},
+            text=True, capture_output=True, timeout=15,
+        )
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertIn("Compose-Konfiguration gültig", allowed.stderr)
+        self.assertEqual(self.config.read_text(), source)
+        self.assertNotRegex(self.log.read_text(), r"\b(build|ps|migrate|up|down)\b")
+
     def test_single_profile_never_falls_back_to_partial_installation(self):
         target = self.config.with_name("untouched.env")
         for flags in ([], ["--check"], ["--config-only"]):
