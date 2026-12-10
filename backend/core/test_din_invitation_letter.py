@@ -8,7 +8,7 @@ from pypdf import PdfReader
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
-from .invitation_packets import packet
+from .invitation_packets import letter_pdf, packet
 
 
 def agenda(number, position, public, title, *, linked=False):
@@ -38,6 +38,8 @@ class DinInvitationTests(SimpleTestCase):
         data["items"][0]["markdown"] = "\n\n".join(f"Fiktiver Absatz {n}." for n in range(90))
         reader = PdfReader(io.BytesIO(packet(data)))
         self.assertEqual(reader.root_object["/Lang"], "de-DE")
+        self.assertEqual(reader.metadata.title, data["title"])
+        self.assertIs(reader.root_object["/ViewerPreferences"]["/DisplayDocTitle"].value, True)
         bookmarks = reader.outline
         self.assertEqual([entry.title for entry in bookmarks], [
             "Anschreiben", "Tagesordnung", "TOP 1 ÖS · Öffentlicher Schulweg",
@@ -52,10 +54,21 @@ class DinInvitationTests(SimpleTestCase):
             self.assertAlmostEqual(float(bookmark.top), float(link[3]), places=3)
         self.assertGreater(reader.get_destination_page_number(bookmarks[3]), 1)
 
+    def test_standalone_letter_uses_session_title_and_language_without_recipient_metadata(self):
+        data = invitation()
+        reader = PdfReader(io.BytesIO(letter_pdf(data)))
+        self.assertEqual(reader.root_object["/Lang"], "de-DE")
+        self.assertIs(reader.root_object["/ViewerPreferences"]["/DisplayDocTitle"].value, True)
+        self.assertEqual(reader.metadata.title, "Einladung zur Sitzung · Sitzung des Beispielrates")
+        self.assertNotIn(data["letter"]["recipient_name"], repr(reader.metadata))
+        self.assertIn(data["letter"]["recipient_name"], reader.pages[0].extract_text())
+
     def test_only_the_application_bookmarks_survive_packet_assembly(self):
         data = invitation()
         raw_file = io.BytesIO()
-        attachment = canvas.Canvas(raw_file)
+        attachment = canvas.Canvas(raw_file, lang='en-US')
+        attachment.setTitle('Fremder Anlagentitel')
+        attachment.setViewerPreference('DisplayDocTitle', 'false')
         attachment.bookmarkPage("attachment")
         attachment.addOutlineEntry("Fremdes Anlagen-Lesezeichen", "attachment")
         attachment.drawString(40, 750, "Fiktiver Bauplan")
@@ -70,6 +83,9 @@ class DinInvitationTests(SimpleTestCase):
         self.assertEqual(len(reader.outline), 5)
         self.assertNotIn("Fremdes Anlagen-Lesezeichen", [entry.title for entry in reader.outline])
         self.assertIn("Fiktiver Bauplan", reader.pages[-1].extract_text())
+        self.assertEqual(reader.root_object["/Lang"], "de-DE")
+        self.assertEqual(reader.metadata.title, data["title"])
+        self.assertIs(reader.root_object["/ViewerPreferences"]["/DisplayDocTitle"].value, True)
         self.assertFalse(any(key in reader.root_object for key in ("/OpenAction", "/AA", "/Names", "/StructTreeRoot")))
 
     def test_letter_uses_a4_named_address_block_and_separate_agenda(self):

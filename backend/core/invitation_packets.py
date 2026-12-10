@@ -3,13 +3,14 @@ from datetime import UTC,date
 from django.core.exceptions import PermissionDenied,ValidationError
 from pypdf import PdfReader,PdfWriter
 from pypdf.annotations import Link
-from pypdf.generic import Fit, NameObject, TextStringObject
+from pypdf.generic import BooleanObject, Fit, NameObject, TextStringObject
 from reportlab.pdfgen import canvas
 from PIL import Image
 from docx import Document
 from .models import Attachment,Template
 from .templates_service import template_access
 from .document_export import blocks,export
+from .pdf_presentation import DOCUMENT_LANGUAGE
 from .agenda_numbering import display_label
 from .invitation_letter import LETTER_LAYOUT, invitation_time, render_invitation_letter
 
@@ -188,6 +189,7 @@ def packet(data,context=None,asset_loader=None):
         if destination.typ == "/XYZ" and page_index is not None and 0 <= page_index < len(own.pages):
             writer.add_outline_item(destination.title, page_index + offset,
                                     fit=Fit.xyz(left=float(destination.left), top=float(destination.top)))
-    writer.root_object[NameObject("/Lang")] = TextStringObject("de-DE")
+    writer.root_object[NameObject("/Lang")] = TextStringObject(DOCUMENT_LANGUAGE)
+    writer.create_viewer_preferences()[NameObject("/DisplayDocTitle")] = BooleanObject(True)
     writer.add_metadata({'/Title':data['title'],'/Author':'Beschlussmanufaktur','/Subject':'Sitzungsunterlagen'})
     output=io.BytesIO();writer.write(output);return output.getvalue()

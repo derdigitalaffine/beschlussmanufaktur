@@ -9,8 +9,9 @@ from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph
+
+from .pdf_presentation import document_canvas
 
 DIN_FORM_B = "din5008-b"
 _INK = HexColor("#192b3a")
@@ -43,9 +44,9 @@ class LetterDocument:
 def render_din_letter(document: LetterDocument):
     """Draw the stable brief fields, without interpreting meeting data or templates."""
     out = BytesIO()
-    page = canvas.Canvas(out, pagesize=A4, pageCompression=1)
+    page = document_canvas(out, pagesize=A4, pageCompression=1)
     _, height = A4
-    page.setTitle(document.subject)
+    page.setTitle(' · '.join(word for word in (document.subject, document.context_title) if word))
 
     def draw(text, left, top, max_width, *, size=11, leading=14, bold=False, ink=_INK, until=None):
         style = ParagraphStyle("letter", fontName="Helvetica-Bold" if bold else "Helvetica",
