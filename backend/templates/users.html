@@ -68,8 +68,10 @@
             </div>
             {% if not membership.revoked_at %}
             <div class="ui-item-aside">
-              <a class="users-action" href="{% url 'edit_membership' membership.pk %}">Rolle bearbeiten</a>
-              <a class="users-action users-action-risk" href="{% url 'remove_membership' membership.pk %}">Zugriff entziehen …</a>
+              <a class="users-action" href="{% url 'edit_membership' membership.pk %}"
+                 aria-label="Rolle bearbeiten: {{ membership.get_role_display }} für {{ membership.user.email }}, Beginn {{ membership.starts_at|date:'d.m.Y, H:i' }}">Rolle bearbeiten</a>
+              <a class="users-action users-action-risk" href="{% url 'remove_membership' membership.pk %}"
+                 aria-label="Zugriff entziehen: {{ membership.get_role_display }} für {{ membership.user.email }}, Beginn {{ membership.starts_at|date:'d.m.Y, H:i' }}">Zugriff entziehen …</a>
             </div>
             {% else %}
             <span class="ui-small">Rolle entzogen · Verlauf bleibt erhalten</span>
@@ -125,7 +127,8 @@
             </div>
             {% if not invitation.accepted_at and not invitation.revoked_at %}
             <div class="ui-item-aside">
-              <a class="users-action users-action-risk" href="{% url 'remove_invitation' invitation.pk %}">Einladung zurückziehen …</a>
+              <a class="users-action users-action-risk" href="{% url 'remove_invitation' invitation.pk %}"
+                 aria-label="Einladung zurückziehen: {{ invitation.get_role_display }} für {{ invitation.email }}, gültig bis {{ invitation.expires_at|date:'d.m.Y, H:i' }}">Einladung zurückziehen …</a>
             </div>
             {% else %}
             <span class="ui-small">Kein Rückzug mehr möglich</span>

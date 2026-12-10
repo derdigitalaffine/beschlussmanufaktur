@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -67,6 +68,32 @@ class UsersWorkspaceUITests(SimpleTestCase):
         self.assertIn('name="csrfmiddlewaretoken"', html)
         self.assertIn('name="email"', html)
         self.assertIn('name="role"', html)
+
+    def test_role_and_invitation_links_identify_their_target(self):
+        person = SimpleNamespace(first_name="Alex", last_name="Beispiel", email="alex@example.invalid")
+        other = SimpleNamespace(first_name="Alex", last_name="Beispiel", email="other@example.invalid")
+        now = timezone.now()
+        memberships = [
+            SimpleNamespace(pk=uuid4(), user=user, get_role_display=lambda: "Sachbearbeitung",
+                            access_state="Aktiv", starts_at=now, ends_at=None, revoked_at=None)
+            for user in (person, other)
+        ]
+        invitation = SimpleNamespace(
+            pk=uuid4(), email="pat@example.invalid", get_role_display=lambda: "Prüfung",
+            delivery_state="Offen", expires_at=now + timedelta(days=3),
+            accepted_at=None, revoked_at=None,
+        )
+        html = self.render_users(memberships, [invitation])
+        for member in memberships:
+            self.assertRegex(
+                html, rf'href="[^"]*{member.pk}/"\s+aria-label="Rolle bearbeiten: Sachbearbeitung für {re.escape(member.user.email)},',
+            )
+            self.assertRegex(
+                html, rf'href="[^"]*{member.pk}/entziehen/"\s+aria-label="Zugriff entziehen: Sachbearbeitung für {re.escape(member.user.email)},',
+            )
+        self.assertRegex(
+            html, rf'href="[^"]*{invitation.pk}/zurueckziehen/"\s+aria-label="Einladung zurückziehen: Prüfung für pat@example\.invalid,',
+        )
 
     def test_invalid_invitation_shows_errors_and_preserves_input(self):
         form = InvitationForm(data={
