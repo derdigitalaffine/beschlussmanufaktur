@@ -1,8 +1,6 @@
 import io,hashlib
 from datetime import UTC,date
 from django.core.exceptions import PermissionDenied,ValidationError
-from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from pypdf import PdfReader,PdfWriter
 from pypdf.annotations import Link
 from pypdf.generic import Fit
@@ -13,7 +11,7 @@ from .models import Attachment,Template
 from .templates_service import template_access
 from .document_export import blocks,export
 from .agenda_numbering import display_label
-from .invitation_letter import LETTER_LAYOUT, render_invitation_letter
+from .invitation_letter import LETTER_LAYOUT, invitation_time, render_invitation_letter
 
 def calendar(data):
     from django.utils.dateparse import parse_datetime
@@ -47,25 +45,13 @@ def attachment_pdf(binary,name,media):
     else:raise ValidationError('Anlage kann nicht als PDF ausgegeben werden.')
     return export(name,text,'pdf')[0]
 
-def _invitation_time(data):
-    when = data["starts_at"]
-    try:
-        starts_at, ends_at = parse_datetime(when), parse_datetime(data.get("ends_at", ""))
-        if starts_at and timezone.is_aware(starts_at):
-            start = timezone.localtime(starts_at)
-            when = start.strftime("%d.%m.%Y, %H:%M")
-            if ends_at and timezone.is_aware(ends_at):
-                end = timezone.localtime(ends_at)
-                when += " bis " + end.strftime("%H:%M" if end.date() == start.date() else "%d.%m.%Y, %H:%M")
-            when += " Uhr"
-    except (TypeError, ValueError, OverflowError):
-        pass  # Least transform older copies without reliable timezone metadata.
-    return when
+def letter_pdf(data):
+    return render_invitation_letter(data)
 
 
 def packet_parts(data):
     """Build trusted navigation separately from the stored document text."""
-    when = _invitation_time(data)
+    when = invitation_time(data)
     letter = data.get("letter")
     if letter and letter.get("layout") == LETTER_LAYOUT:
         parts = [("h2", "Tagesordnung"), ("p", f"{data['committee']} · {when}"),
@@ -160,8 +146,7 @@ def packet(data,context=None,asset_loader=None):
     letter = data.get("letter") or {}
     prefix = []
     if letter.get("layout") == LETTER_LAYOUT:
-        issued_on = date.fromisoformat(letter["issued_on"]).strftime("%d.%m.%Y")
-        prefix.append(PdfReader(io.BytesIO(render_invitation_letter(data, _invitation_time(data), issued_on))))
+        prefix.append(PdfReader(io.BytesIO(letter_pdf(data))))
     offset = len(prefix)  # One DIN letter page precedes all existing agenda and attachment destinations.
     parts = packet_parts(data)
     base=export(data['title'],'','pdf',organization_id=data.get('organization_id'),pdf_parts=parts,number_pages=False)[0]

@@ -41,6 +41,42 @@ class InvitationLetterTests(MeetingFixture, TestCase):
         self.assertNotIn("verkürzten Einladungsfrist", text)
         self.assertTrue(any(page.get("/Annots") for page in reader.pages))
 
+    def test_personal_standalone_letter_matches_cover_and_preserves_older_revision(self):
+        self.clerk.first_name, self.clerk.last_name = "Nora", "Muster"
+        self.clerk.save()
+        self.item()
+        first = self.invite()
+        self.meeting.refresh_from_db()
+        second = issue(self.c, self.meeting.pk, self.meeting.version, "Nur intern dokumentiert")
+        self.clerk.last_name = "Später"
+        self.clerk.save()
+        for version in (first, second):
+            single = reverse("meeting_invitation_download", args=[version.pk, "anschreiben"])
+            combined = reverse("meeting_invitation_download", args=[version.pk, "pdf"])
+            response = self.client.get(single)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/pdf")
+            self.assertIn(f"-r{version.revision}-anschreiben.pdf", response["Content-Disposition"])
+            text, reader = self.pdf_text(response.content)
+            self.assertEqual(len(reader.pages), 1)
+            self.assertIn("Nora Muster", text)
+            self.assertNotIn("Später", text)
+            self.assertNotIn("Nur intern dokumentiert", text)
+            self.assertNotIn("Öffentlicher TOP", text)
+            cover = PdfReader(io.BytesIO(self.client.get(combined).content)).pages[0].extract_text()
+            self.assertEqual(text.strip(), cover.split("Seite 1 /")[0].strip())
+            self.assertEqual("aktualisierte Fassung" in text, version.revision == 2)
+        detail = self.client.get(reverse("meeting_detail", args=[self.meeting.pk]))
+        self.assertContains(detail, "Anschreiben als PDF herunterladen", count=4)
+
+    def test_standalone_denies_unrelated_or_revoked_recipient(self):
+        self.item()
+        inv = self.invite()
+        path = reverse("meeting_invitation_download", args=[inv.pk, "anschreiben"])
+        self.c.revoked_at = timezone.now()
+        self.c.save()
+        self.assertEqual(self.client.get(path).status_code, 403)
+
     def test_preview_requires_invite_right_and_does_not_issue(self):
         self.item(True)
         self.item(False)

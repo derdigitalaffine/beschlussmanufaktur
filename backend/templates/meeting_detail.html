@@ -193,6 +193,9 @@
       </div>
       {% if delivery.error %}<p class="ui-note">{{ delivery.error }}</p>{% endif %}
       <div class="ui-inline-links">
+        {% if delivery.snapshot.letter %}
+        <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'anschreiben' %}" aria-label="Anschreiben als PDF herunterladen: Versandstand {{ revision }}">Anschreiben als PDF herunterladen</a>
+        {% endif %}
         <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'pdf' %}" aria-label="PDF-Gesamtmappe herunterladen: Versandstand {{ revision }}">PDF-Gesamtmappe herunterladen</a>
         <a href="{% url 'meeting_invitation_download' delivery.invitation_id 'ics' %}" aria-label="Kalenderdatei herunterladen: Versandstand {{ revision }}">Kalenderdatei herunterladen</a>
       </div>

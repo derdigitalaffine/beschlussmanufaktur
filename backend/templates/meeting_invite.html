@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Einladung prüfen · {{ obj.title }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-letter-preview.css' %}">{% endblock %}
 {% block content %}
 <a class="ui-back bm-work-back" href="{% url 'meeting_detail' obj.pk %}">← Zur Sitzung</a>
 <section class="page-heading">
@@ -13,18 +13,8 @@
   <section class="card bm-task-main" aria-labelledby="invitation-preview">
     <h2 id="invitation-preview">Vorschau des Anschreibens</h2>
     <p class="muted">Entwurf für den Sitzungsdienst. Persönliche Ausgaben enthalten nur die für den Empfänger freigegebenen TOPs und Unterlagen.</p>
-    <p><strong>{{ obj.organization.name }} · {{ obj.committee.name }}</strong></p>
-    <p>Guten Tag,</p>
-    <p>hiermit lade ich Sie zur folgenden Sitzung ein: {{ obj.title }}.</p>
-    <dl>
-      <dt>Termin</dt><dd>{{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr</dd>
-      <dt>Sitzungsort</dt><dd>{{ obj.location|default:"Fehlt noch" }}</dd>
-    </dl>
-    <p>Die Tagesordnung ist Bestandteil dieses Anschreibens.</p>
-    {% if letter.shortened %}
-    <p><strong>Hinweis zur verkürzten Einladungsfrist:</strong> Wegen Dringlichkeit wird die Einladungsfrist verkürzt (§ 34 Abs. 3 GemO Rheinland-Pfalz). Der Hinweis erscheint bei bestätigter Verkürzung im PDF.</p>
-    {% endif %}
-    <p>Mit freundlichen Grüßen<br>{% if letter.chair_name %}{{ letter.chair_name }}<br>{% endif %}Vorsitz des Gremiums</p>
+    {% include 'partials/letter_preview.html' %}
+    {% if letter.shortened %}<p class="muted">Der Verkürzungshinweis erscheint erst nach bestätigter Ausgabe im PDF.</p>{% endif %}
     <h2>Tagesordnung</h2>
     {% if public_items %}
     <h3>Öffentlicher Teil</h3>
