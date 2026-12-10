@@ -395,6 +395,12 @@
   .bm-public-ui #inhalt .bm-public-filter-actions button.primary{min-width:0}
   .bm-public-ui #inhalt .bm-public-document{padding:1.2rem}
   .bm-public-ui #inhalt .bm-public-hero{padding:1.4rem}
+  .bm-public-ui .topbar-main,
+  .bm-public-ui #inhalt :is(.bm-public-hero,.bm-public-filter-actions,.bm-public-result){
+    min-width:0;overflow-wrap:anywhere;
+  }
+  .bm-public-ui .brand > span:last-child{min-width:0}
+  .bm-public-ui #inhalt .bm-public-filter-actions button.primary{white-space:normal}
   .bm-public-ui #inhalt .bm-public-result{padding:1.2rem}
 }
 @media(prefers-reduced-motion:reduce){

@@ -55,16 +55,28 @@ def _filtered_records(records, params):
             records=records.filter(**{field:value})
     kind=params.get('art','')
     if kind:records=records.filter(kind=kind) if kind in ('meeting','template','minutes','committee','organization','person') else records.none()
-    for key,lookup in [('von','gte'),('bis','lte')]:
-        if params.get(key):
-            try:day=parse_date(params[key])
-            except ValueError:day=None
-            if not day:return records.none()
-            matches=[]
-            for obj in records.filter(kind='meeting').only('id','metadata'):
-                dt=parse_datetime(obj.metadata.get('starts_at',''))
-                if dt and ((timezone.localtime(dt).date()>=day) if lookup=='gte' else (timezone.localtime(dt).date()<=day)):matches.append(obj.pk)
-            records=records.filter(pk__in=matches)
+    if params.get("von") or params.get("bis"):
+        days = {}
+        for key in ("von", "bis"):
+            if value := params.get(key):
+                try:
+                    day = parse_date(value)
+                except (TypeError, ValueError, OverflowError):
+                    day = None
+                if day is None:
+                    return records.none()
+                days[key] = day
+        lower, upper = days.get("von"), days.get("bis")
+        if lower and upper and lower > upper:
+            return records.none()
+        matches = []
+        for obj in records.filter(kind="meeting").only("id", "metadata").iterator():
+            starts_at = _public_local_start(obj.metadata)
+            if starts_at is not None:
+                day = starts_at.date()
+                if (lower is None or day >= lower) and (upper is None or day <= upper):
+                    matches.append(obj.pk)
+        records = records.filter(pk__in=matches)
     return records.order_by('kind','metadata__starts_at','title','id')
 
 def selection(request):
@@ -81,18 +93,27 @@ _RECORD_KIND_LABELS = {
 }
 
 
+def _public_local_start(metadata):
+    """Use only the published timestamp; never guess the timezone for older records."""
+    raw = metadata.get("starts_at") if isinstance(metadata, dict) else None
+    if not isinstance(raw, str):
+        return None
+    try:
+        starts_at = parse_datetime(raw)
+        if starts_at is not None and timezone.is_aware(starts_at):
+            return timezone.localtime(starts_at)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return None
+
+
 def _with_public_display(record):
     """Format existing published metadata only; never resolve private objects."""
     record.public_kind_label = _RECORD_KIND_LABELS.get(record.kind, "Veröffentlichung")
     record.public_starts_at = None
     record.public_location = ""
     if record.kind == "meeting" and isinstance(record.metadata, dict):
-        try:
-            starts_at = parse_datetime(record.metadata.get("starts_at", ""))
-            if starts_at and timezone.is_aware(starts_at):
-                record.public_starts_at = timezone.localtime(starts_at)
-        except (ValueError, TypeError, OverflowError):
-            pass  # Older records without usable date metadata remain readable.
+        record.public_starts_at = _public_local_start(record.metadata)
         location = record.metadata.get("location")
         if record.public_starts_at and isinstance(location, str):
             record.public_location = location.strip()

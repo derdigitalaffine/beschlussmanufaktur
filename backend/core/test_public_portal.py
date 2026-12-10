@@ -90,3 +90,45 @@ class PortalTests(TestCase):
                 self.assertContains(response, '<span class="bm-public-kind">Sitzung</span>', html=True)
                 self.assertNotContains(response, "<time")
                 self.assertNotContains(response, "Ungeprüfter Ort")
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_date_range_excludes_only_undated_or_out_of_scope_records(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        self.record.metadata.update(starts_at="2026-10-07T22:30:00+00:00", ends_at="2026-10-08T00:00:00+00:00")
+        self.record.save(update_fields=["metadata"])
+        old = [
+            PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="meeting",
+                                        title=f"Altsitzung {i}", metadata=metadata)
+            for i, metadata in enumerate((
+                {}, [], {"starts_at": None}, {"starts_at": "2026-10-08T18:00:00"},
+                {"starts_at": "2026-02-31T17:30:00+00:00"}, {"starts_at": "9999-12-31T23:59:59+00:00"},
+            ))
+        ]
+        other = PublicRecord.objects.create(id=uuid.uuid4(), organization_id=uuid.uuid4(), kind="meeting",
+                                            title="Andere Körperschaft", metadata=self.record.metadata)
+        for params in ({"von": "2026-10-08"}, {"bis": "2026-10-08"},
+                       {"von": "2026-10-08", "bis": "2026-10-08"}, {}):
+            with self.subTest(params=params):
+                response = self.client.get("/", params, HTTP_HOST="rat.example.org")
+                self.assertContains(response, self.record.title)
+                self.assertNotContains(response, other.title)
+                for record in old:
+                    if params:
+                        self.assertNotContains(response, record.title)
+                    else:
+                        self.assertContains(response, record.title)
+                if params:
+                    data = api(self.rf.get("/", params, HTTP_HOST="rat.example.org"))
+                    self.assertContains(data, str(self.record.pk))
+                    self.assertNotContains(data, str(other.pk))
+                    for record in old:
+                        self.assertNotContains(data, str(record.pk))
+        for params in ({"von": "2026-10-09", "bis": "2026-10-08"},
+                       {"bis": "2026-10-07"}, {"von": "2026-02-31"}):
+            with self.subTest(params=params):
+                self.assertNotContains(self.client.get("/", params, HTTP_HOST="rat.example.org"), self.record.title)
+        self.assertContains(self.client.get(f"/informationen/{old[3].pk}/", HTTP_HOST="rat.example.org"), old[3].title)
+        old[3].refresh_from_db()
+        self.assertEqual(old[3].metadata, {"starts_at": "2026-10-08T18:00:00"})
