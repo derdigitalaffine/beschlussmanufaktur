@@ -22,12 +22,16 @@
     </div>
   </header>
 
-  <section class="ui-summary" aria-label="Bearbeitungsstände in der aktuellen Suche">
-    <div class="ui-metric"><strong>{{ accessible_count }}</strong><span>Zugängliche Vorlagen{% if query %} zur Suche{% endif %} (max. 500)</span></div>
+  <nav class="ui-summary" aria-label="Schnellfilter nach Bearbeitungsstand">
+    <a class="ui-metric template-status-filter" href="{{ all_states_url }}"{% if not state %} aria-current="page"{% endif %}>
+      <strong>{{ accessible_count }}</strong><span>Alle zugänglichen Vorlagen{% if query %} zur Suche{% endif %} (max. 500)</span>
+    </a>
     {% for filter in state_filters %}
-    <div class="ui-metric"><strong>{{ filter.count }}</strong><span>{{ filter.label }}</span></div>
+    <a class="ui-metric template-status-filter" href="{{ filter.url }}"{% if state == filter.value %} aria-current="page"{% endif %}>
+      <strong>{{ filter.count }}</strong><span>{{ filter.label }}</span>
+    </a>
     {% endfor %}
-  </section>
+  </nav>
 
   <form method="get" action="{% url 'templates' %}" class="ui-filter" role="search" aria-label="Vorlagen durchsuchen und filtern">
     <div class="ui-filter-field">
@@ -52,7 +56,7 @@
   <section aria-labelledby="template-results">
     <div class="ui-section-heading">
       <h2 id="template-results">Vorlagenübersicht</h2>
-      <p aria-live="polite">{{ objects|length }} Vorlagen angezeigt{% if state %} · Statusfilter aktiv{% endif %}</p>
+      <p aria-live="polite">{{ objects|length }} Vorlage{{ objects|length|pluralize:"n" }} angezeigt{% if state_label %} · Bearbeitungsstand: {{ state_label }}{% endif %}</p>
     </div>
     {% if objects %}
     <ul class="ui-list">
