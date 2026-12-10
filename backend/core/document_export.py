@@ -118,6 +118,10 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
     elements.append(Spacer(1,13))
     usable=A4[0]-100
     navigation_labels = {text[0]: text[1] for tag, text in parts if tag == "internal_link"}
+    # Explicit packet destinations already own their outline. A standalone
+    # export reuses visible Markdown headings without inventing sections.
+    outline_levels = []
+    section_number = 0
     for tag,text in parts:
         if tag in ("internal_link", "internal_heading", "internal_subheading"):
             key, label = text
@@ -167,7 +171,20 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             else:
                 content=escape(text)
             content=content.replace('\n','<br/>')
-            elements.append(Paragraph(content,style))
+            if pdf_parts is None and tag in ("h1", "h2", "h3", "h4"):
+                heading_level = int(tag[1])
+                # PDF outlines cannot skip a nesting level. Follow the
+                # nearest preceding shallower heading, without blank parents.
+                while outline_levels and outline_levels[-1] >= heading_level:
+                    outline_levels.pop()
+                section_number += 1
+                key = f"bm-section-{section_number}"
+                heading = _NavigationHeading(f'<a name="{key}"/>{content}', style)
+                heading.navigation = (" ".join(text.split()), key, len(outline_levels))
+                outline_levels.append(heading_level)
+                elements.append(heading)
+            else:
+                elements.append(Paragraph(content,style))
     if metadata:
         elements.extend([Spacer(1,16),HRFlowable(width='100%',thickness=.6,color=rule,spaceAfter=12),
             Paragraph('Anlagen / Stand',styles['BMH2'])])
