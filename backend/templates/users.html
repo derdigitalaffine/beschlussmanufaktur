@@ -19,6 +19,19 @@
     </div>
   </header>
 
+  {% if form.errors %}
+  <div class="users-form-error" role="alert">
+    <strong>Einladung nicht versendet.</strong>
+    {{ form.non_field_errors }}
+    <ul class="users-error-links">
+      {% for field in form.visible_fields %}
+        {% if field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }} korrigieren</a></li>{% endif %}
+      {% endfor %}
+      {% if form.non_field_errors %}<li><a href="#person-einladen">Zurück zum Einladungsformular</a></li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+
   <div class="users-layout">
     <div class="users-main">
       <section aria-labelledby="users-title">
@@ -145,18 +158,11 @@
       </section>
     </div>
 
-    <aside id="person-einladen" class="ui-panel ui-panel--padded users-invite" aria-labelledby="invite-title">
+    <aside id="person-einladen" class="ui-panel ui-panel--padded users-invite" aria-labelledby="invite-title"{% if form.errors %} tabindex="-1"{% endif %}>
       <span class="ui-kicker">Neuer Zugang</span>
       <h2 id="invite-title">Person einladen</h2>
       <p class="ui-small">Versenden Sie eine persönliche Einladung. Die Person erhält erst nach Annahme und Beginn der zugewiesenen Rolle Zugriff.</p>
-      {% if form.errors %}
-      <div class="users-form-error" role="alert">
-        <strong>Einladung nicht versendet.</strong>
-        <p>Prüfen Sie die gekennzeichneten Felder.</p>
-        {{ form.non_field_errors }}
-      </div>
-      {% endif %}
-      <div id="mantine-invitation"></div>
+      {% if not form.errors %}<div id="mantine-invitation"></div>{% endif %}
       <div id="invitation-fallback">
       <form class="users-invite-form" method="post" action="{% url 'users' %}">
         {% csrf_token %}
@@ -165,8 +171,12 @@
         <div class="users-field{% if field.errors %} has-error{% endif %}">
           <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="users-required" aria-label="Pflichtfeld">*</span>{% endif %}</label>
           {{ field }}
-          {% if field.help_text %}<p class="ui-small">{{ field.help_text }}</p>{% endif %}
-          {% for error in field.errors %}<p class="users-field-error" role="alert">{{ error }}</p>{% endfor %}
+          {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="ui-small">{{ field.help_text }}</p>{% endif %}
+          {% if field.errors %}
+          <div class="users-field-error" id="{{ field.auto_id }}_error">
+            {% for error in field.errors %}<p>{{ error }}</p>{% endfor %}
+          </div>
+          {% endif %}
         </div>
         {% endfor %}
         <button class="ui-button ui-button--primary users-submit" type="submit">Einladung senden</button>
