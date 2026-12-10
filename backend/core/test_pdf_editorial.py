@@ -27,6 +27,8 @@ class PdfEditorialDesignTests(SimpleTestCase):
                      'Beschlussvorschlag', 'Anlage 1', 'Seite 1'):
             self.assertIn(term, text)
         self.assertEqual(pdf.metadata.title, 'Beratungsunterlage')
+        self.assertEqual(pdf.root_object["/Lang"], "de-DE")
+        self.assertIs(pdf.root_object["/ViewerPreferences"]["/DisplayDocTitle"].value, True)
 
     def test_long_body_paginated_without_loss(self):
         body = '# Sachstand\n\n' + ('Ein Satz mit belastbarem Inhalt.\n\n' * 140)

@@ -12,6 +12,7 @@ from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableSty
 from reportlab.lib.pagesizes import A4
 from docx import Document
 from .templates_service import render_markdown
+from .pdf_presentation import document_canvas
 
 class Blocks(HTMLParser):
     def __init__(self):super().__init__();self.blocks=[];self.text='';self.tag='p';self.rows=None;self.row=None;self.cell=None
@@ -190,5 +191,5 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
         canvas.restoreState()
     SimpleDocTemplate(buffer,pagesize=A4,leftMargin=50,rightMargin=50,
         topMargin=54,bottomMargin=66,title=title,author=brand_name,
-        pageCompression=1).build(elements,onFirstPage=furniture,onLaterPages=furniture)
+        pageCompression=1).build(elements,onFirstPage=furniture,onLaterPages=furniture,canvasmaker=document_canvas)
     return buffer.getvalue(),'application/pdf'
