@@ -57,6 +57,8 @@ class MemberDeskUITests(SimpleTestCase):
         self.assertContains(response,"nicht automatisch offline verfügbar")
         self.assertContains(response,"Abstimmungen bleiben ausschließlich online")
         self.assertContains(response,'name="resource_id"')
+        self.assertContains(response,'name="favorite" type="hidden" value="1"')
+        self.assertContains(response,'Als Favorit merken<span class="visually-hidden">: Ratssitzung im Dezember</span>')
 
     def test_forged_favorite_not_in_allowed_resources_is_rejected(self):
         allowed=meeting_row()
@@ -81,19 +83,19 @@ class MemberDeskUITests(SimpleTestCase):
         self.assertContains(response,"Keine freigegebenen Treffer")
         self.assertContains(response,"Keine zukünftige Sitzung")
 
-    def test_favorite_toggle_returns_to_filtered_results_without_open_redirect(self):
+    def test_favorite_action_returns_to_filtered_results_without_open_redirect(self):
         item=meeting_row()
-        entry=SimpleNamespace(favorite=False, save=lambda **kwargs: None)
         with (
             patch("core.member_views.active_context",return_value=self.context),
-            patch("core.member_views.resources",return_value=[item]),
-            patch("core.member_views.WorkspaceEntry.objects.get_or_create",return_value=(entry,False)),
+            patch("core.member_views.resources",return_value=[item]) as permitted,
+            patch("core.member_views.WorkspaceEntry.objects.update_or_create") as save,
         ):
             response=desk(self.request("post",{
-                "kind":"meeting","resource_id":str(item["id"]),
+                "kind":"meeting","resource_id":str(item["id"]),"favorite":"1",
                 "q":"Rat & Bau","next":"https://example.org/redirect",
             }))
-        self.assertTrue(entry.favorite)
+        permitted.assert_called_once_with(self.context)
+        self.assertEqual(save.call_args.kwargs["defaults"], {"favorite": True})
         self.assertEqual(response.status_code,302)
         self.assertEqual(response["Location"],"/mein-bereich/?q=Rat+%26+Bau")
         self.assertNotIn("example.org",response["Location"])

@@ -101,7 +101,8 @@
             <input name="kind" type="hidden" value="{{ obj.kind }}">
             <input name="q" type="hidden" value="{{ query }}">
             <input name="resource_id" type="hidden" value="{{ obj.id }}">
-            <button class="ui-button" type="submit">{% if obj.favorite %}Favorit entfernen{% else %}Als Favorit merken{% endif %}</button>
+            <input name="favorite" type="hidden" value="{% if obj.favorite %}0{% else %}1{% endif %}">
+            <button class="ui-button" type="submit">{% if obj.favorite %}Favorit entfernen{% else %}Als Favorit merken{% endif %}<span class="visually-hidden">: {{ obj.title }}</span></button>
           </form>
           <a class="member-open" href="{{ obj.url }}">Vorgang öffnen <span aria-hidden="true">↗</span></a>
         </div>
