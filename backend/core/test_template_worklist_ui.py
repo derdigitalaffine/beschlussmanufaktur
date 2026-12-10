@@ -57,14 +57,14 @@ class TemplateWorklistUITests(SimpleTestCase):
         self.assertNotIn("Interner Entwurf", html)
         self.assertNotIn("Vertraulich versteckt", html)
         self.assertIn('value="review" selected', html)
-        self.assertIn("1 Vorlagen angezeigt", html)
+        self.assertIn("1 Vorlage angezeigt · Bearbeitungsstand: In Prüfung", html)
 
     def test_unknown_state_uses_valid_default_without_hidden_matches(self):
         draft = template_row("Ein erlaubter Entwurf", "draft")
         response = self.render_page({"state": "not-a-state"}, [draft])
         self.assertContains(response, "Ein erlaubter Entwurf")
         self.assertContains(response, "Entwurf")
-        self.assertNotContains(response, "Statusfilter aktiv")
+        self.assertNotContains(response, "Bearbeitungsstand:")
 
     def test_missing_context_is_denied(self):
         request = self.factory.get("/vorlagen/")
@@ -100,3 +100,16 @@ class TemplateWorklistUITests(SimpleTestCase):
         response = self.render_page({"q": "Brücke & Rathaus"}, [row])
         self.assertContains(response, 'href="/vorlagen/?state=review&amp;q=Br%C3%BCcke+%26+Rathaus"')
         self.assertContains(response, "Vorlagen in Prüfung")
+
+
+
+    def test_quick_filters_keep_query_and_mark_one_current_link(self):
+        visible = template_row("Brücke & Rathaus", "returned")
+        hidden = template_row("Interner Entwurf", "returned")
+        response = self.render_page({"q": "Brücke & Rathaus", "state": "returned"}, [visible, hidden], [visible])
+        nav = response.content.decode().split('aria-label="Schnellfilter nach Bearbeitungsstand"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('href="/vorlagen/?q=Br%C3%BCcke+%26+Rathaus"', nav)
+        self.assertIn('href="/vorlagen/?state=returned&amp;q=Br%C3%BCcke+%26+Rathaus" aria-current="page"', nav)
+        self.assertEqual(nav.count('aria-current="page"'), 1)
+        self.assertIn('<strong>1</strong><span>Zurückgegeben</span>', nav)
+        self.assertNotContains(response, hidden.subject)

@@ -63,12 +63,25 @@ def index(request):
         if obj.state in counts:counts[obj.state]+=1
         obj.ui_status,obj.ui_tone=TEMPLATE_LIST_STATES.get(obj.state,('Anderer Bearbeitungsstand','neutral'))
     objects=[obj for obj in accessible if not state or obj.state==state]
-    state_filters=[{'value':key,'label':label,'count':counts[key]} for key,(label,_) in TEMPLATE_LIST_STATES.items()]
+    base_url = reverse('templates')
+
+    def status_url(key):
+        params = {'state': key} if key else {}
+        if query:
+            params['q'] = query
+        return base_url + ('?' + urlencode(params) if params else '')
+
+    state_filters = [
+        {'value': key, 'label': label, 'count': counts[key], 'url': status_url(key)}
+        for key, (label, _) in TEMPLATE_LIST_STATES.items()
+    ]
     return render(request,'templates_list.html',{
         'context':context,'objects':objects,'query':query,'state':state,
+        'state_label':TEMPLATE_LIST_STATES[state][0] if state else '',
         'state_filters':state_filters,'accessible_count':len(accessible),
+        'all_states_url':status_url(''),
         'can_create':context.role in ('author','clerk'),
-        'review_focus_url':reverse('templates')+'?'+urlencode({'state':'review',**({'q':query} if query else {})}),
+        'review_focus_url':status_url('review'),
         'notifications':Notification.objects.filter(user=request.user,read_at__isnull=True).order_by('-created_at')[:20],
     })
 

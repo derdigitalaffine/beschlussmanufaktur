@@ -1,7 +1,10 @@
 @charset "UTF-8";
 .template-worklist .ui-summary { grid-template-columns: repeat(5,minmax(125px,1fr)); }
-.template-worklist .ui-metric:first-child { background:#eaf3ed; border-color:#c9ded0; }
-.template-worklist .ui-metric:first-child strong { color:#164d39; }
+.template-worklist .template-status-filter { min-width:0; color:var(--ui-text); text-decoration:none; overflow-wrap:anywhere; }
+.template-worklist .template-status-filter span { text-decoration:underline; text-underline-offset:.2em; }
+.template-worklist .template-status-filter:is(:hover,[aria-current="page"]) { background:var(--ui-surface-alt); }
+.template-worklist .template-status-filter[aria-current="page"] { box-shadow:inset 0 0 0 2px var(--ui-brand); font-weight:700; }
+.template-worklist .template-status-filter:focus-visible { outline:2px solid var(--ui-brand); outline-offset:3px; }
 .template-worklist .ui-filter { margin-top:1.5rem; }
 .template-worklist .ui-item-meta span:not(:last-child)::after { content:""; }
 .template-worklist .template-open { color:var(--ui-brand); text-decoration:none; font-size:.83rem; font-weight:750; white-space:nowrap; }
