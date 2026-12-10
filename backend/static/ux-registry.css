@@ -1,17 +1,19 @@
 @charset "UTF-8";
+.registry-workspace{overflow-wrap:anywhere}
 .registry-workspace [id]{scroll-margin-top:1.25rem}
 .registry-workspace .registry-section-nav{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid var(--ui-border);padding-bottom:.8rem;margin:1.2rem 0 1.4rem}
 .registry-workspace .registry-section-nav a{display:inline-flex;align-items:center;min-height:40px;padding:.4rem .75rem;text-decoration:none;border-radius:8px;font-weight:720;font-size:.84rem}
 .registry-workspace .registry-section-nav a:hover{background:var(--ui-surface-alt)}
 .registry-workspace .ui-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
 .registry-workspace .ui-section-heading{margin:2rem 0 .85rem}
+.registry-workspace .ui-button,.registry-workspace .registry-open{max-inline-size:100%;white-space:normal}
 .registry-workspace .ui-panel .ui-section-heading{margin:0 0 1rem}
-.registry-workspace .registry-tree{list-style:none;margin:1.1rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.7rem}
+.registry-workspace .registry-tree{list-style:none;margin:1.1rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.7rem}
 .registry-workspace .registry-tree li{display:flex;align-items:flex-start;gap:.7rem;border:1px solid var(--ui-border);border-radius:11px;padding:.95rem;background:var(--ui-surface-alt)}
 .registry-workspace .registry-tree li strong{display:block;font-size:.93rem}
 .registry-workspace .registry-tree li .ui-small{display:block;margin:.16rem 0;font-size:.78rem}
 .registry-workspace .registry-tree-mark{display:grid;place-items:center;flex-shrink:0;width:32px;height:32px;border:1px solid #bed3c2;border-radius:8px;background:#fff;color:var(--ui-brand);font-size:.84rem;font-weight:800}
-.registry-workspace .registry-open{font-size:.83rem;font-weight:760;text-decoration:none;white-space:nowrap}
+.registry-workspace .registry-open{font-size:.83rem;font-weight:760;text-decoration:none}
 .registry-workspace .registry-open:hover{text-decoration:underline;text-underline-offset:.22em}
 .registry-workspace .registry-list .ui-item{gap:1rem}
 .registry-workspace .registry-list .ui-item-meta{margin-top:.75rem}

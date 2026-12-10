@@ -5,8 +5,10 @@ from uuid import uuid4
 
 from django import forms
 from django.template.loader import render_to_string
-from django.test import RequestFactory, SimpleTestCase, override_settings
-from django.urls import resolve
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import resolve, reverse
+
+from .models import Membership, Organization, OrganizationRelation, User
 
 
 class RelationFixtureForm(forms.Form):
@@ -83,3 +85,39 @@ class RegistryUITests(SimpleTestCase):
         self.assertIn("Erste Besetzung hinzufügen", html)
         self.assertIn('name="target"', html)
         self.assertIn('name="reason"', html)
+
+
+@override_settings(SERVER_ROLE="internal")
+class RegistryRelationRecoveryTests(TestCase):
+    def setUp(self):
+        self.org = Organization.objects.create(name="Musterverwaltung", kind="association")
+        self.target = Organization.objects.create(name="Beispielverband", kind="union")
+        self.admin = User.objects.create_user(username="registry-admin", email="registry@example.invalid")
+        member = Membership.objects.create(user=self.admin, organization=self.org, role="organization_admin")
+        Membership.objects.create(user=self.admin, organization=self.target, role="organization_admin")
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session["context_id"] = str(member.pk)
+        session.save()
+
+    def test_invalid_relation_is_visible_in_simple_view_and_can_be_corrected(self):
+        url = reverse("registry")
+        clean = self.client.get(url)
+        self.assertRegex(clean.content.decode(), r'<details class="[^"]*registry-relations"\s*>')
+        self.assertNotContains(clean, "Die Beziehung wurde nicht hinzugefügt.")
+
+        data = {"target": str(self.target.pk), "description": "Gemeinsame Verwaltung",
+                "responsibility": "Musterstelle", "starts_on": "2030-07-14", "ends_on": "2030-07-12"}
+        failed = self.client.post(url, data)
+        self.assertContains(failed, 'href="#registry-relation-form"')
+        self.assertContains(failed, "Die Beziehung wurde nicht hinzugefügt.")
+        self.assertRegex(failed.content.decode(), r'<details class="[^"]*registry-relations"\s+open>')
+        self.assertContains(failed, "Ungültiger Zeitraum.")
+        self.assertContains(failed, 'value="Gemeinsame Verwaltung"')
+        self.assertContains(failed, 'value="2030-07-12"')
+        self.assertFalse(OrganizationRelation.objects.exists())
+
+        data["ends_on"] = "2030-07-19"
+        self.assertRedirects(self.client.post(url, data), url)
+        relation = OrganizationRelation.objects.get(source=self.org, target=self.target)
+        self.assertEqual(relation.ends_on, date(2030, 7, 19))
