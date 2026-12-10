@@ -64,3 +64,5 @@ Die Oberfläche soll zuerst die Arbeitsfrage beantworten: **Wo bin ich, welchen 
 - **Abnahme je Rolle**: richtige Unterlage finden, denselben Stand wiederfinden, Aktion korrekt vorhersagen. 320/390 CSS-Pixel, Touch ab 44 px im Kernpfad, 200 % Zoom, Desktop, sichtbarer Tastaturfokus und Kernlesen ohne JavaScript prüfen. Mobile Geräte und Screenreader separat fachlich abnehmen.
 
 Bei einem Versionskonflikt bleibt ein nicht gespeicherter Prüfvermerk ausschließlich in der gewählten Beschlussaktion. Ist die Aktion im neuen Stand nicht mehr verfügbar, kann der Text kopiert werden; andere Aktionen werden nicht vorbelegt.
+
+Im Vorlagendetail stehen Anlagen als Liste mit eindeutigem Download, Größe und zwei getrennten Zuständen: Inhaltsprüfung und geplante Veröffentlichung. Bearbeiten öffnet einen eigenen Abschnitt. Eine geplante Veröffentlichung ist noch keine Freigabe.

@@ -20,7 +20,7 @@ class TemplateDetailUITests(SimpleTestCase):
             role="author", get_role_display=lambda: "Sachbearbeitung",
         )
 
-    def render_detail(self,state):
+    def render_detail(self,state,**overrides):
         obj=SimpleNamespace(
             pk=uuid4(), subject="Vorlage zur Brückensanierung",
             kind="Beschlussvorlage", number="", state=state, version=3,
@@ -40,6 +40,7 @@ class TemplateDetailUITests(SimpleTestCase):
             "versions":[],"comments":[],"attachments":[],"presence":[],
             "eligible":[],"consultations":[],"committees":[],
         }
+        values.update(overrides)
         with patch("core.shell.active_context",return_value=self.context):
             return render_to_string("template_detail.html",values,request=request)
 
@@ -59,6 +60,28 @@ class TemplateDetailUITests(SimpleTestCase):
         self.assertIn("zurückgegeben",html)
         self.assertIn("Diese Fassung zur Prüfung geben",html)
         self.assertIn("Vorlage bearbeiten",html)
+
+
+    def test_attachments_separate_download_status_and_restricted_controls(self):
+        plan = SimpleNamespace(pk=uuid4(),name="Schulweg & Lageplan.pdf",size=2048,checked=True,public=False)
+        note = SimpleNamespace(pk=uuid4(),name="Hinweis.pdf",size=1024,checked=False,public=True)
+        edit = self.render_detail("draft",attachments=[plan,note])
+        read = self.render_detail("draft",attachments=[plan,note],can_edit=False)
+        for html in (edit,read):
+            self.assertIn('aria-labelledby="template-attachments-title"',html)
+            self.assertIn('role="list"',html)
+            self.assertIn(reverse("attachment_download",args=[plan.pk]),html)
+            self.assertIn("Herunterladen: Schulweg &amp; Lageplan.pdf",html)
+            self.assertIn("Inhalt geprüft",html)
+            self.assertIn("Inhalt ungeprüft",html)
+            self.assertIn("Für Veröffentlichung vorgesehen",html)
+            self.assertIn("Geschützt",html)
+        self.assertIn(reverse("attachment_change",args=[plan.pk]),edit)
+        self.assertIn('name="expected_version" value="3"',edit)
+        self.assertIn('name="action" value="remove"',edit)
+        self.assertNotIn(reverse("attachment_change",args=[plan.pk]),read)
+        self.assertNotIn('name="action" value="remove"',read)
+        self.assertIn("Keine Anlagen vorhanden.",self.render_detail("draft"))
 
 
 @override_settings(SERVER_ROLE="internal")

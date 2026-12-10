@@ -46,3 +46,17 @@
  .template-detail .template-section { padding:1.2rem; }
  .template-detail .template-section form button { width:100%; }
 }
+
+.template-detail .template-attachment-list { display:grid; gap:.75rem; padding:0; margin:0; list-style:none; }
+.template-detail .template-attachment-list > li { min-width:0; padding:clamp(10px,2.4vw,16px); border:1px solid var(--ui-border); border-radius:10px; }
+.template-detail .template-attachment-download { min-height:44px; max-width:100%; align-items:center; gap:.5rem; text-align:start; white-space:normal; overflow-wrap:anywhere; }
+.template-detail .template-attachment-download > span:last-child { min-width:0; }
+.template-detail .template-attachment-download .reading-glyph:empty { display:none; }
+.template-detail .template-attachment-download .reading-glyph:not(:empty) { display:inline-flex; inline-size:1em; block-size:1em; flex:none; }
+.template-detail .template-attachment-download .reading-glyph svg { inline-size:100%; block-size:100%; }
+.template-detail .template-attachment-facts { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin-top:.5rem; }
+.template-detail .template-attachment-facts .ui-tag { max-width:100%; white-space:normal; }
+.template-detail .template-attachment-edit summary { display:list-item; width:fit-content; max-width:100%; min-height:44px; padding:.65rem .15rem; overflow-wrap:anywhere; }
+.template-detail .template-attachment-edit form { grid-template-columns:minmax(0,1fr); min-width:0; padding-inline:0; padding-bottom:0; }
+.template-detail .template-attachment-edit form p { margin:0; }
+.template-detail .template-attachment-edit form :where(label,p,button) { min-width:0; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
