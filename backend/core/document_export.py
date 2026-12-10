@@ -147,7 +147,9 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             for index,row in enumerate(text):
                 style=styles['BMTableHead'] if index==0 else styles['BMTableCell']
                 rows.append([Paragraph(escape(cell),style) for cell in row]+['']*(cols-len(row)))
-            table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT')
+            # Prefer whole rows, but allow a single oversized row to continue
+            # on later pages with the same column headings.
+            table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT',splitInRow=1)
             table.setStyle(TableStyle([
                 ('BACKGROUND',(0,0),(-1,0),pale),
                 ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,HexColor('#F8FAFB')]),

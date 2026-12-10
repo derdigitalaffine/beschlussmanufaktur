@@ -22,6 +22,32 @@ class PacketTests(MeetingFixture,TestCase):
             invitation=issue(self.c,self.meeting.pk,self.meeting.version)
             result=packet(invitation.snapshot,self.c);reader=PdfReader(io.BytesIO(result));text=''.join(p.extract_text() for p in reader.pages)
             self.assertIn('ANLAGENINHALT',text);self.assertIn('Seite',text);self.assertGreaterEqual(len(reader.pages),2)
+    def test_invitation_packet_paginates_long_table_without_losing_agenda_bookmarks(self):
+        kind = TemplateKind.objects.create(organization=self.org, name="Beschluss")
+        phrases = " ".join(f"Hinweis{i:03d} zur geplanten Maßnahme." for i in range(160))
+        markdown = "| Punkt | Ausführung |\n| --- | --- |\n| Sachstand | " + phrases + " |"
+        paper = Template.objects.create(
+            organization=self.org, kind=kind, author=self.clerk,
+            subject="Wegesanierung", markdown=markdown, state="ready",
+        )
+        archive(paper, self.clerk, "Bereitgestellt")
+        save_item(self.c, self.meeting.pk, 1, {
+            "title": "Wegesanierung", "position": 1, "public": True, "template": paper,
+        })
+        self.meeting.refresh_from_db()
+        invitation = issue(self.c, self.meeting.pk, self.meeting.version)
+        reader = PdfReader(io.BytesIO(packet(invitation.snapshot, self.c)))
+        pages = [page.extract_text() for page in reader.pages]
+        table_pages = [text for text in pages if "Ausführung" in text]
+        self.assertGreater(len(table_pages), 1)
+        self.assertIn("Hinweis000", table_pages[0])
+        self.assertIn("Hinweis159", table_pages[-1])
+        self.assertTrue(all("Punkt" in text for text in table_pages))
+        targets = {entry.title: reader.get_destination_page_number(entry) for entry in reader.outline}
+        self.assertGreaterEqual(targets["Tagesordnung"], 1)
+        self.assertTrue(any("Wegesanierung" in name for name in targets))
+        self.assertTrue(any("/Annots" in page for page in reader.pages))
+
     def test_calendar_escaped_and_utc(self):
         data=meeting_snapshot(self.meeting);data['title']='Sitzung\r\nATTENDEE:evil'
         result=calendar(data)
