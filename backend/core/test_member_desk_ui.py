@@ -4,11 +4,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve
 from django.utils import timezone
 
 from .member_views import desk
+from .test_meetings import MeetingFixture
 
 
 def meeting_row():
@@ -17,7 +18,7 @@ def meeting_row():
         "id":pk,"kind":"meeting","title":"Ratssitzung im Dezember",
         "subtitle":"Musterstadt · Gemeinderat",
         "url":f"/sitzungen/{pk}/","starts_at":timezone.now()+timedelta(days=7),
-        "location":"Ratssaal","version":3,"status_label":"Eingeladen",
+        "location":"Ratssaal","version":3,"status_label":"Eingeladen","focus_priority":1,
     }
 
 
@@ -121,7 +122,7 @@ class MemberDeskUITests(SimpleTestCase):
             patch("core.member_views.Template.objects.select_related") as templates,
         ):
             available.return_value.filter.return_value.exists.return_value=True
-            meetings.return_value.filter.return_value=[]
+            meetings.return_value.filter.return_value.annotate.return_value=[]
             templates.return_value.filter.return_value=[]
             self.assertEqual(resources(context,"Sitzung"),[])
             templates.return_value.filter.assert_called_once_with(organization=context.organization)
@@ -133,7 +134,7 @@ class MemberDeskUITests(SimpleTestCase):
         context.user=SimpleNamespace(pk=context.user_id)
         obj=SimpleNamespace(
             pk=uuid4(), title="Ratssitzung",committee=SimpleNamespace(name="Gemeinderat"),
-            location=None,starts_at=timezone.now()+timedelta(days=2),version=1,state="invited",
+            location=None,starts_at=timezone.now()+timedelta(days=2),version=1,state="invited",focus_priority=1,
         )
         with (
             patch("core.member_views.available_contexts") as available,
@@ -142,8 +143,37 @@ class MemberDeskUITests(SimpleTestCase):
             patch("core.member_views.Template.objects.select_related") as templates,
         ):
             available.return_value.filter.return_value.exists.return_value=True
-            meetings.return_value.filter.return_value=[obj]
+            meetings.return_value.filter.return_value.annotate.return_value=[obj]
             templates.return_value.filter.return_value=[]
             rows=resources(context,"Ratssitzung")
             self.assertEqual(len(rows),1)
             self.assertIsNone(rows[0]["location"])
+
+
+@override_settings(SERVER_ROLE="internal")
+class MemberDeskMeetingPriorityTests(MeetingFixture, TestCase):
+    def test_running_meeting_remains_the_focus_without_ignoring_the_search(self):
+        from .models import Meeting
+
+        now = timezone.now()
+        future = Meeting.objects.create(
+            organization=self.org, committee=self.committee, title="Künftige Beratung",
+            starts_at=now + timedelta(days=1), ends_at=now + timedelta(days=1, hours=2),
+            location="Rathaus", chair=self.chair, scribe=self.clerk,
+            created_by=self.clerk, state="invited",
+        )
+        self.meeting.starts_at, self.meeting.ends_at = now - timedelta(hours=2), now - timedelta(minutes=5)
+        self.meeting.state, self.meeting.paused = "live", True
+        self.meeting.save()
+
+        response = self.client.get("/mein-bereich/")
+        self.assertEqual(response.context["next_meeting"]["id"], self.meeting.id)
+        self.assertContains(response, "Laufende Sitzung")
+        self.assertContains(response, "Sitzung unterbrochen")
+        self.assertContains(response, "Geplanter Beginn:")
+        response = self.client.get("/mein-bereich/", {"q": "Künftige Beratung"})
+        self.assertEqual(response.context["next_meeting"]["id"], future.id)
+        self.assertNotContains(response, self.meeting.title)
+        self.meeting.state = "finished"
+        self.meeting.save(update_fields=["state"])
+        self.assertEqual(self.client.get("/mein-bereich/").context["next_meeting"]["id"], future.id)

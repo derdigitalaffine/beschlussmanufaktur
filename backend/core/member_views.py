@@ -9,6 +9,7 @@ from django.urls import reverse
 from urllib.parse import urlencode
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
+from . import meeting_focus
 from .models import Meeting,Template,ExternalDocument,WorkspaceEntry,PersonalNote,Notification
 from .permissions import active_context,available_contexts
 from .meetings_service import meeting_access
@@ -20,7 +21,9 @@ def remember(context,kind,resource_id):
 def resources(context,query=''):
     if not context or not available_contexts(context.user).filter(pk=context.pk).exists():raise PermissionDenied
     text=query.casefold();rows=[]
-    for obj in Meeting.objects.select_related('committee').filter(organization=context.organization):
+    meetings = (Meeting.objects.select_related("committee").filter(organization=context.organization)
+                .annotate(focus_priority=meeting_focus.priority()))
+    for obj in meetings:
         if meeting_access(context,'read',obj) and text in (' '.join((obj.title or '',obj.committee.name or '',obj.location or ''))).casefold():
             meeting_state={'preparation':'In Vorbereitung','invited':'Eingeladen','live':'Sitzung läuft','finished':'Beendet','return_pending':'Rückgabe ausstehend'}
             rows.append({
@@ -28,7 +31,9 @@ def resources(context,query=''):
                 'subtitle':str(obj.starts_at)+' · '+obj.committee.name,
                 'url':f'/sitzungen/{obj.pk}/','starts_at':obj.starts_at,
                 'location':obj.location,'version':obj.version,
-                'status_label':meeting_state.get(obj.state,'Anderer Sitzungsstand'),
+                'focus_priority':obj.focus_priority,'live':obj.focus_priority==meeting_focus.LIVE,
+                'status_label':('Sitzung unterbrochen' if obj.state=='live' and obj.paused
+                                else meeting_state.get(obj.state,'Anderer Sitzungsstand')),
             })
     if settings.SERVER_ROLE=='internal':
         for obj in Template.objects.select_related('organization','kind','author','unit').filter(organization=context.organization):
@@ -65,10 +70,14 @@ def desk(request):
     entries={(entry.kind,entry.resource_id):entry for entry in WorkspaceEntry.objects.filter(owner=request.user,context=context)}
     for row in rows:row['favorite']=bool(entries.get((row['kind'],row['id'])) and entries[(row['kind'],row['id'])].favorite);row['viewed_at']=entries.get((row['kind'],row['id'])).viewed_at if (row['kind'],row['id']) in entries else None
     favorites=[row for row in rows if row['favorite']];recent=sorted([row for row in rows if row['viewed_at']],key=lambda row:row['viewed_at'],reverse=True)[:8]
-    upcoming=sorted([row for row in rows if row['kind']=='meeting' and row.get('starts_at') and row['starts_at']>=timezone.now()],key=lambda row:row['starts_at'])
+    next_meeting = min(
+        (row for row in rows if row["kind"] == "meeting" and row["focus_priority"] < meeting_focus.INACTIVE),
+        key=lambda row: (row["focus_priority"], row["starts_at"], str(row["id"])),
+        default=None,
+    )
     return render(request,'member_desk.html',{
         'context':context,'objects':rows,'favorites':favorites,'recent':recent,
-        'next_meeting':upcoming[0] if upcoming else None,'query':query,
+        'next_meeting':next_meeting,'query':query,
         'notifications':Notification.objects.filter(user=request.user,read_at__isnull=True).order_by('-created_at')[:20],
     })
 

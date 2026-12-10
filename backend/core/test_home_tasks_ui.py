@@ -54,7 +54,7 @@ class TodayTasksUITests(SimpleTestCase):
             patch("core.home_tasks.meeting_access", side_effect=lambda ctx, action, obj: obj is allowed_meeting),
             patch("core.decision_views.access", side_effect=lambda ctx, obj: obj is not denied_task),
         ):
-            meetings.return_value.select_related.return_value.order_by.return_value.iterator.return_value = [
+            meetings.return_value.select_related.return_value.annotate.return_value.filter.return_value.order_by.return_value.iterator.return_value = [
                 denied_meeting, allowed_meeting,
             ]
             decisions.return_value.exclude.return_value.select_related.return_value.iterator.return_value = [
@@ -75,7 +75,7 @@ class TodayTasksUITests(SimpleTestCase):
             patch("core.home_tasks.meeting_access", return_value=True),
             patch("core.home_tasks.Decision.objects.filter") as decisions,
         ):
-            meetings.return_value.select_related.return_value.order_by.return_value.iterator.return_value = [item]
+            meetings.return_value.select_related.return_value.annotate.return_value.filter.return_value.order_by.return_value.iterator.return_value = [item]
             result = today_tasks(self.context, self.user)
         self.assertIs(result["today_next_meeting"], item)
         self.assertEqual(result["today_decisions"], [])

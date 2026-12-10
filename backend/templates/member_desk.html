@@ -23,9 +23,9 @@
       <span>{{ next_meeting.starts_at|date:"M Y" }}</span>
     </div>
     <div class="member-upcoming-content">
-      <span class="ui-kicker">{% if query %}Nächste Sitzung in Ihrer Suche{% else %}Ihre nächste zugängliche Sitzung{% endif %}</span>
+      <span class="ui-kicker">{% if next_meeting.live %}Laufende Sitzung{% elif query %}Nächste Sitzung in Ihrer Suche{% else %}Ihre nächste zugängliche Sitzung{% endif %}</span>
       <h2 id="member-next-heading"><a href="{{ next_meeting.url }}">{{ next_meeting.title }}</a></h2>
-      <p><time datetime="{{ next_meeting.starts_at|date:'c' }}">{{ next_meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time>{% if next_meeting.location %} · {{ next_meeting.location }}{% endif %}</p>
+      <p>{% if next_meeting.live %}Geplanter Beginn: {% endif %}<time datetime="{{ next_meeting.starts_at|date:'c' }}">{{ next_meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time>{% if next_meeting.location %} · {{ next_meeting.location }}{% endif %}</p>
       <span class="ui-tag">{{ next_meeting.status_label }}</span>
     </div>
     <div class="member-upcoming-links">
