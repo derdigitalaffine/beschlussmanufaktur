@@ -42,6 +42,7 @@ jobs:
         run: |
           bash tests/setup_bootstrap_smoke.sh
           bash tests/setup_bootstrap_ports.sh
+          bash tests/setup_bootstrap_smtp.sh
       - run: pip install -r backend/requirements.txt
       - run: node --check backend/static/invitation.js && node --check backend/static/editor.js && node --check backend/static/live.js && node --check backend/static/offline.js && node --check backend/static/offline-sw.js && node --check backend/static/offline_store.js && node --check backend/static/auth-events.js
       - run: python manage.py check --settings=config.test_settings
