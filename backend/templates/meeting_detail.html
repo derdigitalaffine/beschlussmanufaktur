@@ -140,18 +140,36 @@
 
   <section id="nachtraege" aria-labelledby="amendments-title">
     <div class="ui-section-heading">
-      <h2 id="amendments-title">Nachträge zur Prüfung</h2>
+      <h2 id="amendments-title">Sitzungsnachträge</h2>
       <p>Änderungen nach der Einladung bleiben dokumentiert.</p>
     </div>
     {% for change in amendments %}
     <article class="ui-panel ui-panel--padded meeting-amendment">
       <div class="meeting-amendment-header">
         <div><span class="ui-kicker">Ausgangsfassung {{ change.base_version }}</span><h3>{{ change.get_kind_display }}</h3></div>
-        <span class="ui-tag">{{ change.state }}</span>
+        {% if change.state == 'approved' %}
+        <span class="ui-tag" data-tone="success">Genehmigt</span>
+        {% elif change.state == 'pending' and obj.state != 'invited' %}
+        <span class="ui-tag" data-tone="neutral">Nicht mehr prüfbar</span>
+        {% elif change.state == 'pending' and change.base_version != obj.version %}
+        <span class="ui-tag" data-tone="attention">Überholt</span>
+        {% elif change.state == 'pending' %}
+        <span class="ui-tag" data-tone="info">Zur Prüfung</span>
+        {% else %}
+        <span class="ui-tag" data-tone="neutral">Weiterer Bearbeitungsstand</span>
+        {% endif %}
       </div>
       <p>{{ change.reason }}</p>
-      <details class="meeting-secondary"><summary>Technische Änderungsdetails</summary><pre>{{ change.data }}</pre></details>
-      {% if can_chair and change.state == 'pending' %}
+      {% if change.state == 'pending' and obj.state != 'invited' %}
+      <p class="ui-note">Der aktuelle Sitzungsstand erlaubt keine Genehmigung dieses Nachtrags mehr.</p>
+      {% elif change.state == 'pending' and change.base_version != obj.version %}
+      <p class="ui-note">Die Sitzung hat inzwischen Fassung {{ obj.version }}. Falls die Änderung noch nötig ist, ist ein neuer Nachtrag zur aktuellen Fassung erforderlich.</p>
+      {% endif %}
+      <details class="meeting-secondary meeting-amendment-data">
+        <summary>Erfasste Änderung anzeigen</summary>
+        <pre>{{ change.data }}</pre>
+      </details>
+      {% if can_chair and change.state == 'pending' and obj.state == 'invited' and change.base_version == obj.version %}
       <form method="post" action="{% url 'meeting_amendment_approve' change.pk %}" class="meeting-decision-form">
         {% csrf_token %}
         <label for="change-decision-{{ change.pk }}">Feststellung / Beschluss / rechtliche Grundlage</label>
@@ -161,7 +179,7 @@
       {% endif %}
     </article>
     {% empty %}
-    <div class="ui-panel ui-panel--padded"><p class="ui-small">Aktuell keine Nachträge zur Prüfung.</p></div>
+    <div class="ui-panel ui-panel--padded"><p class="ui-small">Zu dieser Sitzung sind keine Nachträge erfasst.</p></div>
     {% endfor %}
     {% if can_plan %}
     <details class="ui-panel ui-panel--padded meeting-secondary">

@@ -26,6 +26,12 @@
 .meeting-detail .meeting-admin-links { display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; margin:1rem 0; font-size:.88rem; }
 .meeting-detail .meeting-amendment-header { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
 .meeting-detail .meeting-amendment-header h3 { margin:.2rem 0 .7rem; font-size:1.2rem; }
+.meeting-detail .meeting-amendment h3 { color:var(--bm-reading-ink); }
+.meeting-detail .meeting-amendment-data { border:1px solid var(--bm-reading-divider); border-radius:9px; background:var(--bm-reading-stripe); }
+.meeting-detail .meeting-amendment-data summary { color:var(--bm-reading-ink); min-block-size:44px; padding:.55rem .75rem; }
+.meeting-detail .meeting-amendment-data pre { margin:0; padding:.55rem .75rem; max-inline-size:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.meeting-detail .meeting-amendment .ui-button { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
+.meeting-detail #nachtraege .meeting-amendment :is(summary,.ui-button):focus-visible { outline:3px solid var(--bm-reading-ink); outline-offset:3px; }
 .meeting-detail .meeting-decision-form,.meeting-detail .meeting-guest-form { display:grid; gap:.65rem; margin-top:1rem; max-width:710px; }
 .meeting-detail .meeting-decision-form label,.meeting-detail .meeting-guest-form label { font-weight:720; font-size:.86rem; }
 .meeting-detail .meeting-decision-form .ui-button,.meeting-detail .meeting-guest-form .ui-button { justify-self:start; }
