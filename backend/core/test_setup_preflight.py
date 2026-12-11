@@ -46,6 +46,8 @@ esac
         stub.chmod(0o700)
         self.env = {**os.environ, "PATH": f"{workspace}:{os.environ['PATH']}",
                     "BM_TEST_DOCKER_LOG": str(self.log)}
+        for key in ("SMTP_HOST", "SMTP_FROM"):
+            self.env.pop(key, None)
         self.args = ["bash", "setup.sh", "--stack", "external", "--env-file", str(self.config)]
         made = subprocess.run(self.args + ["--config-only"], cwd=ROOT, env=self.env,
                               input="\n\n\nn\n\n", text=True, capture_output=True, timeout=15)
@@ -66,6 +68,27 @@ esac
         self.assertNotIn("Erstinstallation des Stacks", result.stderr)
         self.assertNotRegex(self.log.read_text(), r"\b(build|migrate|up|down)\b")
         return result.stderr
+
+    def test_empty_effective_smtp_settings_are_rejected_before_docker(self):
+        for key in ("SMTP_HOST", "SMTP_FROM"):
+            for value in ("", "  "):
+                with self.subTest(key=key, value=value):
+                    result = subprocess.run(self.args, cwd=ROOT, env={**self.env, key: value},
+                                            input="j\nj\n", text=True, capture_output=True, timeout=15)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f"{key} setzen (Shell-Umgebung)", result.stderr)
+                    self.assertNotIn("Erstinstallation ausführen?", result.stderr)
+                    self.assertFalse(self.log.exists())
+
+    def test_valid_shell_smtp_override_reaches_confirmation_without_printing_values(self):
+        env = {**self.env, "BM_TEST_SCENARIO": "empty", "SMTP_HOST": "private-mail.example.invalid",
+               "SMTP_FROM": "private-sender@example.invalid"}
+        result = subprocess.run(self.args, cwd=ROOT, env=env, input="j\nn\n",
+                                text=True, capture_output=True, timeout=15)
+        self.assertIn("Erstinstallation ausführen?", result.stderr)
+        self.assertNotIn("private-mail.example.invalid", result.stderr)
+        self.assertNotIn("private-sender@example.invalid", result.stderr)
+        self.assertNotRegex(self.log.read_text(), r"\b(build|migrate|up|down)\b")
 
     def test_inventory_failure_cannot_reach_installation_confirmation_or_build(self):
         for scenario, reason in (

@@ -616,11 +616,23 @@ fi
 # Früher Fehler statt halbfertiger Datenbank, falls eine echte Installation
 # ohne Terminal angestoßen wird. Konfiguration/Prüfmodi funktionieren headless.
 if [[ "$STACK" == internal ]]; then require_initial_user_terminal; fi
+# Compose prefers even explicitly empty environment variables over .env.
+# Presence of a saved address is not proof that the real deployment receives it.
+for mail_key in SMTP_HOST SMTP_FROM; do
+  mail_source=".env"
+  if [[ -v "$mail_key" ]]; then
+    mail_value="${!mail_key}"
+    mail_source="Shell-Umgebung"
+  else
+    mail_value="$(read_value "$mail_key")"
+  fi
+  if [[ ! "$mail_value" =~ [^[:space:]] ]]; then
+    die "Vor echtem Deploy $mail_key setzen ($mail_source): ohne Mailversand keine sichere Anmeldung."
+  fi
+done
+unset mail_key mail_source mail_value
 check_compose
 check_existing_services
-if [[ -z "$(read_value SMTP_HOST)" || -z "$(read_value SMTP_FROM)" ]]; then
-  die "Vor echtem Deploy SMTP_HOST und SMTP_FROM in .env setzen: ohne Mailversand keine sichere Anmeldung."
-fi
 if [[ "$STACK" == internal ]]; then
   dns_hint "$(read_value SITE_ADDRESS)"
 else
