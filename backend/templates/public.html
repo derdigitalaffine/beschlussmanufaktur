@@ -29,6 +29,7 @@
   {% endif %}
   <nav class="bm-public-filter-actions" aria-label="Sitzungen und Recherche">
     <a href="?art=meeting#public-results-heading">Alle Sitzungen</a>
+    <a href="{% url 'public_calendar_month' %}">Sitzungskalender öffnen</a>
     <a href="#public-search-heading">Veröffentlichungen recherchieren</a>
     <a href="{% url 'public_calendar' %}">Termine als Kalenderdatei (ICS)</a>
   </nav>
