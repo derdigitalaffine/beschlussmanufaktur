@@ -98,11 +98,28 @@ def validate(archive,key,destination):
     if path.stat().st_size!=value['size'] or sha(path)!=value['sha256']:raise ValueError('Prüfsumme einer Sicherung stimmt nicht.')
  plain.unlink();return manifest
 
+def validate_restore_inventory(manifest, stack):
+ config=STACKS[stack]
+ expected_files={service+'.dump' for service,_,_ in config['databases']}
+ expected_files.update(volume+'.tar' for volume in config['volumes'])
+ for key,expected in (('apps',set(config['apps'])),('files',expected_files)):
+    actual=manifest.get(key)
+    if not isinstance(actual,dict):
+        raise ValueError(f'Sicherungsmanifest: ungültiges Inventar für {key}.')
+    missing=expected-actual.keys()
+    unexpected=actual.keys()-expected
+    if missing or unexpected:
+        details=[]
+        if missing:details.append('fehlt: '+', '.join(sorted(missing)))
+        if unexpected:details.append('unerwartete Einträge: '+str(len(unexpected)))
+        raise ValueError(f'Sicherungsmanifest passt nicht zum Profil {stack} ({key}; '+'; '.join(details)+').')
+
 def restore(args):
  key=read_key(args.key_file);destination=Path(args.destination).resolve()
  if destination.exists():raise ValueError('Prüfziel muss neu und leer sein.')
  manifest=validate(args.archive,key,destination)
  if manifest['stack']!=args.stack:raise ValueError('Sicherung gehört zum anderen Stack.')
+ validate_restore_inventory(manifest,args.stack)
  if not args.apply:print('Authentifizierte Sicherung vollständig geprüft: '+str(destination));return
  c=Compose(args.stack);running=set(c.run('ps','--status','running','--services').splitlines())
  if running-set(x[0] for x in c.config['databases']):raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')
