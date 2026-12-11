@@ -1,3 +1,4 @@
+from urllib.parse import parse_qs, urlsplit
 import uuid
 from django.test import TestCase, RequestFactory, override_settings
 from django.urls import path
@@ -175,3 +176,73 @@ class PortalTests(TestCase):
         self.assertContains(self.client.get(f"/informationen/{old[3].pk}/", HTTP_HOST="rat.example.org"), old[3].title)
         old[3].refresh_from_db()
         self.assertEqual(old[3].metadata, {"starts_at": "2026-10-08T18:00:00"})
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_search_summary_removal_and_count_are_host_scoped(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        PublicRecord.objects.create(id=self.org, organization_id=self.org, kind="organization",
+                                    title="Musterverwaltung")
+        PublicRecord.objects.create(id=self.committee, organization_id=self.org, kind="committee",
+                                    title="Muster-Ausschuss")
+        foreign_org, foreign_committee = uuid.uuid4(), uuid.uuid4()
+        PublicRecord.objects.create(id=foreign_committee, organization_id=foreign_org, kind="committee",
+                                    title="Fremdes Gremium")
+        foreign = PublicRecord.objects.create(id=uuid.uuid4(), organization_id=foreign_org, kind="meeting",
+                                               title="Fremde Haushalts-Sitzung", body=self.record.body,
+                                               metadata=self.record.metadata)
+        for i in range(21):
+            PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="meeting",
+                                        title=f"Test Sitzung {i:02}", body=self.record.body,
+                                        metadata=self.record.metadata)
+
+        host = {"HTTP_HOST": "rat.example.org"}
+        params = dict(q="Haushalt", art="meeting", organisation=str(self.org),
+                      gremium=str(self.committee), von="2026-10-08", page=2)
+        response = self.client.get("/", params, **host)
+        self.assertContains(response, '<details class="bm-public-more-filters" open>')
+        self.assertContains(response, "22 Treffer")
+        self.assertContains(response, "Seite 2 von 2")
+        self.assertNotContains(response, foreign.title)
+        self.assertContains(response, "Filter Gremium: Muster-Ausschuss entfernen")
+        self.assertContains(response, "Filter Sitzungsdatum von: 08.10.2026 entfernen")
+        result = response.context["page"][0]
+        self.assertContains(response, f'href="/informationen/{result.pk}/"', count=1)
+        for chip in response.context["active_filters"]:
+            values = parse_qs(urlsplit(chip["href"]).query)
+            self.assertNotIn("page", values)
+            self.assertEqual(len(values), len(params) - 2)
+        without_committee = next(x["href"] for x in response.context["active_filters"] if x["label"] == "Gremium")
+        self.assertEqual(parse_qs(urlsplit(without_committee).query), {
+            "q": ["Haushalt"], "art": ["meeting"], "organisation": [str(self.org)], "von": ["2026-10-08"],
+        })
+        removed = self.client.get("/" + without_committee, **host)
+        self.assertContains(removed, "22 Treffer")
+        self.assertNotContains(removed, "Filter Gremium:")
+        self.assertEqual(self.client.get(f"/informationen/{foreign.pk}/", **host).status_code, 404)
+        forged = self.client.get("/", {"gremium": str(foreign_committee)}, **host)
+        self.assertContains(forged, "0 Treffer")
+        self.assertContains(forged, "Filter Gremium: Auswahl nicht verfügbar entfernen")
+        self.assertNotContains(forged, "Fremdes Gremium")
+
+        # Removing a published record also removes its result, count and detail.
+        withdrawn_id = self.record.pk
+        self.record.delete()
+        self.assertContains(self.client.get("/" + without_committee, **host), "21 Treffer")
+        self.assertEqual(self.client.get(f"/informationen/{withdrawn_id}/", **host).status_code, 404)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_primary_search_keeps_query_and_invalid_filter_visible(self):
+        response = self.client.get("/", {"q": "<Kein-Treffer>", "art": "minutes"})
+        self.assertContains(response, '<details class="bm-public-more-filters">')
+        self.assertContains(response, "0 Treffer")
+        self.assertContains(response, "&lt;Kein-Treffer&gt;")
+        self.assertNotContains(response, "<Kein-Treffer>")
+        self.assertContains(response, "Keine passenden Veröffentlichungen")
+        self.assertNotContains(response, "Seite 1 von 1")
+        incompatible = self.client.get("/", {"q": "Haushalt", "art": "minutes", "von": "2026-02-31"})
+        self.assertContains(incompatible, "Filter Sitzungsdatum von: Ungültiges Datum entfernen")
+        self.assertContains(incompatible, "Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum")
+        self.assertContains(incompatible, 'value="Haushalt"')
+        self.assertContains(incompatible, '<option value="minutes" selected>Niederschriften</option>', html=True)

@@ -46,6 +46,13 @@ def _portal_records(request):
     return records.filter(organization_id__in=portal.organizations) if portal else records
 
 
+def _filter_date(raw):
+    try:
+        return parse_date(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _filtered_records(records, params):
     query=params.get('q','').strip()[:200]
     if query:records=records.filter(Q(title__icontains=query)|Q(body__icontains=query))
@@ -57,16 +64,9 @@ def _filtered_records(records, params):
     kind=params.get('art','')
     if kind:records=records.filter(kind=kind) if kind in ('meeting','template','minutes','committee','organization','person') else records.none()
     if params.get("von") or params.get("bis"):
-        days = {}
-        for key in ("von", "bis"):
-            if value := params.get(key):
-                try:
-                    day = parse_date(value)
-                except (TypeError, ValueError, OverflowError):
-                    day = None
-                if day is None:
-                    return records.none()
-                days[key] = day
+        days = {key: _filter_date(params[key]) for key in ("von", "bis") if params.get(key)}
+        if None in days.values():
+            return records.none()
         lower, upper = days.get("von"), days.get("bis")
         if lower and upper and lower > upper:
             return records.none()
@@ -129,6 +129,65 @@ def _with_public_display(record):
     return record
 
 
+_SEARCH_KIND_OPTIONS = (
+    ("meeting", "Sitzungen"), ("template", "Vorlagen"), ("minutes", "Niederschriften"),
+)
+_ADVANCED_FILTERS = ("organisation", "gremium", "von", "bis")
+
+
+def _search_display(params, organizations, committees):
+    """Describe only submitted choices and the already scoped directory."""
+    filters = params.copy()
+    choices = {"organisation": {str(o.pk): o.title for o in organizations},
+               "gremium": {str(o.pk): o.title for o in committees}}
+    labels = {"q": "Suchbegriff", "art": "Dokumentart", "organisation": "Körperschaft",
+              "gremium": "Gremium", "von": "Sitzungsdatum von", "bis": "Sitzungsdatum bis"}
+    unavailable = set()
+    active = []
+    for key, label in labels.items():
+        raw = params.get(key, "")
+        if key == "q":
+            raw = raw.strip()[:200]
+            filters[key] = raw
+        if not raw:
+            continue
+        if key in choices:
+            try:
+                filters[key] = str(uuid.UUID(raw))
+            except (TypeError, ValueError):
+                pass
+            value = choices[key].get(filters[key])
+            if value is None:
+                unavailable.add(key)
+                value = "Auswahl nicht verfügbar"
+        elif key in ("von", "bis"):
+            day = _filter_date(raw)
+            if day is not None:
+                filters[key] = day.isoformat()
+            value = day.strftime("%d.%m.%Y") if day is not None else "Ungültiges Datum"
+        elif key == "art":
+            value = _RECORD_KIND_LABELS.get(raw, "Unbekannte Dokumentart")
+        else:
+            value = raw
+        remaining = params.copy()
+        remaining.pop("page", None)
+        remaining.pop(key, None)
+        query = remaining.urlencode()
+        active.append({"label": label, "value": value, "href": "?" + query if query else "/"})
+
+    kind = params.get("art", "")
+    kind_options = list(_SEARCH_KIND_OPTIONS)
+    if kind and all(kind != value for value, _ in kind_options):
+        kind_options.append((kind, _RECORD_KIND_LABELS.get(kind, "Unbekannte Dokumentart")))
+    return {
+        "filters": filters, "active_filters": active, "kind_options": kind_options,
+        "unavailable_filters": unavailable,
+        "advanced_active": any(params.get(key) for key in _ADVANCED_FILTERS),
+        "meeting_filter_note": kind in _RECORD_KIND_LABELS and kind != "meeting"
+                               and any(params.get(key) for key in ("gremium", "von", "bis")),
+    }
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
@@ -139,10 +198,12 @@ def index(request):
     # Options are navigation, not search hits. If tied to result filters, a
     # search with art=meeting (or a date) removes every organization/committee.
     directories = records.only("id", "title").order_by("title", "id")
+    organizations = list(directories.filter(kind="organization"))
+    committees = list(directories.filter(kind="committee"))
     return render(request, "public.html", {
-        "page": page, "filters": request.GET, "query_string": query.urlencode(),
-        "organizations": directories.filter(kind="organization"),
-        "committees": directories.filter(kind="committee"),
+        "page": page, "query_string": query.urlencode(),
+        "organizations": organizations, "committees": committees,
+        **_search_display(request.GET, organizations, committees),
     })
 
 
