@@ -37,10 +37,10 @@
 {% endif %}
 <section class="bm-public-search-region" aria-labelledby="public-search-heading">
   <div class="bm-public-section-heading">
-    <div><span class="eyebrow">Gezielt recherchieren</span><h2 id="public-search-heading">Informationen finden</h2></div>
+    <div><span class="eyebrow">Gezielt recherchieren</span><h2 id="public-search-heading" tabindex="-1">Informationen finden</h2></div>
     <p>Suchen Sie nach einem Begriff oder einer Dokumentart. Bei Bedarf können Sie die Auswahl eingrenzen.</p>
   </div>
-  <form method="get" class="card bm-public-filter" role="search" aria-label="Veröffentlichte Informationen filtern">
+  <form method="get" action="#public-results-heading" class="card bm-public-filter" role="search" aria-label="Veröffentlichte Informationen filtern">
     <div class="bm-public-field bm-public-keyword">
       <label for="public-search">Suchbegriff</label>
       <input id="public-search" name="q" value="{{ filters.q }}" maxlength="200" type="search" placeholder="Thema, Sitzung oder Vorlage suchen">
@@ -82,12 +82,9 @@
         </div>
       </div>
     </details>
-    {% if meeting_filter_note %}
-    <p class="bm-public-filter-help bm-public-filter-notice">Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum, oder wählen als Dokumentart „Sitzungen“.</p>
-    {% endif %}
     <div class="bm-public-filter-actions">
       <button class="primary" type="submit">Veröffentlichungen suchen</button>
-      {% if active_filters %}<a href="/">Alle Filter zurücksetzen</a>{% endif %}
+      {% if active_filters %}<a href="/#public-search-heading">Alle Filter zurücksetzen</a>{% endif %}
       <a href="/kalender.ics?{{ query_string }}">Termine als Kalenderdatei</a>
     </div>
   </form>
@@ -96,7 +93,7 @@
     <h3 id="public-active-filters">Aktive Filter</h3>
     <ul class="bm-public-filter-list">
       {% for filter in active_filters %}
-      <li><a href="{{ filter.href }}" aria-label="Filter {{ filter.label }}: {{ filter.value }} entfernen"><span>{{ filter.label }}: {{ filter.value }}</span> <span aria-hidden="true">×</span></a></li>
+      <li><a href="{{ filter.href }}#public-results-heading" aria-label="Filter {{ filter.label }}: {{ filter.value }} entfernen"><span>{{ filter.label }}: {{ filter.value }}</span> <span aria-hidden="true">×</span></a></li>
       {% endfor %}
     </ul>
   </div>
@@ -104,9 +101,12 @@
 </section>
 <section class="bm-public-results" aria-labelledby="public-results-heading">
   <div class="bm-public-section-heading">
-    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading" tabindex="-1">Veröffentlichte Informationen</h2></div>
-    <p>{{ page.paginator.count }} Treffer · Nur freigegebene Fassungen</p>
+    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading" tabindex="-1" aria-describedby="public-result-count{% if meeting_filter_note %} public-result-filter-help{% endif %}">Veröffentlichte Informationen</h2></div>
+    <p id="public-result-count">{{ page.paginator.count }} Treffer · Nur freigegebene Fassungen</p>
   </div>
+  {% if meeting_filter_note %}
+  <p class="bm-public-filter-help bm-public-filter-notice" id="public-result-filter-help">Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum, oder wählen als Dokumentart „Sitzungen“.</p>
+  {% endif %}
   <div class="bm-public-list">
     {% for record in page %}
     <article class="card bm-public-result">
@@ -120,7 +120,8 @@
       {% if active_filters %}
       <h3>Keine passenden Veröffentlichungen</h3>
       <p>Ändern Sie den Suchbegriff oder entfernen Sie einen Filter.</p>
-      <a href="/">Alle Veröffentlichungen anzeigen</a>
+      <a href="#public-search-heading">Suchbegriff oder Filter ändern</a>
+      <a href="/#public-results-heading">Alle Veröffentlichungen anzeigen</a>
       {% else %}
       <h3>Noch keine Veröffentlichungen</h3>
       <p>Hier erscheinen die freigegebenen Informationen, sobald sie veröffentlicht sind.</p>
@@ -130,9 +131,9 @@
   </div>
   {% if page.has_other_pages %}
   <nav class="bm-public-pagination" aria-label="Ergebnisseiten">
-    {% if page.has_previous %}<a href="?{{ query_string }}&page={{ page.previous_page_number }}">← Zurück</a>{% endif %}
+    {% if page.has_previous %}<a href="?{{ query_string }}&page={{ page.previous_page_number }}#public-results-heading" aria-label="Vorherige Ergebnisseite">← Zurück</a>{% endif %}
     <span>Seite {{ page.number }} von {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a href="?{{ query_string }}&page={{ page.next_page_number }}">Weiter →</a>{% endif %}
+    {% if page.has_next %}<a href="?{{ query_string }}&page={{ page.next_page_number }}#public-results-heading" aria-label="Nächste Ergebnisseite">Weiter →</a>{% endif %}
   </nav>
   {% endif %}
 </section>

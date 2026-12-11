@@ -219,6 +219,9 @@
   display:flex;justify-content:space-between;align-items:end;
   gap:1.1rem;flex-wrap:wrap;margin:0 0 1.05rem;
 }
+.bm-public-ui #inhalt :is(.bm-public-search-region,.bm-public-results) .bm-public-section-heading>div{
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
 .bm-public-ui #inhalt .bm-public-section-heading h2{
   font-size:clamp(1.36rem,2.2vw,1.9rem);
   margin:.35rem 0;letter-spacing:-.05em;
@@ -345,10 +348,10 @@
   font-size:.84rem;font-weight:790;text-decoration:none;color:var(--bm-reading-ink);
 }
 .bm-public-ui #inhalt .bm-public-back:hover{text-decoration:underline}
-.bm-public-ui #inhalt :is(.bm-public-back,#public-results-heading):focus-visible{
+.bm-public-ui #inhalt :is(.bm-public-back,#public-results-heading,#public-search-heading):focus-visible{
   outline:3px solid var(--bm-reading-ink);outline-offset:3px;
 }
-.bm-public-ui #inhalt #public-results-heading{scroll-margin-block-start:1rem}
+.bm-public-ui #inhalt :is(#public-results-heading,#public-search-heading){scroll-margin-block-start:1rem}
 .bm-public-ui #inhalt .bm-public-document{
   max-width:1040px;margin:0 auto;padding:clamp(1.5rem,4vw,3.25rem);
   border-radius:22px;background:#fff;border:1px solid #dce8df;
