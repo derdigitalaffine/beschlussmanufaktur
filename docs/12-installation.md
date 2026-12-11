@@ -79,6 +79,17 @@ Für den späteren Nachweis einen **wegwerfbaren Linux-Testhost**, fiktive Daten
 
 Compose-Validierung und Container-Readiness allein bestehen diese Abnahme nicht. Bis sie vorliegt, keine Produktiv- oder Restore-Freigabe behaupten.
 
+### Welche Wiederherstellung ist bereits geprüft?
+
+Die Foundation-CI prüft die vorhandenen Betriebsprofile in **getrennten** Testläufen. Die Ergebnisse sind eine Ausgangsbasis, kein Nachweis für das Einzelserver-Profil.
+
+| CI-Probe | Geprüft | Daraus nicht ableiten |
+| --- | --- | --- |
+| [Internes Fachsystem](../tests/backup_restore_smoke.sh) | Verschlüsseltes Backup von PostgreSQL und Fachdateien auf leeres Ziel umgezogen. Testkonto und Testdatei sind vorhanden, Wartungsmodus bleibt aktiv. Wiederholter Restore in ein belegtes Ziel wird abgewiesen. | Kein Restore der beiden Portale und kein Browser-Login. |
+| [Geschütztes und öffentliches Portal](../tests/backup_external_restore_smoke.sh) | Beide Datenbanken getrennt auf einem frischen Testziel wiederhergestellt. Eine ausstehende Rückgabe bleibt mit Sitzungs- und Protokollstand geschützt; in der öffentlichen Rolle existieren weder Rückgabe noch geschützte Datei. Testmarker in Caddy- und TLS-Speichern kommen zurück. | Marker belegen das Wiederherstellen der Speicher, nicht das Vertrauen eines Browsers in ein Zertifikat. Die Rückgabe wird hier nicht bis zur internen Freigabe und erneuten Veröffentlichung durchgespielt. |
+
+Für [#110](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/110) die **gemeinsame** Probe nachholen: alle drei Rollen aus zusammengehörigen Sicherungen isoliert wiederanlaufen lassen, Erreichbarkeit und Rollen im Browser prüfen und eine vor der Sicherung begonnene Rückgabe nach der Wiederherstellung bis zum genehmigten internen Abschluss nachweisen. Öffentliche Inhalte mit der ausdrücklich freigegebenen Projektion vergleichen. Bis zum Abschluss dieser Prüfungen keine Dienste für Nutzer freigeben. Getrennte Hosts begrenzen den Zugriff auf eine kompromittierte Maschine anders als ein gemeinsamer Host: Ein Ausfall oder administrativer Zugriff auf den Einzelhost betrifft potenziell alle drei Rollen.
+
 ## Internes Fachsystem (kein Komplettprofil)
 
 1. Repository klonen und `.env.example` nach `.env` kopieren.
