@@ -10,6 +10,7 @@ CONFIG_ONLY=0
 CHECK_ONLY=0
 INITIAL_USER_ONLY=0
 CURRENT_STEP="Start"
+SHOW_STATUS_ON_ABORT=0
 TMP_ENV=""
 BACKUP_TARGET=""
 BACKUP_KEY_FILE=""
@@ -26,7 +27,13 @@ cleanup() {
   local status=$?
   if [[ -n "$TMP_ENV" && -e "$TMP_ENV" ]]; then rm -f -- "$TMP_ENV"; fi
   if (( status != 0 )); then
-    warn "Abbruch ohne Löschen von Datenvolumes. Ursache beheben und Setup erneut ausführen."
+    if (( SHOW_STATUS_ON_ABORT )); then
+      warn "Abbruch ohne Löschen von Datenvolumes. Zuerst Status desselben Stacks prüfen (nur lesend):"
+      printf '  docker compose --env-file %q -f %q ps --all\n' "$ENV_FILE" "$COMPOSE_FILE" >&2
+      warn "Bei vorhandenen Anwendungskontainern nicht erneut als Erstinstallation starten; siehe docs/12-installation.md."
+    else
+      warn "Abbruch ohne Löschen von Datenvolumes. Ursache beheben und Setup erneut ausführen."
+    fi
   fi
 }
 trap cleanup EXIT
@@ -665,6 +672,7 @@ setup_stage() {
     status=$?
   fi
   printf 'FEHLER [%s]: %s (Docker-Exitcode %s).\n' "$CURRENT_STEP" "$detail" "$status" >&2
+  SHOW_STATUS_ON_ABORT=1
   exit "$status"
 }
 
