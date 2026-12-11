@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block guest_body_class %}bm-public-ui{% endblock %}
+{% block title %}Öffentlicher Sitzungskalender · Beschlussmanufaktur{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-onboarding.css' %}">{% endblock %}
+{% block content %}
+<header class="page-heading bm-public-hero">
+  <span class="eyebrow">Bürgerinformation</span>
+  <h1>Öffentlicher Sitzungskalender</h1>
+  <p>Veröffentlichte Sitzungstermine, nach Tagen geordnet.</p>
+  <nav class="bm-public-filter-actions" aria-label="Zur Bürgerinformation">
+    <a href="/#public-search-heading">Veröffentlichungen recherchieren</a>
+    <a href="{% url 'public_calendar' %}">Alle Termine als Kalenderdatei (ICS)</a>
+  </nav>
+</header>
+<section class="bm-public-search-region" aria-labelledby="public-month-heading">
+  <div class="bm-public-section-heading"><h2 id="public-month-heading">{{ month|date:"F Y" }}</h2></div>
+  <nav class="bm-public-filter-actions" aria-label="Monatsnavigation">
+    {% if previous %}<a href="{{ previous }}">Vorheriger Monat</a>{% endif %}
+    <a href="{{ today_url }}">Heute</a>
+    {% if following %}<a href="{{ following }}">Nächster Monat</a>{% endif %}
+  </nav>
+  <form method="get" class="card bm-public-filter" aria-label="Sitzungstermine eingrenzen">
+    <input type="hidden" name="monat" value="{{ month_input }}">
+    <div class="bm-public-field bm-public-keyword">
+      <label for="calendar-organisation">Körperschaft</label>
+      <select id="calendar-organisation" name="organisation">
+        <option value="">Alle Körperschaften</option>
+        {% for option in organizations %}
+        <option value="{{ option.pk }}"{% if option.pk|stringformat:"s" == organization %} selected{% endif %}>{{ option.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="bm-public-filter-actions"><button class="primary" type="submit">Auswahl anzeigen</button></div>
+  </form>
+  {% if invalid_month or unavailable %}
+  <p class="card bm-public-empty">{% if invalid_month %}Der gewählte Monat ist ungültig.{% else %}Die Körperschaft ist hier nicht verfügbar.{% endif %} Bitte wählen Sie neu.</p>
+  {% elif not groups %}
+  <p class="card bm-public-empty">Für diesen Monat und diese Auswahl sind keine Sitzungstermine veröffentlicht.</p>
+  {% endif %}
+</section>
+{% for group in groups %}
+<section class="bm-public-results" aria-labelledby="public-day-{{ group.day|date:'Y-m-d' }}">
+  <div class="bm-public-section-heading">
+    <h2 id="public-day-{{ group.day|date:'Y-m-d' }}"><time datetime="{{ group.day|date:'Y-m-d' }}">{{ group.day|date:"l, j. F Y" }}</time></h2>
+  </div>
+  <ul class="bm-public-list bm-public-upcoming-list" role="list">
+    {% for record in group.records %}
+    <li class="card bm-public-result">
+      <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
+      <div class="bm-public-result-meta">
+        <span><time datetime="{{ record.public_starts_at|date:'c' }}">{{ record.public_starts_at|date:"H:i" }} Uhr</time>{% if record.public_location %} · {{ record.public_location }}{% endif %}</span>
+        <span class="bm-public-kind">Veröffentlicht</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

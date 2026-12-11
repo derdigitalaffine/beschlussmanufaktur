@@ -1,12 +1,15 @@
 """Read-only queries over the positive public projection."""
 import uuid
-from datetime import UTC
+from datetime import UTC, date
+from itertools import groupby
+from urllib.parse import urlencode
 from heapq import nsmallest
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.views.decorators.http import require_GET
@@ -201,6 +204,60 @@ def _next_public_meetings(records, now):
 
     selected = nsmallest(5, future(), key=lambda row: row[:2])
     return [_with_public_display(record) for _, _, record in selected]
+
+
+def _adjacent_month(month, offset):
+    year, m = divmod(month.year * 12 + month.month - 1 + offset, 12)
+    return date(year, m + 1, 1) if 1 <= year <= 9999 else None
+
+
+@require_GET
+def calendar_month(request):
+    """Day groups in portal-local time, using only existing public records."""
+    records = _portal_records(request)
+    today = timezone.localdate()
+    raw_month = request.GET.get("monat", "")
+    month = _filter_date(f"{raw_month}-01") if len(raw_month) == 7 else None
+    invalid_month = bool(raw_month and (month is None or month.isoformat()[:7] != raw_month))
+    if month is None or invalid_month:
+        month = today.replace(day=1)
+    organizations = list(records.filter(kind="organization").only("id", "title").order_by("title", "id"))
+    org = request.GET.get("organisation", "")
+    unavailable = bool(org and org not in {str(o.pk) for o in organizations})
+    meetings = records.filter(kind="meeting").only("id", "kind", "title", "metadata").order_by()
+    if org and not unavailable:
+        meetings = meetings.filter(organization_id=org)
+    selected = []
+    if not unavailable and not invalid_month:
+        for record in meetings.iterator(chunk_size=200):
+            start = _public_instant(record.metadata, "starts_at")
+            end = _public_instant(record.metadata, "ends_at")
+            if start is None or end is None or end <= start:
+                continue
+            record = _with_public_display(record)
+            local = record.public_starts_at
+            if local and (local.year, local.month) == (month.year, month.month):
+                selected.append((local.date(), start, record.pk, record))
+    selected.sort(key=lambda entry: entry[:3])
+    groups = [
+        {"day": day, "records": [entry[3] for entry in collection]}
+        for day, collection in groupby(selected, key=lambda e: e[0])
+    ]
+    def month_link(target):
+        if target is None:
+            return ""
+        params = {"monat": target.isoformat()[:7]}
+        if org and not unavailable:
+            params["organisation"] = org
+        return reverse("public_calendar_month") + "?" + urlencode(params)
+    return render(request, "public_calendar.html", {
+        "month": month, "month_input": month.isoformat()[:7], "groups": groups,
+        "previous": month_link(_adjacent_month(month, -1)),
+        "following": month_link(_adjacent_month(month, 1)),
+        "today_url": month_link(today),
+        "organizations": organizations, "organization": org if not unavailable else "",
+        "unavailable": unavailable, "invalid_month": invalid_month,
+    })
 
 
 @require_GET

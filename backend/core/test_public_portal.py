@@ -6,12 +6,13 @@ from django.test import TestCase, RequestFactory, override_settings
 from django.urls import path
 from django.core.exceptions import ValidationError
 from .models import PortalConfiguration, PublicRecord
-from .public_portal import api, calendar_feed, detail, index, selection, validate_metadata
+from .public_portal import api, calendar_feed, calendar_month, detail, index, selection, validate_metadata
 
 urlpatterns = [
     path("", index, name="home"),
     path("informationen/<uuid:record_id>/", detail, name="public_detail"),
     path("kalender.ics", calendar_feed, name="public_calendar"),
+    path("kalender/", calendar_month, name="public_calendar_month"),
 ]
 
 class PortalTests(TestCase):
@@ -77,6 +78,80 @@ class PortalTests(TestCase):
         self.assertContains(response, "Es sind derzeit keine kommenden Sitzungstermine veröffentlicht.")
         self.assertContains(response, "Veröffentlichungen recherchieren")
         self.assertContains(self.client.get("/kalender.ics", HTTP_HOST="rat.example.org"), "DTSTART:20261008T160000Z")
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public",
+                       ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
+    def test_calendar_month_groups_local_days_and_keeps_scope(self):
+        other = uuid.uuid4()
+        foreign = uuid.uuid4()
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org), str(other)],
+        )
+        PortalConfiguration.objects.create(
+            organization_id=foreign, domains=["fremd.example.org"], organizations=[str(foreign)],
+        )
+        for org, label in ((self.org, "Rat A"), (other, "Rat B"), (foreign, "Fremder Rat")):
+            PublicRecord.objects.create(id=org, organization_id=org, kind="organization", title=label, body="")
+
+        def meeting(number, start, *, org=None, kind="meeting", end="2026-11-03T08:30:00Z"):
+            return PublicRecord.objects.create(
+                id=uuid.UUID(int=number), organization_id=org or self.org, kind=kind,
+                title=f"Sitzung {number:02}", body="",
+                metadata={"starts_at": start, "ends_at": end, "location": "Saal <Nord>"},
+            )
+        # 31 October UTC, but already 1 November in Berlin. The equal instants differ in spelling.
+        first = meeting(11, "2026-10-31T23:15:00Z")
+        tied = meeting(12, "2026-11-01T00:15:00+01:00")
+        next_day = meeting(13, "2026-11-02T18:00:00+01:00", org=other)
+        foreign_record = meeting(14, "2026-11-02T18:00:00+01:00", org=foreign)
+        legacy = meeting(15, "2026-11-02T18:00:00")
+        other_kind = meeting(16, "2026-11-02T18:00:00+01:00", kind="template")
+        reversed_time = meeting(17, "2026-11-02T18:00:00+01:00", end="2026-11-01T00:00:00Z")
+        withdrawn = meeting(18, "2026-11-01T00:45:00+01:00")
+        withdrawn_id = withdrawn.pk
+        withdrawn.delete()
+
+        with patch("core.public_portal.timezone.now", return_value=datetime(2026, 10, 31, 23, 30, tzinfo=UTC)):
+            nov = self.client.get("/kalender/", HTTP_HOST="rat.example.org")
+            filtered = self.client.get("/kalender/", {"monat": "2026-11", "organisation": str(self.org)},
+                                       HTTP_HOST="rat.example.org")
+            foreign_only = self.client.get("/kalender/", {"monat": "2026-11"}, HTTP_HOST="fremd.example.org")
+        self.assertEqual(nov.context["month_input"], "2026-11")
+        self.assertEqual([[p.pk for p in g["records"]] for g in nov.context["groups"]],
+                         [[first.pk, tied.pk], [next_day.pk]])
+        self.assertContains(nov, 'id="public-day-2026-11-01"')
+        self.assertContains(nov, f'href="/informationen/{first.pk}/"')
+        self.assertContains(nov, "Saal &lt;Nord&gt;")
+        self.assertContains(nov, "Veröffentlicht")
+        for record in (foreign_record, legacy, other_kind, reversed_time):
+            self.assertNotContains(nov, record.title)
+        self.assertNotContains(nov, "Fremder Rat")
+        self.assertNotContains(nov, str(withdrawn_id))
+        self.assertNotContains(nov, self.record.title)
+        self.assertNotContains(filtered, next_day.title)
+        self.assertContains(filtered, f'monat=2026-12&amp;organisation={self.org}')
+        self.assertContains(filtered, f'monat=2026-10&amp;organisation={self.org}')
+        self.assertContains(filtered, f'monat=2026-11&amp;organisation={self.org}')
+        self.assertContains(filtered, f'value="{self.org}" selected')
+        self.assertContains(foreign_only, foreign_record.title)
+        self.assertNotContains(foreign_only, first.title)
+        self.assertEqual(self.client.get(f"/informationen/{foreign_record.pk}/", HTTP_HOST="rat.example.org").status_code, 404)
+        for value in (str(foreign), "invalid"):
+            forbidden = self.client.get("/kalender/", {"monat": "2026-11", "organisation": value},
+                                        HTTP_HOST="rat.example.org")
+            self.assertContains(forbidden, "Die Körperschaft ist hier nicht verfügbar.")
+            self.assertNotContains(forbidden, first.title)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_calendar_month_empty_invalid_and_year_navigation(self):
+        empty = self.client.get("/kalender/", {"monat": "2026-12"})
+        self.assertContains(empty, "keine Sitzungstermine veröffentlicht.")
+        self.assertContains(empty, "monat=2027-01")
+        invalid = self.client.get("/kalender/", {"monat": "2026-13"})
+        self.assertContains(invalid, "Der gewählte Monat ist ungültig.")
+        self.assertNotContains(invalid, self.record.title)
+        self.assertContains(self.client.get("/"), 'href="/kalender/"')
+        self.assertEqual(self.client.get("/kalender.ics").headers["Content-Type"], "text/calendar; charset=utf-8")
 
     def test_search_and_filters(self):
         for params in [{'q':'Haushalt'},{'organisation':str(self.org),'gremium':str(self.committee)},{'von':'2026-10-08','bis':'2026-10-08'}]:self.assertEqual(list(selection(self.rf.get('/',params))),[self.record])
