@@ -66,6 +66,28 @@ class MinutesUITests(SimpleTestCase):
         self.assertNotIn('value="withdraw"', html)
         self.assertNotIn('name="version"', html)
 
+    def test_section_jumps_only_point_to_rendered_headings(self):
+        minutes = SimpleNamespace(version=4, state="approved", published_version=3,
+                                  ui_status="Durch Vorsitz geprüft", ui_tone="success")
+        versions = [minutes_as_archive(3)]
+        current = self.render_minutes(minutes, versions=versions)
+        read_only = self.render_minutes(minutes, editable=False, can_export=False, versions=versions)
+        archive = self.render_minutes(minutes, chosen=SimpleNamespace(version=3), versions=versions)
+        missing = self.render_minutes(minutes, archive_unavailable=True, versions=versions)
+        for html in (current, read_only, archive, missing):
+            self.assertIn('aria-label="Abschnitte der Niederschrift"', html)
+            self.assertIn('href="#minutes-versions-title"', html)
+            self.assertIn('id="minutes-versions-title" tabindex="-1"', html)
+        self.assertIn('href="#minutes-text-title">Gespeicherten Text lesen', current)
+        self.assertIn('id="minutes-text-title" tabindex="-1"', current)
+        self.assertEqual(read_only.count('href="#minutes-text-title"'), 1)
+        self.assertEqual(archive.count('href="#minutes-text-title"'), 1)
+        self.assertNotIn('href="#minutes-text-title"', missing)
+        self.assertNotIn('href="#minutes-editor-title"', archive)
+        self.assertNotIn('href="#minutes-progress-title"', archive)
+        self.assertNotIn('href="#minutes-progress-title"', missing)
+        self.assertNotIn('aria-label="Abschnitte der Niederschrift"', self.render_minutes(None))
+
     def test_only_finished_meeting_can_offer_create_action(self):
         html = self.render_minutes(None)
         self.assertIn("Noch keine Niederschrift angelegt", html)

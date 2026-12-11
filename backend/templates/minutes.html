@@ -32,17 +32,27 @@
       {% if minutes and not archive_unavailable %}
       <div class="ui-hero-actions">
         {% if chosen %}
-        <a class="ui-button ui-button--primary" href="#minutes-text">Archivtext lesen</a>
+        <a class="ui-button ui-button--primary" href="#minutes-text-title">Archivtext lesen</a>
         {% elif editable %}
-        <a class="ui-button ui-button--primary" href="#minutes-editor">Aktuelle Fassung bearbeiten</a>
+        <a class="ui-button ui-button--primary" href="#minutes-editor-title">Aktuelle Fassung bearbeiten</a>
         {% else %}
-        <a class="ui-button ui-button--primary" href="#minutes-text">Gespeicherten Text lesen</a>
+        <a class="ui-button ui-button--primary" href="#minutes-text-title">Gespeicherten Text lesen</a>
         {% endif %}
       </div>
       {% endif %}
     </div>
     {% if error %}<div role="alert" class="notice minutes-error" tabindex="-1"><strong>Änderung nicht übernommen.</strong> {{ error }} Vergleichen Sie die Fassung und Ihre Eingaben.</div>{% endif %}
   </header>
+
+  {% if minutes and versions or minutes and not chosen and not archive_unavailable %}
+  <nav class="minutes-jumps" aria-label="Abschnitte der Niederschrift">
+    {% if not chosen and not archive_unavailable %}
+    <a class="ui-button" href="#minutes-progress-title">Prüf- und Veröffentlichungsweg</a>
+    {% if editable %}<a class="ui-button" href="#minutes-text-title">Gespeicherten Text lesen</a>{% endif %}
+    {% endif %}
+    {% if versions %}<a class="ui-button" href="#minutes-versions-title">Fassungen und Prüfungen</a>{% endif %}
+  </nav>
+  {% endif %}
 
   {% if archive_unavailable %}
   <section class="ui-empty" aria-labelledby="minutes-archive-missing">
@@ -54,7 +64,7 @@
 
   {% if minutes and not chosen and not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" aria-labelledby="minutes-progress-title">
-    <div class="ui-section-heading"><h2 id="minutes-progress-title">Prüf- und Veröffentlichungsweg</h2><span class="ui-small">Aktueller Stand: {{ minutes.ui_status }}</span></div>
+    <div class="ui-section-heading"><h2 id="minutes-progress-title" tabindex="-1">Prüf- und Veröffentlichungsweg</h2><span class="ui-small">Aktueller Stand: {{ minutes.ui_status }}</span></div>
     <ol class="minutes-stages">
       <li {% if minutes.state == 'draft' %}aria-current="step"{% endif %}><strong>1 · Entwurf</strong><span>Schriftführung erstellt die Fassung</span></li>
       <li {% if minutes.state == 'scribe_checked' %}aria-current="step"{% endif %}><strong>2 · Schriftführung</strong><span>Gespeicherten Text prüfen</span></li>
@@ -84,7 +94,7 @@
   {% if minutes %}
   {% if editable and not chosen and not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" id="minutes-editor" aria-labelledby="minutes-editor-title">
-    <div class="ui-section-heading"><h2 id="minutes-editor-title">Aktuelle Fassung bearbeiten</h2><span class="ui-small">Fassung {{ minutes.version }}</span></div>
+    <div class="ui-section-heading"><h2 id="minutes-editor-title" tabindex="-1">Aktuelle Fassung bearbeiten</h2><span class="ui-small">Fassung {{ minutes.version }}</span></div>
     <form method="post" class="minutes-form">
       {% csrf_token %}
       <input type="hidden" name="version" value="{{ minutes.version }}">
@@ -139,7 +149,7 @@
   {% if not archive_unavailable %}
   <section class="ui-panel ui-panel--padded" id="minutes-text" aria-labelledby="minutes-text-title">
     <div class="ui-section-heading">
-      <h2 id="minutes-text-title">{% if chosen %}Archivfassung {{ chosen.version }}{% else %}Gespeicherter Text{% endif %}</h2>
+      <h2 id="minutes-text-title" tabindex="-1">{% if chosen %}Archivfassung {{ chosen.version }}{% else %}Gespeicherter Text{% endif %}</h2>
       {% if chosen %}<span class="ui-tag">Archivfassung · nur lesen</span>{% else %}<span class="ui-small">Aktueller gespeicherter Stand</span>{% endif %}
     </div>
     <div class="markdown-preview minutes-preview">{{ preview }}</div>
@@ -149,7 +159,7 @@
   {% endif %}
 
   <section class="ui-panel ui-panel--padded" id="minutes-versions" aria-labelledby="minutes-versions-title">
-    <div class="ui-section-heading"><h2 id="minutes-versions-title">Fassungen und Prüfungen</h2><span class="ui-small">Revisionssicher dokumentierte Bearbeitungsstände</span></div>
+    <div class="ui-section-heading"><h2 id="minutes-versions-title" tabindex="-1">Fassungen und Prüfungen</h2><span class="ui-small">Revisionssicher dokumentierte Bearbeitungsstände</span></div>
     {% if versions %}
     <ol class="minutes-version-list">
       {% for v in versions %}
