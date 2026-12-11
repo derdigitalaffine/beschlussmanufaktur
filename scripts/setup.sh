@@ -18,6 +18,10 @@ COMPOSE_FILE=""
 say() { printf '\n%s\n' "$*" >&2; }
 warn() { printf 'HINWEIS: %s\n' "$*" >&2; }
 die() { printf 'FEHLER [%s]: %s\n' "$CURRENT_STEP" "$*" >&2; exit 1; }
+print_config_check_hint() {
+  say "Nächster Schritt aus dem Repository: dieselbe Datei prüfen (startet keine Container)."
+  printf '  bash setup.sh --stack %q --check --env-file %q\n' "$STACK" "$ENV_FILE" >&2
+}
 cleanup() {
   local status=$?
   if [[ -n "$TMP_ENV" && -e "$TMP_ENV" ]]; then rm -f -- "$TMP_ENV"; fi
@@ -442,6 +446,7 @@ if (( ! CHECK_ONLY )); then
     require_private_env
     if (( CONFIG_ONLY )); then
       say "Vorhandene private Konfiguration unverändert übernommen: $ENV_FILE"
+      print_config_check_hint
       exit 0
     fi
     confirm "Vorhandene .env weiterverwenden? Es werden keine Schlüssel überschrieben." || die "Nichts verändert."
@@ -588,7 +593,7 @@ fi
 CURRENT_STEP="Konfigurationsprüfung"
 require_private_env
 if (( CONFIG_ONLY )); then
-  say "Konfiguration erstellt. Nach Prüfung: bash setup.sh --stack $STACK"
+  print_config_check_hint
   exit 0
 fi
 if (( CHECK_ONLY )); then
