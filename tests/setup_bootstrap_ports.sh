@@ -43,6 +43,22 @@ for invalid in 0 65536; do
 done
 echo 'Setup-Portprüfung: eindeutige Schlüssel, dezimale Ports und konsistente Origins.'
 
+# Copy the actual read-only command from both first-time and repeated preparation.
+# A quoted path verifies that the hint works without asking the operator to edit it.
+env_path="$work/private config.env"
+internal '' "$env_path" > "$work/prepared.log" 2>&1
+cp "$env_path" "$work/snapshot.env"
+bash setup.sh --stack internal --env-file "$env_path" --config-only > "$work/reused.log" 2>&1
+for action in prepared reused; do
+  expected="$(printf '  bash setup.sh --stack internal --check --env-file %q' "$env_path")"
+  grep -Fxq -- "$expected" "$work/$action.log"
+  grep -Fq 'aus dem Repository' "$work/$action.log"
+  reported="$(grep -Fx -- "$expected" "$work/$action.log")"
+  bash -c "$reported" > "$work/check-$action.log" 2>&1
+  grep -Fq 'Konfiguration geprüft;' "$work/check-$action.log"
+done
+cmp "$work/snapshot.env" "$env_path"
+
 # --check must catch manifest-level errors even without a running Docker daemon.
 # A stub records if the setup reaches Docker at all; no host ports are probed.
 mkdir "$work/bin"
