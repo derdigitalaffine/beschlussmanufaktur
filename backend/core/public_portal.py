@@ -253,14 +253,34 @@ def _adjacent_month(month, offset):
     return date(year, m + 1, 1) if 1 <= year <= 9999 else None
 
 
+def _calendar_month_input(raw):
+    month = _filter_date(f"{raw}-01") if len(raw) == 7 else None
+    return month if month is not None and month.isoformat()[:7] == raw else None
+
+
+def _calendar_return_url(request, record):
+    month = _calendar_month_input(request.GET.get("kalendermonat", ""))
+    if month is None or record.kind != "meeting" or record.public_starts_at is None:
+        return ""
+    org = request.GET.get("kalenderorganisation", "")
+    if org and org != str(record.organization_id):
+        return ""
+    params = {"monat": month.isoformat()[:7]}
+    if org:
+        params["organisation"] = org
+    day = record.public_starts_at.date()
+    anchor = f"public-day-{day.isoformat()}" if day.replace(day=1) == month else "public-month-heading"
+    return reverse("public_calendar_month") + "?" + urlencode(params) + "#" + anchor
+
+
 @require_GET
 def calendar_month(request):
     """Day groups in portal-local time, using only existing public records."""
     records = _portal_records(request)
     today = timezone.localdate()
     raw_month = request.GET.get("monat", "")
-    month = _filter_date(f"{raw_month}-01") if len(raw_month) == 7 else None
-    invalid_month = bool(raw_month and (month is None or month.isoformat()[:7] != raw_month))
+    month = _calendar_month_input(raw_month)
+    invalid_month = bool(raw_month and month is None)
     if month is None or invalid_month:
         month = today.replace(day=1)
     organizations = list(records.filter(kind="organization").only("id", "title").order_by("title", "id"))
@@ -292,8 +312,12 @@ def calendar_month(request):
         if org and not unavailable:
             params["organisation"] = org
         return reverse("public_calendar_month") + "?" + urlencode(params)
+    return_params = {"kalendermonat": month.isoformat()[:7]}
+    if org and not unavailable:
+        return_params["kalenderorganisation"] = org
     return render(request, "public_calendar.html", {
         "month": month, "month_input": month.isoformat()[:7], "groups": groups,
+        "calendar_return_query": urlencode(return_params),
         "previous": month_link(_adjacent_month(month, -1)),
         "following": month_link(_adjacent_month(month, 1)),
         "today_url": month_link(today),
@@ -327,10 +351,11 @@ def index(request):
 
 @require_GET
 def detail(request,record_id):
-    obj=get_object_or_404(selection(request),pk=record_id)
+    obj = _with_public_display(get_object_or_404(selection(request), pk=record_id))
     return render(request, 'public_detail.html', {
-        'record': _with_public_display(obj), 'body': render_markdown(obj.body),
+        'record': obj, 'body': render_markdown(obj.body),
         'search_return_url': _search_return_url(request),
+        'calendar_return_url': _calendar_return_url(request, obj),
     })
 
 @require_GET

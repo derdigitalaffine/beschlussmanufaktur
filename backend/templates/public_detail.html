@@ -4,8 +4,8 @@
 {% block title %}{{ record.title }} · Bürgerinformation{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-onboarding.css' %}">{% endblock %}
 {% block content %}
-<a class="bm-guest-back bm-public-back" href="{{ search_return_url|default:'/' }}">
-  <span aria-hidden="true">←</span> {% if search_return_url %}Zurück zu den Suchergebnissen{% else %}Zur Bürgerinformation{% endif %}
+<a class="bm-guest-back bm-public-back" href="{{ search_return_url|default:calendar_return_url|default:'/' }}">
+  <span aria-hidden="true">←</span> {% if search_return_url %}Zurück zu den Suchergebnissen{% elif calendar_return_url %}Zurück zum Sitzungskalender{% else %}Zur Bürgerinformation{% endif %}
 </a>
 <article class="card bm-public-document">
   <header class="bm-public-document-heading">
