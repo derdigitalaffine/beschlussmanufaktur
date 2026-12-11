@@ -81,6 +81,33 @@ class PortalTests(TestCase):
         self.assertContains(response, "Veröffentlichungen recherchieren")
         self.assertContains(self.client.get("/kalender.ics", HTTP_HOST="rat.example.org"), "DTSTART:20261008T160000Z")
 
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_calendar_download_offered_once_and_only_in_meeting_context(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        host = {"HTTP_HOST": "rat.example.org"}
+        home = self.client.get("/", **host)
+        self.assertContains(home, 'href="/kalender.ics"', count=1)
+        self.assertNotContains(home, 'href="/kalender.ics?')
+        for kind in ("template", "minutes", "committee", "unknown"):
+            with self.subTest(kind=kind):
+                response = self.client.get("/", {"art": kind, "q": "Haushalt"}, **host)
+                self.assertNotContains(response, 'href="/kalender.ics')
+
+        for kind in ("", "meeting"):
+            with self.subTest(kind=kind):
+                filters = {"q": "Haushalt", "organisation": str(self.org), "gremium": str(self.committee),
+                           "von": "2026-10-08", "bis": "2026-10-09"}
+                if kind:
+                    filters["art"] = kind
+                response = self.client.get("/", {**filters, "page": 2}, **host)
+                self.assertContains(response, "Passende Sitzungstermine als Kalenderdatei (ICS)", count=1)
+                links = re.findall(r'href="(/kalender\.ics\?[^"]*)"', response.content.decode())
+                self.assertEqual(len(links), 1)
+                link = unescape(links[0])
+                self.assertEqual(parse_qs(urlsplit(link).query), {key: [value] for key, value in filters.items()})
+                self.assertContains(self.client.get(link, **host), "DTSTART:20261008T160000Z")
+
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public",
                        ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
     def test_calendar_month_groups_local_days_and_keeps_scope(self):

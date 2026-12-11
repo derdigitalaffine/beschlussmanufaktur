@@ -85,7 +85,6 @@
     <div class="bm-public-filter-actions">
       <button class="primary" type="submit">Veröffentlichungen suchen</button>
       {% if active_filters %}<a href="/#public-search-heading">Alle Filter zurücksetzen</a>{% endif %}
-      <a href="/kalender.ics?{{ query_string }}">Termine als Kalenderdatei</a>
     </div>
   </form>
   {% if active_filters %}
@@ -106,6 +105,11 @@
   </div>
   {% if meeting_filter_note %}
   <p class="bm-public-filter-help bm-public-filter-notice" id="public-result-filter-help">Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum, oder wählen als Dokumentart „Sitzungen“.</p>
+  {% endif %}
+  {% if not show_upcoming and not filters.art or not show_upcoming and filters.art == 'meeting' %}
+  <div class="bm-public-filter-actions">
+    <a href="/kalender.ics{% if query_string %}?{{ query_string }}{% endif %}">Passende Sitzungstermine als Kalenderdatei (ICS)</a>
+  </div>
   {% endif %}
   <div class="bm-public-list">
     {% for record in page %}
