@@ -44,3 +44,11 @@
 .minutes-workflow .minutes-preview :is(th,td) {padding:.6rem .45rem;vertical-align:top;text-align:left;border-bottom:1px solid var(--bm-reading-divider);overflow-wrap:anywhere}
 .minutes-workflow .minutes-preview thead {background:var(--bm-reading-tint);color:var(--bm-reading-ink)}
 .minutes-workflow .minutes-preview tbody tr:nth-child(even) {background:var(--bm-reading-stripe)}
+
+.minutes-workflow .minutes-jumps { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.minutes-workflow .minutes-jumps .ui-button { max-width:100%; min-height:44px; color:var(--bm-reading-ink); border-color:var(--bm-reading-field-edge); white-space:normal; }
+.minutes-workflow .minutes-jumps .ui-button:is(:hover,:focus-visible) { background:var(--bm-reading-tint); }
+.minutes-workflow :is(#minutes-progress-title,#minutes-editor-title,#minutes-text-title,#minutes-versions-title) { scroll-margin-block-start:5rem; }
+.minutes-workflow :is(.minutes-jumps .ui-button,#minutes-progress-title,#minutes-editor-title,#minutes-text-title,#minutes-versions-title):focus-visible {
+ outline:3px solid var(--bm-reading-ink); outline-offset:3px;
+}

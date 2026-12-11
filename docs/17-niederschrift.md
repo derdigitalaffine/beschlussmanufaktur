@@ -11,3 +11,5 @@ Die öffentliche Fassung wird separat geschrieben und geprüft. Automatische Üb
 Unter **Fassungen und Prüfungen** steht der damalige Prüfstand jeder Fassung. **Fassung … lesen** öffnet den Archivtext, **PDF herunterladen** und **Word herunterladen** speichern genau diese Fassung, sofern Sie sie exportieren dürfen. Die gerade gelesene Fassung ist markiert. Fehlende oder ungültige Archivfassungen zeigen keinen Ersatztext und keine Bearbeitungsaktionen. Öffnen Sie bewusst den aktuellen Stand oder wählen Sie eine vorhandene Archivfassung.
 
 Prüfvermerke sind fachliche Bestätigungen; sie behaupten keine qualifizierte elektronische Signatur. Rechtliche Unterschriften-/Genehmigungserfordernisse müssen vor Betrieb im örtlichen Regelprofil geklärt sein. Wortprotokolle müssen manuell vollständig ausgearbeitet werden, der Entwurf ist kein automatisch erzeugtes Wortprotokoll.
+
+Bei langen Niederschriften führen Sprunglinks im Kopf direkt zu verfügbarem Text, Prüfweg oder Fassungsarchiv. Historische und nicht verfügbare Fassungen verlinken nicht zur Bearbeitung. Die Links funktionieren ohne JavaScript und lösen keine Fachaktion aus.
