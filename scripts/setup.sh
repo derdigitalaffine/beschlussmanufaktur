@@ -416,16 +416,29 @@ require_initial_user_terminal() {
 }
 
 bootstrap_initial_user() {
-  local status=""
+  local status="" line="" result=""
   CURRENT_STEP="Erstbenutzer prüfen"
   if ! status="$(compose run --rm -T --no-deps backend python manage.py shell -c 'from core.models import User; print("BM_INITIAL_USER_EXISTS=" + ("yes" if User.objects.exists() else "no"))')"; then
     die "Benutzerstatus konnte nicht ermittelt werden. Datenbank und Migrationen prüfen; kein weiterer Benutzer wurde angelegt."
   fi
-  case "$status" in
-    *BM_INITIAL_USER_EXISTS=yes*)
+  # Django may emit unrelated informational lines. Only one exact status
+  # line is authoritative; duplicates or malformed status lines must fail closed.
+  while IFS= read -r line; do
+    case "$line" in
+      BM_INITIAL_USER_EXISTS=yes|BM_INITIAL_USER_EXISTS=no)
+        [[ -z "$result" ]] || die "Unbekannter Benutzerstatus: mehrere Statuszeilen; keine Kontoanlage."
+        result="${line#*=}"
+        ;;
+      BM_INITIAL_USER_EXISTS=*)
+        die "Unbekannter Benutzerstatus: ungültige Statuszeile; keine Kontoanlage."
+        ;;
+    esac
+  done <<< "$status"
+  case "$result" in
+    yes)
       say "Es existieren bereits Konten. Der einmalige Bootstrap wird nicht wiederholt. Weitere Menschen sicher über »Menschen und Rollen« einladen."
       ;;
-    *BM_INITIAL_USER_EXISTS=no*)
+    no)
       require_initial_user_terminal
       say "Erstes Verwaltungskonto und Verwaltungsverbund einrichten."
       say "Bitte E-Mail-Adresse, Namen des Verwaltungsverbunds und ein sicheres Passwort (mit Bestätigung) eingeben."

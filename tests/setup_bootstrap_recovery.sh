@@ -19,12 +19,21 @@ if [[ "$*" == *" python manage.py shell -c "* ]]; then
   case "$BM_TEST_SCENARIO" in
     probe-failed) exit 13 ;;
     unknown) printf 'fixture-unknown-status\n' ;;
-    account-failed) printf 'BM_INITIAL_USER_EXISTS=no\n' ;;
+    truncated) printf 'BM_INITIAL_USER_EXISTS=not-read\n' ;;
+    ambiguous) printf 'BM_INITIAL_USER_EXISTS=yes\nBM_INITIAL_USER_EXISTS=no\n' ;;
+    repeated) printf 'BM_INITIAL_USER_EXISTS=no\nBM_INITIAL_USER_EXISTS=no\n' ;;
+    existing) printf 'fixture-notice\nBM_INITIAL_USER_EXISTS=yes\n' ;;
+    account-failed|account-created) printf 'fixture-notice\nBM_INITIAL_USER_EXISTS=no\n' ;;
     *) exit 61 ;;
   esac
   exit 0
 fi
-if [[ "$*" == *" python manage.py bootstrap" && "$BM_TEST_SCENARIO" == account-failed ]]; then exit 17; fi
+if [[ "$*" == *" python manage.py bootstrap" ]]; then
+  case "$BM_TEST_SCENARIO" in
+    account-failed) exit 17 ;;
+    account-created) exit 0 ;;
+  esac
+fi
 exit 61
 STUB
 chmod 700 "$work/bin/docker"
@@ -52,4 +61,22 @@ run_rejected_case stopped 'Die interne Datenbank läuft nicht' 0 0
 run_rejected_case probe-failed 'Benutzerstatus konnte nicht ermittelt werden' 1 0
 run_rejected_case unknown 'Unbekannter Benutzerstatus' 1 0
 run_rejected_case account-failed 'Kontoanlage fehlgeschlagen' 1 1
-printf 'Vier Fehlerpfade ohne Dienststart, Migration oder Änderungen an der Konfigurationsdatei geprüft.\n'
+run_rejected_case truncated 'Unbekannter Benutzerstatus' 1 0
+run_rejected_case ambiguous 'Unbekannter Benutzerstatus' 1 0
+run_rejected_case repeated 'Unbekannter Benutzerstatus' 1 0
+
+run_success_case() {
+  local scenario="$1" message="$2" attempts="$3"
+  export BM_TEST_SCENARIO="$scenario"
+  : > "$BM_TEST_DOCKER_LOG"
+  script -qec 'bash setup.sh --stack internal --initial-user-only --env-file "$BM_TEST_ENV"' /dev/null > "$work/response.log" 2>&1
+  grep -Fq "$message" "$work/response.log"
+  [[ "$(grep -cF 'python manage.py shell -c' "$BM_TEST_DOCKER_LOG" || true)" == 1 ]]
+  [[ "$(grep -cF 'python manage.py bootstrap' "$BM_TEST_DOCKER_LOG" || true)" == "$attempts" ]]
+  ! grep -Eq ' (build|up|down|stop|start|rm|migrate) ' "$BM_TEST_DOCKER_LOG"
+  ! grep -Fq 'fixture-notice' "$work/response.log"
+  cmp "$BM_TEST_ENV" "$work/snapshot"
+}
+run_success_case existing 'Es existieren bereits Konten' 0
+run_success_case account-created 'Verwaltungskonto eingerichtet' 1
+printf 'Neun Erstkonto-Statusfälle ohne Dienststart, Migration oder Änderungen an der Konfigurationsdatei geprüft.\n'
