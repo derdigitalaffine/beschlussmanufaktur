@@ -30,6 +30,44 @@ class PdfEditorialDesignTests(SimpleTestCase):
         self.assertEqual(pdf.root_object["/Lang"], "de-DE")
         self.assertIs(pdf.root_object["/ViewerPreferences"]["/DisplayDocTitle"].value, True)
 
+    def test_standalone_bookmarks_follow_visible_headings_and_pages(self):
+        markdown = (
+            "# Rückblick &amp; Eröffnung\n\nProsa ohne Lesezeichen.\n\n"
+            "### Prüfschritte\n\n"
+            + "Die Arbeitsgruppe hat beraten und den Sachverhalt dokumentiert.\n\n" * 70
+            + "#### Unterpunkt\n\nSo geht es weiter.\n\n"
+            "## Prüfschritte\n\nZweiter Abschnitt zum gleichen Thema.\n\n"
+            "# Ausblick\n\nLetzter Abschnitt."
+        )
+        data, _ = export("Musterunterlage", markdown, metadata=["Anlage 1"])
+        pdf = PdfReader(io.BytesIO(data))
+        root, children, end = pdf.outline
+        first, nested, repeated = children
+        self.assertEqual(root.title, "Rückblick & Eröffnung")
+        self.assertEqual(first.title, repeated.title)
+        self.assertEqual(first.title, "Prüfschritte")
+        self.assertEqual(end.title, "Ausblick")
+
+        (subsection,) = nested
+        self.assertEqual(subsection.title, "Unterpunkt")
+        target_pages = [pdf.get_destination_page_number(item) for item in (root, first, subsection, repeated, end)]
+        self.assertEqual(target_pages, sorted(target_pages))
+        self.assertGreater(target_pages[2], target_pages[1])
+        self.assertEqual(subsection.typ, "/XYZ")
+        self.assertIsNotNone(subsection.top)
+        page = pdf.pages[target_pages[2]].extract_text()
+        self.assertIn("Unterpunkt", page)
+        self.assertNotIn("/StructTreeRoot", pdf.root_object)
+        self.assertTrue(all("/Annots" not in p for p in pdf.pages))  # No external or hidden inline links.
+
+    def test_standalone_outline_ignores_suppressed_title_and_plain_paragraphs(self):
+        data, _ = export("Titel", "# Titel\n\n#### Sichtbarer Abschnitt\n\nInhalt.",
+                         suppress_body_title=True)
+        pdf = PdfReader(io.BytesIO(data))
+        self.assertEqual([item.title for item in pdf.outline], ["Sichtbarer Abschnitt"])
+        plain, _ = export("Nur Text", "Ein Absatz.\n\n- Erster Punkt")
+        self.assertEqual(PdfReader(io.BytesIO(plain)).outline, [])
+
     def test_long_body_paginated_without_loss(self):
         body = '# Sachstand\n\n' + ('Ein Satz mit belastbarem Inhalt.\n\n' * 140)
         data, _ = export('Umfangreiche Vorlage', body)

@@ -39,6 +39,11 @@ Logo/Wappen, Farben, freigegebene Schriften, Briefkopf/Fußzeile, Portaltexte, I
 
 PDF/DOCX verwenden konsistente Systemlayouts mit CI, Tabellen, Anlagenverzeichnis und Seitenlogik. PDF-Gesamtmappe hat Inhaltsverzeichnis, Seitennummern und optionales Duplexlayout. Empfängergruppen erhalten nur berechtigte Unterlagen. Eine CI-Änderung ersetzt nicht rückwirkend archivierte Versand-/Freigabestände. Persönliche Notizen erscheinen nicht unbeabsichtigt in amtlichen Exporten.
 
+In einzeln exportierten PDFs führen die Lesezeichen des PDF-Readers direkt zu
+den sichtbaren Überschriften, sofern die Vorlage oder Niederschrift solche
+enthält. Die Gesamtmappe behält ihre eigene Tagesordnungsnavigation. Lesezeichen
+allein sind kein Nachweis für PDF/UA.
+
 ## Portale und Benachrichtigungen
 
 Mandatsträger: Sitzungen, Änderungen, Unterlagen, PDF-Mappen, Aufgaben, persönliche Notizen, Fraktionsarbeit und digitale Abstimmung. Bürger: Einsicht, Recherche, Kalender und veröffentlichte Organisations-/Personeninformationen, ohne Login oder Themenabo.

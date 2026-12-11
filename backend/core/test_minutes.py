@@ -1,3 +1,5 @@
+import io
+from pypdf import PdfReader
 from django.test import TestCase,override_settings
 from django.core.exceptions import ValidationError,PermissionDenied
 from .test_meetings import MeetingFixture
@@ -42,6 +44,17 @@ class MinutesTests(MeetingFixture,TestCase):
     def test_pages_and_export(self):
         self.assertContains(self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/'),'Niederschrift')
         r=self.client.get(f'/sitzungen/{self.meeting.pk}/niederschrift/1/pdf/');self.assertEqual(r.status_code,200);self.assertTrue(r.content.startswith(b'%PDF'))
+    def test_pdf_bookmarks_only_use_the_requested_archived_version(self):
+        self.action("save", data={"kind": "result", "markdown": "# Archiviertes Ergebnis\n\nText der alten Fassung.",
+                                  "public_markdown": ""})
+        self.action("save", data={"kind": "result", "markdown": "# Neu und nicht Teil des Archivs\n\nAnderer Inhalt.",
+                                  "public_markdown": ""})
+        response = self.client.get(f"/sitzungen/{self.meeting.pk}/niederschrift/2/pdf/")
+        self.assertEqual(response.status_code, 200)
+        pdf = PdfReader(io.BytesIO(response.content))
+        self.assertEqual([item.title for item in pdf.outline], ["Archiviertes Ergebnis"])
+        self.assertNotIn("Neu und nicht Teil des Archivs", "\n".join(p.extract_text() for p in pdf.pages))
+
     def test_archive_has_named_actions_and_historical_review_status(self):
         self.approve()
         url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
