@@ -341,10 +341,14 @@
 }
 .bm-public-ui #inhalt .bm-public-pagination a:hover{background:#e6f3e8}
 .bm-public-ui #inhalt .bm-public-back{
-  display:inline-flex;margin:0 0 1.15rem;font-size:.84rem;font-weight:790;
-  text-decoration:none;color:#216b5e;
+  display:inline-flex;align-items:center;gap:.45rem;min-height:44px;margin:0 0 1rem;
+  font-size:.84rem;font-weight:790;text-decoration:none;color:var(--bm-reading-ink);
 }
 .bm-public-ui #inhalt .bm-public-back:hover{text-decoration:underline}
+.bm-public-ui #inhalt :is(.bm-public-back,#public-results-heading):focus-visible{
+  outline:3px solid var(--bm-reading-ink);outline-offset:3px;
+}
+.bm-public-ui #inhalt #public-results-heading{scroll-margin-block-start:1rem}
 .bm-public-ui #inhalt .bm-public-document{
   max-width:1040px;margin:0 auto;padding:clamp(1.5rem,4vw,3.25rem);
   border-radius:22px;background:#fff;border:1px solid #dce8df;

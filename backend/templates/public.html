@@ -104,14 +104,14 @@
 </section>
 <section class="bm-public-results" aria-labelledby="public-results-heading">
   <div class="bm-public-section-heading">
-    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading">Veröffentlichte Informationen</h2></div>
+    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading" tabindex="-1">Veröffentlichte Informationen</h2></div>
     <p>{{ page.paginator.count }} Treffer · Nur freigegebene Fassungen</p>
   </div>
   <div class="bm-public-list">
     {% for record in page %}
     <article class="card bm-public-result">
       {% include "partials/public_record_meta.html" with record=record only %}
-      <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
+      <h3><a href="{% url 'public_detail' record.pk %}?{{ result_return_query }}">{{ record.title }}</a></h3>
       <p>{{ record.body|truncatechars:240 }}</p>
 
     </article>

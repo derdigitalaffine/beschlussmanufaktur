@@ -2,7 +2,7 @@
 import uuid
 from datetime import UTC, date
 from itertools import groupby
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode
 from heapq import nsmallest
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -137,6 +137,48 @@ _SEARCH_KIND_OPTIONS = (
     ("meeting", "Sitzungen"), ("template", "Vorlagen"), ("minutes", "Niederschriften"),
 )
 _ADVANCED_FILTERS = ("organisation", "gremium", "von", "bis")
+
+
+def _search_return_params(params, page=None):
+    """Navigation only: copy no destinations, unpublished metadata, or new filters."""
+    state = {}
+    q = params.get("q", "").strip()[:200]
+    if q:
+        state["q"] = q
+    kind = params.get("art", "")
+    if kind in _RECORD_KIND_LABELS:
+        state["art"] = kind
+    for key in ("organisation", "gremium"):
+        raw = params.get(key, "")
+        if len(raw) != 36:
+            continue
+        try:
+            state[key] = str(uuid.UUID(raw))
+        except ValueError:
+            continue
+    for key in ("von", "bis"):
+        raw = params.get(key, "")
+        day = _filter_date(raw) if len(raw) == 10 else None
+        if day:
+            state[key] = day.isoformat()
+    raw_page = str(page if page is not None else params.get("page", ""))
+    if 1 <= len(raw_page) <= 9 and raw_page.isascii() and raw_page.isdecimal() and int(raw_page) > 1:
+        state["page"] = int(raw_page)
+    return state
+
+
+def _search_return_url(request):
+    if "zur_suche" not in request.GET:
+        return ""
+    packed = request.GET["zur_suche"]
+    if len(packed) > 3600:
+        return ""
+    try:
+        submitted = dict(parse_qsl(packed, max_num_fields=7))
+    except ValueError:
+        return ""
+    state = _search_return_params(submitted)
+    return reverse("home") + ("?" + urlencode(state) if state else "") + "#public-results-heading"
 
 
 def _search_display(params, organizations, committees):
@@ -275,6 +317,7 @@ def index(request):
     committees = list(directories.filter(kind="committee"))
     return render(request, "public.html", {
         "page": page, "query_string": query.urlencode(),
+        "result_return_query": urlencode({"zur_suche": urlencode(_search_return_params(request.GET, page.number))}),
         "organizations": organizations, "committees": committees,
         "show_upcoming": show_upcoming,
         "upcoming_meetings": _next_public_meetings(records, timezone.now()) if show_upcoming else (),
@@ -285,7 +328,10 @@ def index(request):
 @require_GET
 def detail(request,record_id):
     obj=get_object_or_404(selection(request),pk=record_id)
-    return render(request,'public_detail.html',{'record':_with_public_display(obj),'body':render_markdown(obj.body)})
+    return render(request, 'public_detail.html', {
+        'record': _with_public_display(obj), 'body': render_markdown(obj.body),
+        'search_return_url': _search_return_url(request),
+    })
 
 @require_GET
 def calendar_feed(request):

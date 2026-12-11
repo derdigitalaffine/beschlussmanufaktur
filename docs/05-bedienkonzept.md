@@ -80,3 +80,7 @@ beziehen sich auf Sitzungen. Aktive Filter lassen sich einzeln entfernen.
 Der Titel eines Treffers öffnet seine freigegebene Fassung. Suche, Ergebniszahl,
 Filteroptionen und Kalenderdatei bleiben auf das aktuelle öffentliche Portal
 beschränkt.
+
+### Rückweg aus der öffentlichen Recherche
+
+Ein Treffer öffnet die freigegebene Lesefassung. „Zurück zu den Suchergebnissen“ führt ohne JavaScript zur ursprünglichen Ergebnisseite zurück und behält Suchbegriff, Dokumentart, Körperschaft, Gremium und Datumsfilter. Wer die Lesefassung ohne Recherchekontext öffnet, gelangt über „Zur Bürgerinformation“ zur Startseite. In beiden Fällen bleiben Veröffentlichungsgrenzen und Downloadrechte gleich.
