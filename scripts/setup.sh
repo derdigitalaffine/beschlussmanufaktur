@@ -655,28 +655,41 @@ say "Baue alle aktiven Dienst-Images einschließlich Web-Eingang und Hintergrund
 compose build || die "Ein Dienst-Image konnte nicht gebaut werden. Das Setup hat noch keine Datenbank gestartet und keine Migration ausgeführt."
 compose build backup-tools || die "Das Sicherungs-Image konnte nicht gebaut werden. Das Setup hat noch keine Datenbank gestartet und keine Migration ausgeführt."
 
+# Separate the failing phase and Docker exit status without printing arguments or secrets.
+setup_stage() {
+  local detail="$1" status
+  shift
+  if "$@"; then
+    return 0
+  else
+    status=$?
+  fi
+  printf 'FEHLER [%s]: %s (Docker-Exitcode %s).\n' "$CURRENT_STEP" "$detail" "$status" >&2
+  exit "$status"
+}
+
 CURRENT_STEP="Datenbank"
 if [[ "$STACK" == internal ]]; then
-  compose up -d --wait db
+  setup_stage "Interne Datenbank nicht bereit" compose up -d --wait db
   CURRENT_STEP="Datenbankschema intern"
-  compose run --rm -T --no-deps backend python manage.py migrate --noinput
+  setup_stage "Migration im Fachsystem fehlgeschlagen" compose run --rm -T --no-deps backend python manage.py migrate --noinput
   bootstrap_initial_user
 else
-  compose up -d --wait protected-db public-db
+  setup_stage "Externe Datenbanken nicht bereit" compose up -d --wait protected-db public-db
   CURRENT_STEP="Datenbankschema extern"
-  compose run --rm -T --no-deps protected python manage.py migrate --noinput
-  compose run --rm -T --no-deps public python manage.py migrate --noinput
+  setup_stage "Migration des geschützten Portals fehlgeschlagen" compose run --rm -T --no-deps protected python manage.py migrate --noinput
+  setup_stage "Migration des öffentlichen Portals fehlgeschlagen" compose run --rm -T --no-deps public python manage.py migrate --noinput
   say "Externe Konten werden nicht lokal gebootstrapped; Provisionierung erfolgt ausschließlich intern."
 fi
 
 CURRENT_STEP="Dienststart"
-compose up -d --wait --no-build
+setup_stage "Anwendungsdienste nicht vollständig gestartet" compose up -d --wait --no-build
 
 CURRENT_STEP="Readiness"
 apps=(backend)
 [[ "$STACK" == external ]] && apps=(protected public)
 for app in "${apps[@]}"; do
-  compose exec -T "$app" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready/',timeout=10)"
+  setup_stage "Readiness für Dienst $app fehlgeschlagen" compose exec -T "$app" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready/',timeout=10)"
   say "Bereit: $app (interne Django-DB-Bereitschaft)."
 done
 

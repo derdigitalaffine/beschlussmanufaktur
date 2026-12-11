@@ -39,7 +39,25 @@ case "$*" in
     fi
     exit 0 ;;
   *' build '*) exit 0 ;;
-  *' up -d --wait protected-db public-db'|*' manage.py migrate --noinput'|*' up -d --wait --no-build'|*' exec -T '*) exit 0 ;;
+  *' up -d --wait protected-db public-db')
+    [[ "$BM_TEST_SCENARIO" != database-failed ]] || exit 81
+    exit 0 ;;
+  *' protected python manage.py migrate --noinput')
+    [[ "$BM_TEST_SCENARIO" != protected-migration-failed ]] || exit 82
+    exit 0 ;;
+  *' public python manage.py migrate --noinput')
+    [[ "$BM_TEST_SCENARIO" != public-migration-failed ]] || exit 83
+    exit 0 ;;
+  *' up -d --wait --no-build')
+    [[ "$BM_TEST_SCENARIO" != services-failed ]] || exit 84
+    exit 0 ;;
+  *' exec -T protected '*)
+    [[ "$BM_TEST_SCENARIO" != protected-readiness-failed ]] || exit 85
+    exit 0 ;;
+  *' exec -T public '*)
+    [[ "$BM_TEST_SCENARIO" != public-readiness-failed ]] || exit 86
+    exit 0 ;;
+  *' exec -T '*) exit 0 ;;
   *) exit 99 ;;
 esac
 """)
@@ -166,6 +184,44 @@ esac
         self.assertNotIn("manage.py bootstrap", self.log.read_text())
         self.assertIn("Bereit: protected", result.stderr)
         self.assertIn("Bereit: public", result.stderr)
+
+    def test_external_setup_stops_at_each_failed_stage_without_rollback_or_success(self):
+        operations = (
+            "build", "build backup-tools", "up -d --wait protected-db public-db",
+            "run --rm -T --no-deps protected python manage.py migrate --noinput",
+            "run --rm -T --no-deps public python manage.py migrate --noinput",
+            "up -d --wait --no-build", "exec -T protected", "exec -T public",
+        )
+        for length, phase, scenario in (
+            (3, "Datenbank", "database-failed"),
+            (4, "Datenbankschema extern", "protected-migration-failed"),
+            (5, "Datenbankschema extern", "public-migration-failed"),
+            (6, "Dienststart", "services-failed"),
+            (7, "Readiness", "protected-readiness-failed"),
+            (8, "Readiness", "public-readiness-failed"),
+        ):
+            with self.subTest(scenario=scenario):
+                self.log.write_text("")
+                before = self.config.read_bytes()
+                mode = self.config.stat().st_mode
+                result = subprocess.run(
+                    self.args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": scenario},
+                    input="j\nj\n", text=True, capture_output=True, timeout=15,
+                )
+                self.assertEqual(result.returncode, 78 + length)
+                self.assertIn(f"FEHLER [{phase}]", result.stderr)
+                self.assertNotIn("Erstinstallation des Stacks", result.stderr)
+                self.assertNotIn("Bereit: public", result.stderr)
+                self.assertEqual("Bereit: protected" in result.stderr, scenario == "public-readiness-failed")
+                self.assertEqual(self.config.read_bytes(), before)
+                self.assertEqual(self.config.stat().st_mode, mode)
+                calls = self.log.read_text().splitlines()
+                mutations = [call for call in calls
+                             if any(f" {command} " in f"{call} " for command in
+                                    ("build", "up", "run", "exec", "down", "rm", "prune", "volume"))]
+                self.assertEqual(len(mutations), length, calls)
+                for call, operation in zip(mutations, operations[:length]):
+                    self.assertIn(" " + operation + " ", call + " ")
 
     def test_external_dialog_rejects_case_equivalent_hosts_without_writing(self):
         target = self.config.with_name("same-host.env")
