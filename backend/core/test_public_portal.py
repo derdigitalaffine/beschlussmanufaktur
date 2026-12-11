@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import uuid
 from django.test import TestCase, RequestFactory, override_settings
@@ -16,6 +18,66 @@ class PortalTests(TestCase):
     def setUp(self):
         self.org=uuid.uuid4();self.committee=uuid.uuid4();self.rf=RequestFactory()
         self.record=PublicRecord.objects.create(id=uuid.uuid4(),organization_id=self.org,kind='meeting',title='Rat öffentlich',body='Öffentlicher Haushaltsplan',metadata={'starts_at':'2026-10-08T18:00:00+02:00','ends_at':'2026-10-08T20:00:00+02:00','location':'Saal\nBEGIN:VEVENT','committee_id':str(self.committee)})
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
+    def test_upcoming_home_is_scoped_and_ordered_by_instant(self):
+        other_org = uuid.uuid4()
+        for host, org in (("rat.example.org", self.org), ("fremd.example.org", other_org)):
+            PortalConfiguration.objects.create(organization_id=org, domains=[host], organizations=[str(org)])
+
+        def meeting(number, start, *, org=None, kind="meeting", end="2026-11-02T18:00:00+00:00"):
+            return PublicRecord.objects.create(
+                id=uuid.UUID(int=number), organization_id=org or self.org, kind=kind,
+                title=f"Synthetischer Termin {number:02}",
+                metadata={"starts_at": start, "ends_at": end, "location": "Rathaus <Saal>"},
+            )
+
+        past = meeting(19, "2026-10-24T21:59:59+00:00")
+        latter = meeting(22, "2026-10-24T22:30:00+00:00")
+        earlier = meeting(21, "2026-10-25T00:30:00+02:00")
+        fold_first = meeting(23, "2026-10-25T02:45:00+02:00")
+        fold_second = meeting(24, "2026-10-25T02:15:00+01:00")
+        last = meeting(25, "2026-10-26T08:00:00+01:00")
+        overflow = meeting(26, "2026-10-26T09:00:00+01:00")
+        naive = meeting(27, "2026-10-25T03:30:00")
+        malformed = meeting(28, "2026-10-43T03:30:00Z")
+        foreign = meeting(29, "2026-10-24T22:15:00+00:00", org=other_org)
+        other_kind = meeting(30, "2026-10-24T22:15:00+00:00", kind="minutes")
+        backward = meeting(31, "2026-10-24T22:15:00+00:00", end="2026-10-24T22:00:00+00:00")
+        withdrawn = meeting(32, "2026-10-24T22:00:01+00:00")
+        withdrawn_id = withdrawn.pk
+        withdrawn.delete()
+
+        with patch("core.public_portal.timezone.now", return_value=datetime(2026, 10, 24, 22, tzinfo=UTC)):
+            response = self.client.get("/", HTTP_HOST="rat.example.org")
+            foreign_response = self.client.get("/", HTTP_HOST="fremd.example.org")
+            search = self.client.get("/", {"q": past.title}, HTTP_HOST="rat.example.org")
+        expected = [earlier, latter, fold_first, fold_second, last]
+        self.assertEqual(list(response.context["upcoming_meetings"]), expected)
+        section = response.content.decode().split('aria-labelledby="public-upcoming-heading">', 1)[1].split('</section>', 1)[0]
+        for entry in expected:
+            self.assertIn(f'href="/informationen/{entry.pk}/"', section)
+        self.assertIn("25.10.2026, 00:30 Uhr", section)
+        self.assertIn("Rathaus &lt;Saal&gt;", section)
+        self.assertIn("Alle Sitzungen", section)
+        self.assertIn("/kalender.ics", section)
+        for entry in (past, overflow, naive, malformed, foreign, other_kind, backward):
+            self.assertNotIn(entry.title, section)
+        self.assertEqual(list(foreign_response.context["upcoming_meetings"]), [foreign])
+        self.assertNotContains(search, "Nächste Sitzungen")
+        self.assertContains(search, past.title)
+        self.assertEqual(self.client.get(f"/informationen/{foreign.pk}/", HTTP_HOST="rat.example.org").status_code, 404)
+        self.assertEqual(self.client.get(f"/informationen/{withdrawn_id}/", HTTP_HOST="rat.example.org").status_code, 404)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_upcoming_empty_keeps_search_and_calendar(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        with patch("core.public_portal.timezone.now", return_value=datetime(2026, 12, 1, tzinfo=UTC)):
+            response = self.client.get("/", HTTP_HOST="rat.example.org")
+        self.assertContains(response, "Es sind derzeit keine kommenden Sitzungstermine veröffentlicht.")
+        self.assertContains(response, "Veröffentlichungen recherchieren")
+        self.assertContains(self.client.get("/kalender.ics", HTTP_HOST="rat.example.org"), "DTSTART:20261008T160000Z")
+
     def test_search_and_filters(self):
         for params in [{'q':'Haushalt'},{'organisation':str(self.org),'gremium':str(self.committee)},{'von':'2026-10-08','bis':'2026-10-08'}]:self.assertEqual(list(selection(self.rf.get('/',params))),[self.record])
         for params in [{'organisation':'invalid'},{'von':'2026-02-30'},{'bis':'2026-10-07'},{'art':'password'}]:self.assertFalse(selection(self.rf.get('/',params)).exists())

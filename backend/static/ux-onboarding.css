@@ -442,3 +442,5 @@
     border:1px solid CanvasText;
   }
 }
+
+.bm-public-ui #inhalt .bm-public-upcoming-list { list-style: none; padding: 0; margin: 0; }

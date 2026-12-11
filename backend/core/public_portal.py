@@ -1,6 +1,7 @@
 """Read-only queries over the positive public projection."""
 import uuid
 from datetime import UTC
+from heapq import nsmallest
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -188,9 +189,24 @@ def _search_display(params, organizations, committees):
     }
 
 
+def _next_public_meetings(records, now):
+    """Use only dated meetings in the already host-scoped public projection."""
+    def future():
+        meetings = records.filter(kind="meeting").only("id", "kind", "title", "metadata").order_by()
+        for record in meetings.iterator(chunk_size=200):
+            start = _public_instant(record.metadata, "starts_at")
+            end = _public_instant(record.metadata, "ends_at")
+            if start is not None and end is not None and end > start and start >= now:
+                yield start.astimezone(UTC), record.pk, record
+
+    selected = nsmallest(5, future(), key=lambda row: row[:2])
+    return [_with_public_display(record) for _, _, record in selected]
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
+    show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
     query = request.GET.copy()
@@ -203,6 +219,8 @@ def index(request):
     return render(request, "public.html", {
         "page": page, "query_string": query.urlencode(),
         "organizations": organizations, "committees": committees,
+        "show_upcoming": show_upcoming,
+        "upcoming_meetings": _next_public_meetings(records, timezone.now()) if show_upcoming else (),
         **_search_display(request.GET, organizations, committees),
     })
 

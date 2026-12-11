@@ -12,6 +12,28 @@
     <span>Ohne Bürgerkonto nutzbar</span>
   </div>
 </section>
+{% if show_upcoming %}
+<section class="bm-public-results" aria-labelledby="public-upcoming-heading">
+  <div class="bm-public-section-heading"><h2 id="public-upcoming-heading">Nächste Sitzungen</h2></div>
+  {% if upcoming_meetings %}
+  <ul class="bm-public-list bm-public-upcoming-list" role="list">
+    {% for record in upcoming_meetings %}
+    <li class="card bm-public-result">
+      <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
+      {% include "partials/public_record_meta.html" with record=record only %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="card bm-public-empty">Es sind derzeit keine kommenden Sitzungstermine veröffentlicht.</p>
+  {% endif %}
+  <nav class="bm-public-filter-actions" aria-label="Sitzungen und Recherche">
+    <a href="?art=meeting#public-results-heading">Alle Sitzungen</a>
+    <a href="#public-search-heading">Veröffentlichungen recherchieren</a>
+    <a href="{% url 'public_calendar' %}">Termine als Kalenderdatei (ICS)</a>
+  </nav>
+</section>
+{% endif %}
 <section class="bm-public-search-region" aria-labelledby="public-search-heading">
   <div class="bm-public-section-heading">
     <div><span class="eyebrow">Gezielt recherchieren</span><h2 id="public-search-heading">Informationen finden</h2></div>
