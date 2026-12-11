@@ -84,3 +84,7 @@ beschränkt.
 ### Rückweg aus der öffentlichen Recherche
 
 Ein Treffer öffnet die freigegebene Lesefassung. „Zurück zu den Suchergebnissen“ führt ohne JavaScript zur ursprünglichen Ergebnisseite zurück und behält Suchbegriff, Dokumentart, Körperschaft, Gremium und Datumsfilter. Wer die Lesefassung ohne Recherchekontext öffnet, gelangt über „Zur Bürgerinformation“ zur Startseite. In beiden Fällen bleiben Veröffentlichungsgrenzen und Downloadrechte gleich.
+
+### Rückweg aus dem öffentlichen Monatskalender
+
+Wer einen Termin aus dem Monatskalender öffnet, kann mit „Zurück zum Sitzungskalender“ in denselben Monat zurückkehren. Ein gewählter Körperschaftsfilter bleibt erhalten. Der Rücklink führt zum jeweiligen Sitzungstag, wenn er noch in diesem Monat liegt. Einstieg über die Suche und direkte Sitzungslinks behalten ihre bisherigen Rückwege.

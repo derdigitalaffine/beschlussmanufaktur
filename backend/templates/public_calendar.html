@@ -47,7 +47,7 @@
   <ul class="bm-public-list bm-public-upcoming-list" role="list">
     {% for record in group.records %}
     <li class="card bm-public-result">
-      <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
+      <h3><a href="{% url 'public_detail' record.pk %}?{{ calendar_return_query }}">{{ record.title }}</a></h3>
       <div class="bm-public-result-meta">
         <span><time datetime="{{ record.public_starts_at|date:'c' }}">{{ record.public_starts_at|date:"H:i" }} Uhr</time>{% if record.public_location %} · {{ record.public_location }}{% endif %}</span>
         <span class="bm-public-kind">Veröffentlicht</span>

@@ -122,7 +122,7 @@ class PortalTests(TestCase):
         self.assertEqual([[p.pk for p in g["records"]] for g in nov.context["groups"]],
                          [[first.pk, tied.pk], [next_day.pk]])
         self.assertContains(nov, 'id="public-day-2026-11-01"')
-        self.assertContains(nov, f'href="/informationen/{first.pk}/"')
+        self.assertContains(nov, f'href="/informationen/{first.pk}/?kalendermonat=2026-11"')
         self.assertContains(nov, "Saal &lt;Nord&gt;")
         self.assertContains(nov, "Veröffentlicht")
         for record in (foreign_record, legacy, other_kind, reversed_time):
@@ -423,3 +423,36 @@ class PortalTests(TestCase):
                 result = self.client.get(path, {"zur_suche": raw})
                 self.assertEqual(result.status_code, 200)
                 self.assertIn(result.context["search_return_url"], ("", "/#public-results-heading"))
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public",
+                       ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
+    def test_calendar_return_retains_selected_month_and_organization(self):
+        other = uuid.uuid4()
+        for host, org in (("rat.example.org", self.org), ("fremd.example.org", other)):
+            PortalConfiguration.objects.create(organization_id=org, domains=[host], organizations=[str(org)])
+            PublicRecord.objects.create(id=org, organization_id=org, kind="organization",
+                                        title=f"Körperschaft {host}", body="", metadata={})
+        original = {"monat": "2026-10", "organisation": str(self.org)}
+        host = {"HTTP_HOST": "rat.example.org"}
+        calendar = self.client.get("/kalender/", original, **host)
+        path = f"/informationen/{self.record.pk}/"
+        link = unescape(re.search(r'href="(' + re.escape(path) + r'[^"]*)"', calendar.content.decode())[1])
+        self.assertEqual(parse_qs(urlsplit(link).query),
+                         {"kalendermonat": ["2026-10"], "kalenderorganisation": [str(self.org)]})
+        detail_page = self.client.get(link, **host)
+        self.assertContains(detail_page, "Zurück zum Sitzungskalender")
+        back = detail_page.context["calendar_return_url"]
+        self.assertEqual(back, "/kalender/?" + urlencode(original) + "#public-day-2026-10-08")
+        returned = self.client.get(back.split("#")[0], **host)
+        self.assertContains(returned, self.record.title)
+        self.assertContains(returned, f'value="{self.org}" selected')
+        self.assertEqual(self.client.get(link, HTTP_HOST="fremd.example.org").status_code, 404)
+        for params in ({"kalendermonat": "2026-13"},
+                       {"kalendermonat": "2026-10", "kalenderorganisation": str(other)}):
+            invalid = self.client.get(path, params, **host)
+            self.assertContains(invalid, self.record.title)
+            self.assertEqual(invalid.context["calendar_return_url"], "")
+            self.assertContains(invalid, "Zur Bürgerinformation")
+        from_search = self.client.get(link + "&zur_suche=q%3DTest", **host)
+        self.assertContains(from_search, "Zurück zu den Suchergebnissen")
+        self.assertContains(from_search, 'href="/?q=Test#public-results-heading"')
