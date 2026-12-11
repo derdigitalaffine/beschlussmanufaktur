@@ -39,12 +39,30 @@ for role in protected public; do
 done
 
 compose run --rm --no-deps protected python manage.py shell -c '
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
-from core.models import ExternalDocument
+from django.utils import timezone
+from core.models import ExchangeState, ExternalDocument, Meeting, Membership, Minutes, Organization, RegistryRecord, User
+from core.session_transfer import prepare_return
 ExternalDocument.objects.create(id=uuid4(), organization_id=uuid4(), title="Geschützte CI-Vorlage",
                                 markdown="Nur geschützte Testdaten", version=7)
 Path("/app/data/restore-fixture.bin").write_bytes(b"protected files fixture")
+organization = Organization.objects.create(name="CI-Testkörperschaft", kind="association", is_test_data=True)
+clerk = User.objects.create_user(username="ci-return-clerk", email="ci-return@example.invalid")
+context = Membership.objects.create(user=clerk, organization=organization, role="clerk")
+committee = RegistryRecord.objects.create(organization=organization, kind="committee", name="CI-Testgremium")
+start = timezone.now() - timedelta(hours=2)
+meeting = Meeting.objects.create(
+    organization=organization, committee=committee, title="CI-Rückgabe wartet",
+    starts_at=start, ends_at=start + timedelta(hours=1), location="CI-Testort",
+    chair=clerk, scribe=clerk, created_by=clerk, state="finished", leading_server="protected",
+    authority_base=7, version=9, permission_snapshot={str(context.pk): ["protocol"]},
+)
+Minutes.objects.create(meeting=meeting, markdown="Noch nicht zurückgegebenes CI-Protokoll.")
+ExchangeState.objects.create(channel="protected", revision=7, received_at=timezone.now())
+change = prepare_return(context, meeting, meeting.version)
+assert change.state == "pending" and change.base_version == 7
 '
 compose run --rm --no-deps public python manage.py shell -c '
 from uuid import uuid4
@@ -74,23 +92,38 @@ compose up -d --wait protected-db public-db
 python ops/backup.py restore --stack external --archive "$archive" --destination "$work/verified" --key-file "$work/backup.key" --apply
 
 compose run --rm --no-deps protected python manage.py shell -c '
+from hashlib import sha256
+import json
 from pathlib import Path
 from django.conf import settings
 from core.maintenance import enabled
-from core.models import ExternalDocument, PublicRecord
+from core.models import ExchangeState, ExternalDocument, Membership, PublicRecord, SessionReturn
 assert settings.SERVER_ROLE == "protected" and enabled()
 assert ExternalDocument.objects.get(title="Geschützte CI-Vorlage").version == 7
 assert not PublicRecord.objects.exists()
 assert Path("/app/data/restore-fixture.bin").read_bytes() == b"protected files fixture"
+change = SessionReturn.objects.select_related("meeting", "requested_by").get(meeting__title="CI-Rückgabe wartet")
+assert change.state == "pending" and change.base_version == 7 and change.reviewed_by_id is None
+assert change.meeting.state == "return_pending" and change.meeting.leading_server == "protected"
+assert change.meeting.version == 10 and change.bundle["version"] == 9
+assert ExchangeState.objects.get(channel="protected").revision == 7
+assert change.bundle["state"] == "finished" and change.bundle["meeting_id"] == str(change.meeting_id)
+assert change.digest == sha256(json.dumps(change.bundle, sort_keys=True).encode()).hexdigest()
+assert change.requested_by.email == "ci-return@example.invalid"
+assert Membership.objects.filter(pk=change.context_id, user=change.requested_by,
+                                 organization=change.meeting.organization, role="clerk").exists()
+assert len(change.bundle["tables"]["minutes"]) == 1
+assert change.bundle["tables"]["minutes"][0]["markdown"] == "Noch nicht zurückgegebenes CI-Protokoll."
 '
 compose run --rm --no-deps public python manage.py shell -c '
 from pathlib import Path
 from django.conf import settings
 from core.maintenance import enabled
-from core.models import ExternalDocument, PublicRecord
+from core.models import ExternalDocument, Meeting, PublicRecord, SessionReturn
 assert settings.SERVER_ROLE == "public" and enabled()
 assert PublicRecord.objects.get(title="Öffentliche CI-Vorlage").version == 3
-assert not ExternalDocument.objects.exists()
+assert not ExternalDocument.objects.exists() and not Meeting.objects.exists()
+assert not SessionReturn.objects.exists()
 assert not Path("/app/data/restore-fixture.bin").exists()
 '
 compose run --rm --no-deps backup-tools python -c '
@@ -104,4 +137,4 @@ if python ops/backup.py restore --stack external --archive "$archive" --destinat
   exit 1
 fi
 grep -Fq 'Zieldatenbank nicht leer' "$work/rejected.log"
-printf 'External restore: isolated protected/public data, maintenance flags, files and TLS/Caddy volume markers verified.\n'
+printf 'External restore: isolated protected/public data, pending return, maintenance flags, files and TLS/Caddy volume markers verified.\n'
