@@ -1,6 +1,7 @@
 """Black-box installer preflight with synthetic config and a stub Docker CLI."""
 import os
 import pty
+import shlex
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -192,6 +193,10 @@ esac
             "run --rm -T --no-deps public python manage.py migrate --noinput",
             "up -d --wait --no-build", "exec -T protected", "exec -T public",
         )
+        config = self.config.with_name("external Test.env")
+        config.write_bytes(self.config.read_bytes())
+        config.chmod(0o600)
+        args = [*self.args[:-1], str(config)]
         for length, phase, scenario in (
             (3, "Datenbank", "database-failed"),
             (4, "Datenbankschema extern", "protected-migration-failed"),
@@ -202,10 +207,10 @@ esac
         ):
             with self.subTest(scenario=scenario):
                 self.log.write_text("")
-                before = self.config.read_bytes()
-                mode = self.config.stat().st_mode
+                before = config.read_bytes()
+                mode = config.stat().st_mode
                 result = subprocess.run(
-                    self.args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": scenario},
+                    args, cwd=ROOT, env={**self.env, "BM_TEST_SCENARIO": scenario},
                     input="j\nj\n", text=True, capture_output=True, timeout=15,
                 )
                 self.assertEqual(result.returncode, 78 + length)
@@ -213,9 +218,18 @@ esac
                 self.assertNotIn("Erstinstallation des Stacks", result.stderr)
                 self.assertNotIn("Bereit: public", result.stderr)
                 self.assertEqual("Bereit: protected" in result.stderr, scenario == "public-readiness-failed")
-                self.assertEqual(self.config.read_bytes(), before)
-                self.assertEqual(self.config.stat().st_mode, mode)
+                self.assertEqual(config.read_bytes(), before)
+                self.assertEqual(config.stat().st_mode, mode)
+                hints = [line.strip() for line in result.stderr.splitlines()
+                         if line.strip().startswith("docker compose ")]
+                self.assertEqual(len(hints), 1, result.stderr)
+                self.assertEqual(shlex.split(hints[0]), [
+                    "docker", "compose", "--env-file", str(config), "-f",
+                    str(ROOT / "compose.external.yaml"), "ps", "--all",
+                ])
+                self.assertNotIn("Setup erneut ausführen.", result.stderr)
                 calls = self.log.read_text().splitlines()
+                self.assertFalse(any(call.endswith(" ps --all") for call in calls))
                 mutations = [call for call in calls
                              if any(f" {command} " in f"{call} " for command in
                                     ("build", "up", "run", "exec", "down", "rm", "prune", "volume"))]
