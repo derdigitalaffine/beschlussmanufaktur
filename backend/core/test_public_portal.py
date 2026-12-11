@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 import uuid
+from html import unescape
+import re
 from django.test import TestCase, RequestFactory, override_settings
 from django.urls import path
 from django.core.exceptions import ValidationError
@@ -345,7 +347,22 @@ class PortalTests(TestCase):
         self.assertContains(response, "Filter Gremium: Muster-Ausschuss entfernen")
         self.assertContains(response, "Filter Sitzungsdatum von: 08.10.2026 entfernen")
         result = response.context["page"][0]
-        self.assertContains(response, f'href="/informationen/{result.pk}/"', count=1)
+        links = re.findall(rf'href="(/informationen/{result.pk}/[^"]*)"', response.content.decode())
+        self.assertEqual(len(links), 1)
+        self.assertEqual(set(parse_qs(urlsplit(unescape(links[0])).query)), {"zur_suche"})
+        opened = self.client.get(unescape(links[0]), **host)
+        self.assertContains(opened, "Zurück zu den Suchergebnissen")
+        return_path = opened.context["search_return_url"]
+        self.assertEqual(urlsplit(return_path).path, "/")
+        self.assertEqual(urlsplit(return_path).fragment, "public-results-heading")
+        self.assertEqual(parse_qs(urlsplit(return_path).query), {key: [str(value)] for key, value in params.items()})
+        returned = self.client.get(return_path, **host)
+        self.assertContains(returned, "Seite 2 von 2")
+        self.assertContains(returned, 'id="public-results-heading" tabindex="-1"')
+        self.assertNotContains(returned, foreign.title)
+        self.assertEqual(
+            self.client.get(f"/informationen/{foreign.pk}/", {"zur_suche": urlencode(params)}, **host).status_code, 404
+        )
         for chip in response.context["active_filters"]:
             values = parse_qs(urlsplit(chip["href"]).query)
             self.assertNotIn("page", values)
@@ -383,3 +400,26 @@ class PortalTests(TestCase):
         self.assertContains(incompatible, "Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum")
         self.assertContains(incompatible, 'value="Haushalt"')
         self.assertContains(incompatible, '<option value="minutes" selected>Niederschriften</option>', html=True)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_return_context_is_route_bound_and_never_used_as_detail_filter(self):
+        path = f"/informationen/{self.record.pk}/"
+        direct = self.client.get(path)
+        self.assertContains(direct, "Zur Bürgerinformation")
+        self.assertNotContains(direct, "Zurück zu den Suchergebnissen")
+        self.assertEqual(direct.context["search_return_url"], "")
+        empty_return = self.client.get(path, {"zur_suche": ""})
+        self.assertEqual(empty_return.context["search_return_url"], "/#public-results-heading")
+        unrelated = self.client.get(path, {"zur_suche": urlencode({
+            "q":"anderes Thema", "art":"minutes", "page":"0002", "next":"https://elsewhere.invalid/",
+            "organisation":"unbrauchbar", "von":"2026-02-31",
+        })})
+        self.assertContains(unrelated, self.record.title)
+        self.assertEqual(unrelated.context["search_return_url"],
+                         "/?q=anderes+Thema&art=minutes&page=2#public-results-heading")
+        self.assertNotContains(unrelated, "elsewhere.invalid")
+        for raw in ("https://elsewhere.invalid/", "x=1&" * 8, "q=" + "a" * 4000):
+            with self.subTest(raw_length=len(raw)):
+                result = self.client.get(path, {"zur_suche": raw})
+                self.assertEqual(result.status_code, 200)
+                self.assertIn(result.context["search_return_url"], ("", "/#public-results-heading"))
