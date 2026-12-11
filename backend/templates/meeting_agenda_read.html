@@ -14,20 +14,20 @@
         {% if item.public %}<span class="ui-tag" data-tone="success">Öffentlich</span>{% else %}<span class="ui-tag" data-tone="attention">Nichtöffentlich</span>{% endif %}
       </div>
       <div class="ui-hero-actions">
-        {% if data.template %}<a class="ui-button ui-button--primary" href="#vorlage">Zur Beschlussvorlage</a>{% endif %}
         {% if can_plan and obj.state == "preparation" %}<a class="ui-button" href="{% url 'meeting_agenda_edit' obj.pk item.pk %}">TOP bearbeiten</a>{% endif %}
       </div>
     </div>
   </header>
-  {% if attachments %}
-  <nav class="meeting-section-nav" aria-label="Unterlagen zu diesem TOP">
+  {% if data.template and body or data.template and attachments %}
+  <nav class="meeting-section-nav agenda-section-index" aria-label="Unterlagen zu diesem TOP">
     {% if body %}<a class="agenda-tap" href="#top-text">Sachverhalt lesen</a>{% endif %}
-    <a class="agenda-tap" href="#anlagen">{% include 'partials/reading_icon.html' with icon='documents' only %}Anlagen ansehen</a>
+    <a class="agenda-tap" href="#vorlage">Beschlussvorlage lesen</a>
+    {% if attachments %}<a class="agenda-tap" href="#anlagen">{% include 'partials/reading_icon.html' with icon='documents' only %}Anlagen ansehen</a>{% endif %}
   </nav>
   {% endif %}
   {% if body %}
-  <section id="top-text" class="ui-panel ui-panel--padded" aria-labelledby="top-docs">
-    <h2 id="top-docs">Unterlage zum Tagesordnungspunkt</h2>
+  <section id="top-text" class="ui-panel ui-panel--padded" aria-labelledby="top-docs" tabindex="-1">
+    <h2 id="top-docs">Sachverhalt</h2>
     <div class="markdown agenda-readable">{{ body }}</div>
   </section>
   {% endif %}
@@ -39,14 +39,17 @@
       {% if can_export_template %}<a class="ui-button" href="{% url 'template_version_export' data.template.id 'pdf' data.template.version %}">Fassung {{ data.template.version }} als PDF</a>{% endif %}
     </div>
     <div class="markdown agenda-readable">{{ template_body }}</div>
-    {% if attachments %}
-    <h3 id="anlagen" tabindex="-1">Anlagen zur Vorlage</h3>
+  </section>
+  {% if attachments %}
+  <section id="anlagen" class="ui-panel ui-panel--padded" aria-labelledby="top-attachments" tabindex="-1">
+    <span class="ui-kicker">Beschlussvorlage · Fassung {{ data.template.version }}</span>
+    <h2 id="top-attachments">Anlagen zur Vorlage</h2>
     <ul class="agenda-attachments">{% for attachment in attachments %}
       <li>{% if attachment.url %}<a class="agenda-tap" href="{{ attachment.url }}" aria-label="{{ attachment.name }} herunterladen">{% include 'partials/reading_icon.html' with icon='documents' only %}{{ attachment.name }}</a>
       {% else %}{{ attachment.name }} <span class="ui-small">· In dieser Ansicht nicht zum Download verfügbar</span>{% endif %}</li>
     {% endfor %}</ul>
-    {% endif %}
   </section>
+  {% endif %}
   {% elif not body %}
   <section class="ui-empty"><h2>Keine Unterlage in dieser Ansicht</h2><p>Zu diesem TOP steht im aktuellen Arbeitskontext kein Zusatztext oder Vorlagendokument bereit.</p></section>
   {% endif %}

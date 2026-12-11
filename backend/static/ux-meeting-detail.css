@@ -50,7 +50,11 @@
 }
 
 .meeting-detail .agenda-tap {display:inline-flex;align-items:center;min-block-size:44px;max-inline-size:100%;text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}
-.agenda-reader #vorlage {scroll-margin-top:1.2rem}
+.agenda-reader :is(#top-text,#vorlage,#anlagen) {scroll-margin-top:1.2rem}
+.agenda-reader :is(#top-text,#vorlage,#anlagen):focus-visible {outline:3px solid var(--bm-reading-ink);outline-offset:3px}
+.agenda-reader .agenda-section-index {padding:.25rem .65rem;background:var(--bm-reading-stripe);border:1px solid var(--bm-reading-divider);border-radius:8px}
+.agenda-reader .agenda-section-index .agenda-tap {font-weight:730;min-inline-size:0;white-space:normal}
+.agenda-reader #top-attachments {color:var(--bm-reading-ink)}
 .agenda-reader .ui-panel + .ui-panel {margin-top:1.2rem}
 .agenda-reader .agenda-readable {max-inline-size:76ch;line-height:1.65;overflow-wrap:anywhere}
 .agenda-reader .agenda-readable :is(table,pre) {display:block;max-inline-size:100%;overflow-x:auto}

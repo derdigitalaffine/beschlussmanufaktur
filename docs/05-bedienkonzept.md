@@ -60,7 +60,7 @@ Sachbearbeitung erstellt eine Vorlage; Fachbereichsleitung prüft; Sitzungsdiens
 
 ## Oberflächenmuster für die nächsten Etappen
 
-Die Oberfläche soll zuerst die Arbeitsfrage beantworten: **Wo bin ich, welchen Stand sehe ich, und was tue ich als Nächstes?** Die Sitzung zeigt deshalb Status und Fassung, dann beschriftete Eckdaten und die Tagesordnung. Eine Vorlage oder Anlage ist eine verständlich beschriftete Leseaktion, kein Symbolrätsel. Lesen, Bearbeiten, Versand und Freigabe bleiben getrennt.
+Die Oberfläche soll zuerst die Arbeitsfrage beantworten: **Wo bin ich, welchen Stand sehe ich, und was tue ich als Nächstes?** Die Sitzung zeigt deshalb Status und Fassung, dann beschriftete Eckdaten und die Tagesordnung. Eine Vorlage oder Anlage ist eine verständlich beschriftete Leseaktion, kein Symbolrätsel. Lesen, Bearbeiten, Versand und Freigabe bleiben getrennt. Sind zu einem TOP mehrere Unterlagen vorhanden, führt ein kurzer Abschnittsindex direkt zu Sachverhalt, Beschlussvorlage und Anlagen. Die Anlagen stehen in einem eigenen Abschnitt mit der Nummer ihrer Vorlagenfassung; ein Download erscheint nur, wenn er in der Leseansicht verfügbar ist.
 
 - **Fakten** als beschriftete Werte statt in erklärenden Sätzen: Termin, Ort, Gremium, Frist, Fassung. **Sammlungen** als Listen oder Tabellen statt Kartenstapel mit je einem Absatz. **Prozesse** zeigen den aktuellen Schritt und die nächste zulässige Aktion; Nebenwege erst bei Bedarf.
 - **Fließtext** nur dort, wo er Inhalt ist: Vorlage, Beschlusswortlaut, Protokoll und Rechtshinweis bleiben vollständig. Sprunglinks, Abschnittsüberschriften, Anlagenlisten und semantische Tabellen machen lange Texte navigierbar; keine automatische Zusammenfassung anstelle eines Fachdokuments.
