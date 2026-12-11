@@ -9,14 +9,13 @@
   <h1>{% firstof portal.title "Entscheidungen nachvollziehen." %}</h1>
   <p>{% firstof portal.introduction "Veröffentlichte Sitzungen, Vorlagen und Niederschriften." %}</p>
   <div class="bm-public-hero-meta">
-    <span>Veröffentlichte Informationen</span>
     <span>Ohne Bürgerkonto nutzbar</span>
   </div>
 </section>
 <section class="bm-public-search-region" aria-labelledby="public-search-heading">
   <div class="bm-public-section-heading">
     <div><span class="eyebrow">Gezielt recherchieren</span><h2 id="public-search-heading">Informationen finden</h2></div>
-    <p>Suche nach Begriff, Körperschaft, Gremium, Dokumentart und Zeitraum.</p>
+    <p>Suchen Sie nach einem Begriff oder einer Dokumentart. Bei Bedarf können Sie die Auswahl eingrenzen.</p>
   </div>
   <form method="get" class="card bm-public-filter" role="search" aria-label="Veröffentlichte Informationen filtern">
     <div class="bm-public-field bm-public-keyword">
@@ -24,47 +23,66 @@
       <input id="public-search" name="q" value="{{ filters.q }}" maxlength="200" type="search" placeholder="Thema, Sitzung oder Vorlage suchen">
     </div>
     <div class="bm-public-field">
-      <label for="public-organisation">Körperschaft</label>
-      <select id="public-organisation" name="organisation">
-        <option value="">Alle Körperschaften</option>
-        {% for o in organizations %}<option value="{{ o.id }}" {% if filters.organisation == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="bm-public-field">
-      <label for="public-gremium">Gremium</label>
-      <select id="public-gremium" name="gremium">
-        <option value="">Alle Gremien</option>
-        {% for o in committees %}<option value="{{ o.id }}" {% if filters.gremium == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="bm-public-field">
-      <label for="public-kind">Information</label>
+      <label for="public-kind">Dokumentart</label>
       <select id="public-kind" name="art">
-        <option value="">Alle Informationen</option>
-        <option value="meeting" {% if filters.art == 'meeting' %}selected{% endif %}>Sitzungen</option>
-        <option value="template" {% if filters.art == 'template' %}selected{% endif %}>Vorlagen</option>
-        <option value="minutes" {% if filters.art == 'minutes' %}selected{% endif %}>Niederschriften</option>
+        <option value="">Alle Dokumentarten</option>
+        {% for value, label in kind_options %}<option value="{{ value }}"{% if filters.art == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
-    <div class="bm-public-field">
-      <label for="public-from">Sitzungsdatum von</label>
-      <input id="public-from" type="date" name="von" value="{{ filters.von }}">
-    </div>
-    <div class="bm-public-field">
-      <label for="public-to">Sitzungsdatum bis</label>
-      <input id="public-to" type="date" name="bis" value="{{ filters.bis }}">
-    </div>
+    <details class="bm-public-more-filters"{% if advanced_active %} open{% endif %}>
+      <summary>Weitere Filter</summary>
+      <p class="bm-public-filter-help" id="public-filter-help">Gremium und Sitzungsdatum beziehen sich auf Sitzungen. Für andere Dokumentarten können Sie nach Begriff und Körperschaft suchen.</p>
+      <div class="bm-public-extra-fields">
+        <div class="bm-public-field">
+          <label for="public-organisation">Körperschaft</label>
+          <select id="public-organisation" name="organisation">
+            <option value="">Alle Körperschaften</option>
+            {% if 'organisation' in unavailable_filters %}<option value="{{ filters.organisation }}" selected>Auswahl nicht verfügbar</option>{% endif %}
+            {% for o in organizations %}<option value="{{ o.id }}" {% if filters.organisation == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="bm-public-field">
+          <label for="public-gremium">Gremium</label>
+          <select id="public-gremium" name="gremium" aria-describedby="public-filter-help">
+            <option value="">Alle Gremien</option>
+            {% if 'gremium' in unavailable_filters %}<option value="{{ filters.gremium }}" selected>Auswahl nicht verfügbar</option>{% endif %}
+            {% for o in committees %}<option value="{{ o.id }}" {% if filters.gremium == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="bm-public-field">
+          <label for="public-from">Sitzungsdatum von</label>
+          <input id="public-from" type="date" name="von" value="{{ filters.von }}" aria-describedby="public-filter-help">
+        </div>
+        <div class="bm-public-field">
+          <label for="public-to">Sitzungsdatum bis</label>
+          <input id="public-to" type="date" name="bis" value="{{ filters.bis }}" aria-describedby="public-filter-help">
+        </div>
+      </div>
+    </details>
+    {% if meeting_filter_note %}
+    <p class="bm-public-filter-help bm-public-filter-notice">Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum, oder wählen als Dokumentart „Sitzungen“.</p>
+    {% endif %}
     <div class="bm-public-filter-actions">
       <button class="primary" type="submit">Veröffentlichungen suchen</button>
-      <a href="/">Filter zurücksetzen</a>
+      {% if active_filters %}<a href="/">Alle Filter zurücksetzen</a>{% endif %}
       <a href="/kalender.ics?{{ query_string }}">Termine als Kalenderdatei</a>
     </div>
   </form>
+  {% if active_filters %}
+  <div class="bm-public-active-filters" aria-labelledby="public-active-filters">
+    <h3 id="public-active-filters">Aktive Filter</h3>
+    <ul class="bm-public-filter-list">
+      {% for filter in active_filters %}
+      <li><a href="{{ filter.href }}" aria-label="Filter {{ filter.label }}: {{ filter.value }} entfernen"><span>{{ filter.label }}: {{ filter.value }}</span> <span aria-hidden="true">×</span></a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
 </section>
 <section class="bm-public-results" aria-labelledby="public-results-heading">
   <div class="bm-public-section-heading">
     <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading">Veröffentlichte Informationen</h2></div>
-    <p>Hier erscheinen ausschließlich freigegebene Fassungen.</p>
+    <p>{{ page.paginator.count }} Treffer · Nur freigegebene Fassungen</p>
   </div>
   <div class="bm-public-list">
     {% for record in page %}
@@ -72,20 +90,27 @@
       {% include "partials/public_record_meta.html" with record=record only %}
       <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
       <p>{{ record.body|truncatechars:240 }}</p>
-      <a class="bm-public-result-action" href="{% url 'public_detail' record.pk %}">Veröffentlichung ansehen →</a>
+
     </article>
     {% empty %}
     <section class="card bm-public-empty">
-      <h3>Noch keine Veröffentlichungen</h3>
-      <p>Für die gewählte Kombination aus Suchbegriff, Gremium und Zeitraum wurden keine veröffentlichten Informationen gefunden. Ändern oder entfernen Sie einen Filter.</p>
+      {% if active_filters %}
+      <h3>Keine passenden Veröffentlichungen</h3>
+      <p>Ändern Sie den Suchbegriff oder entfernen Sie einen Filter.</p>
       <a href="/">Alle Veröffentlichungen anzeigen</a>
+      {% else %}
+      <h3>Noch keine Veröffentlichungen</h3>
+      <p>Hier erscheinen die freigegebenen Informationen, sobald sie veröffentlicht sind.</p>
+      {% endif %}
     </section>
     {% endfor %}
   </div>
+  {% if page.has_other_pages %}
   <nav class="bm-public-pagination" aria-label="Ergebnisseiten">
     {% if page.has_previous %}<a href="?{{ query_string }}&page={{ page.previous_page_number }}">← Zurück</a>{% endif %}
     <span>Seite {{ page.number }} von {{ page.paginator.num_pages }}</span>
     {% if page.has_next %}<a href="?{{ query_string }}&page={{ page.next_page_number }}">Weiter →</a>{% endif %}
   </nav>
+  {% endif %}
 </section>
 {% endblock %}

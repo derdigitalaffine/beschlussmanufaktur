@@ -71,3 +71,12 @@ Die Oberfläche soll zuerst die Arbeitsfrage beantworten: **Wo bin ich, welchen 
 Bei einem Versionskonflikt bleibt ein nicht gespeicherter Prüfvermerk ausschließlich in der gewählten Beschlussaktion. Ist die Aktion im neuen Stand nicht mehr verfügbar, kann der Text kopiert werden; andere Aktionen werden nicht vorbelegt.
 
 Im Vorlagendetail stehen Anlagen als Liste mit eindeutigem Download, Größe und zwei getrennten Zuständen: Inhaltsprüfung und geplante Veröffentlichung. Bearbeiten öffnet einen eigenen Abschnitt. Eine geplante Veröffentlichung ist noch keine Freigabe.
+
+### Recherche im Bürgerportal
+
+Suchbegriff und Dokumentart stehen zuerst. Unter **Weitere Filter** lassen
+sich Körperschaft, Gremium und Sitzungszeitraum eingrenzen; Gremium und Zeitraum
+beziehen sich auf Sitzungen. Aktive Filter lassen sich einzeln entfernen.
+Der Titel eines Treffers öffnet seine freigegebene Fassung. Suche, Ergebniszahl,
+Filteroptionen und Kalenderdatei bleiben auf das aktuelle öffentliche Portal
+beschränkt.
