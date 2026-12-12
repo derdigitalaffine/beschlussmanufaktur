@@ -65,6 +65,11 @@ class MeetingDetailUITests(SimpleTestCase):
             "Zusätzliche Teilnehmende",
         ):
             self.assertIn(marker, html)
+        for target in ("tagesordnung", "ablauf", "zustand", "nachtraege", "einladungen"):
+            self.assertIn(f'href="#{target}"', html)
+            self.assertIn(f'id="{target}" tabindex="-1"', html)
+        self.assertNotIn('href="#teilnehmende"', html)
+        self.assertNotIn('id="teilnehmende"', html)
         self.assertIn('aria-current="step"', html)
         self.assertIn('data-tone="attention"', html)
         self.assertIn('aria-label="TOP bearbeiten: TOP 1 ÖS · Haushaltsplan 2027"', html)
