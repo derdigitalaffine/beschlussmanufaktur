@@ -42,7 +42,7 @@
 {% for group in groups %}
 <section class="bm-public-results" aria-labelledby="public-day-{{ group.day|date:'Y-m-d' }}">
   <div class="bm-public-section-heading">
-    <h2 id="public-day-{{ group.day|date:'Y-m-d' }}"><time datetime="{{ group.day|date:'Y-m-d' }}">{{ group.day|date:"l, j. F Y" }}</time></h2>
+    <h2 id="public-day-{{ group.day|date:'Y-m-d' }}" tabindex="-1"><time datetime="{{ group.day|date:'Y-m-d' }}">{{ group.day|date:"l, j. F Y" }}</time></h2>
   </div>
   <ul class="bm-public-list bm-public-upcoming-list" role="list">
     {% for record in group.records %}
