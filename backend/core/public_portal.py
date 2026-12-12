@@ -224,13 +224,15 @@ def _search_display(params, organizations, committees):
         query = remaining.urlencode()
         active.append({"label": label, "value": value, "href": "?" + query if query else "/"})
 
+    lower, upper = (_filter_date(params[key]) if params.get(key) else None for key in ("von", "bis"))
+    reversed_range = lower is not None and upper is not None and lower > upper
     kind = params.get("art", "")
     kind_options = list(_SEARCH_KIND_OPTIONS)
     if kind and all(kind != value for value, _ in kind_options):
         kind_options.append((kind, _RECORD_KIND_LABELS.get(kind, "Unbekannte Dokumentart")))
     return {
         "filters": filters, "active_filters": active, "kind_options": kind_options,
-        "unavailable_filters": unavailable,
+        "unavailable_filters": unavailable, "reversed_range": reversed_range,
         "advanced_active": any(params.get(key) for key in _ADVANCED_FILTERS),
         "meeting_filter_note": kind in _RECORD_KIND_LABELS and kind != "meeting"
                                and any(params.get(key) for key in ("gremium", "von", "bis")),
