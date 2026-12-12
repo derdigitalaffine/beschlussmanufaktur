@@ -3,9 +3,10 @@
 .meeting-detail .meeting-hero { margin-top:.2rem; }
 .meeting-detail .meeting-contextline { display:flex; gap:.5rem 1.15rem; flex-wrap:wrap; align-items:center; color:var(--ui-muted); font-size:.88rem; margin-top:.7rem; }
 .meeting-detail .meeting-section-nav { display:flex; flex-wrap:wrap; gap:.4rem; border-bottom:1px solid var(--ui-border); padding-bottom:.85rem; margin:1.2rem 0 1.5rem; }
-.meeting-detail .meeting-section-nav a { padding:.4rem .65rem; border-radius:8px; font-size:.84rem; font-weight:700; text-decoration:none; }
+.meeting-detail .meeting-section-nav a { display:inline-flex; align-items:center; min-block-size:44px; padding:.4rem .65rem; border-radius:8px; font-size:.84rem; font-weight:700; text-decoration:none; }
 .meeting-detail .meeting-section-nav a:hover { background:var(--ui-surface-alt); }
 .meeting-detail [id] { scroll-margin-top:1.2rem; }
+.meeting-detail section[tabindex="-1"]:focus-visible { outline:3px solid var(--bm-reading-ink); outline-offset:3px; }
 .meeting-detail .meeting-progress { margin-bottom:2.2rem; }
 .meeting-detail .meeting-progress .ui-section-heading { margin:.1rem 0 1rem; }
 .meeting-detail .meeting-stages { margin:0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; list-style:none; }

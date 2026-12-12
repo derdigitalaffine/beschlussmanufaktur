@@ -2,6 +2,8 @@
 
 Kalender, Gremium, Raum/Ort, Vorsitz und Schriftführung, Fristen und gesetzliche Mitgliederzahl werden im Sitzungsdienst geplant. Bürgermeisterfunktion erteilt keinen automatischen Vorsitz; die Sitzung benötigt eine ausdrückliche Zuordnung. Tagesordnung enthält öffentliche/nichtöffentliche Teile, Unterpunkte, Reihenfolge, Vorlagenbezug, zusätzliche Texte und geplante Minuten. Nichtöffentliche TOP benötigen einen unverfänglichen Bekanntmachungstitel.
 
+Über **Bereiche dieser Sitzung** springen Sie direkt zum gewünschten Abschnitt, etwa zu Nachträgen oder Einladungsständen. Der Abschnitt erhält dabei auch den Tastaturfokus. Mit Tab geht es dort in der Lesereihenfolge weiter, auch ohne JavaScript.
+
 Einladung fixiert Termin, TO, Unterlagenfassungen, Anlagen-Prüfsummen, Empfängerschnappschüsse und Zeitpunkt. Empfänger erhalten jeweils einen ausdrücklich berechtigten Arbeitskontext; Rechte mehrerer Rollen werden nicht still addiert. Wiederholter Versand erzeugt eine weitere Fassung mit Begründung. Frühere Fassungen bleiben unveränderlich. Zustellung und Kenntnisnahme sind technische Statusangaben, kein automatischer Nachweis rechtlichen Zugangs. Die persönliche Versandliste und der Vermerk stehen im Arbeitskontext der Einladung zur Verfügung. Beim erneuten Vermerken bleibt der ursprüngliche Zeitpunkt erhalten.
 
 Zur Vorbereitung den Titel des TOP antippen oder per Tastatur öffnen. Dort stehen der zugehörige Text, die konkret angezeigte Vorlagenfassung und freigegebene Downloads. „TOP bearbeiten“ und „TOP aufrufen“ bleiben eigenständige Aktionen. Die Besetzungstabelle sehen nur Arbeitskontexte, die bereits Zugang zum nichtöffentlichen Teil der Sitzung haben.

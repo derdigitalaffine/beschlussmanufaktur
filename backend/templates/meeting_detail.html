@@ -43,7 +43,7 @@
     <a href="#einladungen">Einladungen &amp; Mappen</a>
   </nav>
 
-  <section class="meeting-agenda" id="tagesordnung" aria-labelledby="agenda-title">
+  <section class="meeting-agenda" id="tagesordnung" tabindex="-1" aria-labelledby="agenda-title">
     <div class="ui-section-heading">
       <h2 id="agenda-title">Tagesordnung</h2>
       {% if can_plan %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">TOP hinzufügen</a>{% endif %}
@@ -97,7 +97,7 @@
     {% endif %}
   </section>
 
-  <section id="ablauf" class="ui-panel ui-panel--padded meeting-progress" aria-labelledby="process-title">
+  <section id="ablauf" tabindex="-1" class="ui-panel ui-panel--padded meeting-progress" aria-labelledby="process-title">
     <div class="ui-section-heading"><h2 id="process-title">Ablauf und Werkzeuge</h2></div>
     <ol class="meeting-stages">
       <li {% if obj.state == 'preparation' %}aria-current="step"{% endif %}>
@@ -123,13 +123,13 @@
   </section>
 
   {% if participants %}
-  <section id="teilnehmende" class="ui-panel ui-panel--padded" aria-labelledby="participants-title">
+  <section id="teilnehmende" tabindex="-1" class="ui-panel ui-panel--padded" aria-labelledby="participants-title">
     <div class="ui-section-heading"><h2 id="participants-title">Besetzung der Sitzung</h2></div>
     {% include 'partials/live_roster.html' with people=participants writer=False %}
   </section>
   {% endif %}
 
-  <section id="zustand" class="ui-panel ui-panel--padded" aria-labelledby="responsibilities-title">
+  <section id="zustand" tabindex="-1" class="ui-panel ui-panel--padded" aria-labelledby="responsibilities-title">
     <div class="ui-section-heading"><h2 id="responsibilities-title">Zuständigkeiten und Fristen</h2></div>
     <dl class="ui-info-grid">
       <div><dt>Vorsitz</dt><dd>{{ obj.chair.get_full_name|default:obj.chair.email }}</dd></div>
@@ -142,7 +142,7 @@
     </dl>
   </section>
 
-  <section id="nachtraege" aria-labelledby="amendments-title">
+  <section id="nachtraege" tabindex="-1" aria-labelledby="amendments-title">
     <div class="ui-section-heading">
       <h2 id="amendments-title">Sitzungsnachträge</h2>
       <p>Änderungen nach der Einladung bleiben dokumentiert.</p>
@@ -199,7 +199,7 @@
     {% endif %}
   </section>
 
-  <section id="einladungen" aria-labelledby="invitations-title">
+  <section id="einladungen" tabindex="-1" aria-labelledby="invitations-title">
     <div class="ui-section-heading"><h2 id="invitations-title">Ihre Einladungen und Gesamtmappen</h2></div>
     {% for delivery in deliveries %}
     {% with revision=delivery.invitation.revision %}
