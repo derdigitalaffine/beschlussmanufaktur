@@ -456,10 +456,32 @@ class PortalTests(TestCase):
         incompatible = self.client.get("/", {"q": "Haushalt", "art": "minutes", "von": "2026-02-31"})
         self.assertContains(incompatible, "Filter Sitzungsdatum von: Ungültiges Datum entfernen")
         self.assertContains(incompatible, "Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum")
-        self.assertContains(incompatible, 'aria-describedby="public-result-count public-result-filter-help"')
+        self.assertContains(incompatible, 'aria-describedby="public-result-count public-invalid-date-help public-result-filter-help"')
         self.assertContains(incompatible, 'id="public-result-filter-help"')
         self.assertContains(incompatible, 'value="Haushalt"')
         self.assertContains(incompatible, '<option value="minutes" selected>Niederschriften</option>', html=True)
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
+    def test_invalid_calendar_dates_link_to_first_affected_field(self):
+        for bad, first in (
+            ({"von": "2026-02-31", "bis": "2026-12-01"}, "from"),
+            ({"bis": "not-a-date", "von": "2026-01-01"}, "to"),
+            ({"bis": "2026-00-01", "von": "bad"}, "from"),
+        ):
+            with self.subTest(bad=bad):
+                response = self.client.get("/", {"q": "Haushalt", "art": "meeting", **bad})
+                self.assertContains(response, 'aria-describedby="public-result-count public-invalid-date-help"')
+                self.assertContains(response, 'id="public-invalid-date-help"')
+                self.assertContains(response, f'href="#public-{first}">Sitzungsdatum korrigieren')
+                self.assertContains(response, 'aria-invalid="true"', count=2 if bad["von"] == "bad" else 1)
+                self.assertContains(response, 'value="Haushalt"')
+                self.assertContains(response, "0 Treffer")
+                self.assertNotContains(response, 'id="public-date-order-help"')
+
+        corrected = self.client.get("/", {"q": "Haushalt", "art": "meeting",
+                                         "von": "2026-10-08", "bis": "2026-10-09"})
+        self.assertNotContains(corrected, "public-invalid-date-help")
+        self.assertContains(corrected, self.record.title)
 
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
     def test_return_context_is_route_bound_and_never_used_as_detail_filter(self):

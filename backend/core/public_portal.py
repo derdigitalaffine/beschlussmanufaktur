@@ -193,6 +193,7 @@ def _search_display(params, organizations, committees):
               "gremium": "Gremium", "von": "Sitzungsdatum von", "bis": "Sitzungsdatum bis"}
     unavailable = set()
     active = []
+    invalid_dates = set()
     for key, label in labels.items():
         raw = params.get(key, "")
         if key == "q":
@@ -213,6 +214,8 @@ def _search_display(params, organizations, committees):
             day = _filter_date(raw)
             if day is not None:
                 filters[key] = day.isoformat()
+            else:
+                invalid_dates.add(key)
             value = day.strftime("%d.%m.%Y") if day is not None else "Ungültiges Datum"
         elif key == "art":
             value = _RECORD_KIND_LABELS.get(raw, "Unbekannte Dokumentart")
@@ -233,6 +236,8 @@ def _search_display(params, organizations, committees):
     return {
         "filters": filters, "active_filters": active, "kind_options": kind_options,
         "unavailable_filters": unavailable, "reversed_range": reversed_range,
+        "invalid_dates": invalid_dates,
+        "invalid_date_target": "public-from" if "von" in invalid_dates else "public-to",
         "advanced_active": any(params.get(key) for key in _ADVANCED_FILTERS),
         "meeting_filter_note": kind in _RECORD_KIND_LABELS and kind != "meeting"
                                and any(params.get(key) for key in ("gremium", "von", "bis")),
