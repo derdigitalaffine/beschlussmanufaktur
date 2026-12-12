@@ -38,6 +38,18 @@ Nach `--config-only` zeigt das Skript einen kopierbaren `--check`-Befehl mit der
 
 **Externe Portal-Hostnamen prüfen:** `PROTECTED_HOST` und `PUBLIC_HOST` müssen zwei verschiedene DNS-Namen sein. Groß- und Kleinschreibung macht DNS-Namen nicht verschieden. `--check` prüft die Datei und gegebenenfalls wirksame Shell-Overrides vor Docker. `--config-only` prüft nur die Datei. Die Prüfung löst die Namen nicht auf und prüft keine Zertifikate.
 
+**Externer HTTPS-Port und Browseradresse sind nicht dasselbe:** Für einen
+direkt erreichbaren externen Split-Host verwenden Sie HTTPS-Port **443**.
+`HTTPS_PORT` ändert die Portweiterleitung zu Caddy, aber nicht die in der
+Anwendung hinterlegte Adresse des geschützten Portals. Ein grüner
+`--check` bei z. B. `HTTPS_PORT=8445` bestätigt nur die Konfiguration,
+nicht den direkten Zugriff über `https://<geschützter-host>:8445`.
+Passkeys erwarten die hinterlegte Adresse einschließlich ihres Ports.
+Für den internen Stack setzt der Assistent bei der Ersterstellung hingegen
+einen gewählten HTTPS-Port auch in der Browseradresse und beim CSRF-Schutz.
+Vorgeschaltete Weiterleitungen und echtes Browser-/TLS-Verhalten sind
+gesondert abzunehmen.
+
 **SMTP prüfen:** `--check` prüft den SMTP-Port (1–65535) und die TLS-Schalter mit den tatsächlichen Standardwerten und Shell-Overrides. STARTTLS ist standardmäßig aktiv (`SMTP_STARTTLS=true`, `SMTP_SSL=false`, Port 587). Für direktes TLS, etwa Port 465, setze `SMTP_STARTTLS=false` und `SMTP_SSL=true`. Der Check baut keine SMTP-Verbindung auf und versendet keine E-Mail. Vor einer echten Installation müssen `SMTP_HOST` und `SMTP_FROM` wirksam gesetzt sein. Eine leere Variable in der Shell überschreibt auch einen gefüllten Wert aus der `.env`; vor dem Aufruf aus der Shell entfernen (z. B. `unset SMTP_HOST SMTP_FROM`) oder korrekt setzen. Der Testmodus bleibt auch ohne Mailserver nutzbar.
 
 Nach Bestätigung baut der Assistent zuerst die Images aller aktiven Dienste, einschließlich Caddy mit der Weboberfläche und der Hintergrunddienste. Schlägt dieser Build fehl, startet das Setup keine Datenbank, führt keine Migration aus und legt kein Konto an. Erst nach erfolgreichem Build folgen Datenbankstart und Migration; beim anschließenden Dienststart wird nicht erneut gebaut. **Das erste persönliche Verwaltungskonto und der zugehörige Verwaltungsverbund werden direkt im geführten Setup angelegt (nur im internen Modus).** Hierfür fragt das vorhandene Django-Bootstrap E-Mail-Adresse, Namen des Verwaltungsverbunds, ein selbst gewähltes Passwort und die Passwortbestätigung ab. Die Passworteingabe erfolgt verdeckt am interaktiven Terminal direkt im Docker-Container. Das Setup übergibt **kein** Passwort als Prozessargument, speichert es nicht in `.env` und legt keine Standardzugangsdaten an. Django prüft das Passwort gemäß seinen Passwortvalidierungsregeln und erstellt die Organisationsverwaltungsrolle mit geprüftem Anfangskontext.
