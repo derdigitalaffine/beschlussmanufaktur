@@ -295,7 +295,7 @@
   padding:.65rem .55rem;color:var(--bm-reading-ink);
 }
 .bm-public-ui #inhalt .bm-public-filter-actions>a:hover{background:var(--bm-reading-tint);border-radius:8px}
-.bm-public-ui #inhalt .bm-public-list{display:grid;gap:1rem}
+.bm-public-ui #inhalt .bm-public-list{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 .bm-public-ui #inhalt .bm-public-result{
   border-left:4px solid var(--bm-reading-field-edge);border-radius:17px;
   padding:clamp(1.35rem,2.6vw,2rem);transition:box-shadow .15s ease,border-color .15s ease;
@@ -327,7 +327,8 @@
   line-height:1.65;color:#667c79;font-size:.9rem;
 }
 .bm-public-ui #inhalt .bm-public-empty{
-  background:#fafcfb;border:1px dashed #bcd6c7;padding:2rem;
+  background:#fafcfb;border:1px dashed #bcd6c7;
+  min-width:0;overflow-wrap:anywhere;padding:clamp(1rem,5vw,2rem);
 }
 .bm-public-ui #inhalt .bm-public-empty h3{font-size:1.2rem;margin:.2rem 0 .6rem}
 .bm-public-ui #inhalt .bm-public-empty p{font-size:.9rem}
