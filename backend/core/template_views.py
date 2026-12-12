@@ -75,7 +75,7 @@ def index(request):
         params = {'state': key} if key else {}
         if query:
             params['q'] = query
-        return base_url + ('?' + urlencode(params) if params else '')
+        return base_url + ('?' + urlencode(params) if params else '') + '#template-results'
 
     state_filters = [
         {'value': key, 'label': label, 'count': counts[key], 'url': status_url(key)}
