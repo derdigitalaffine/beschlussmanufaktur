@@ -114,12 +114,30 @@ def validate_restore_inventory(manifest, stack):
         if unexpected:details.append('unerwartete Einträge: '+str(len(unexpected)))
         raise ValueError(f'Sicherungsmanifest passt nicht zum Profil {stack} ({key}; '+'; '.join(details)+').')
 
+def prepare_restore(archive, key, destination, stack):
+ # Validate privately on the destination filesystem, without occupying the requested path.
+ if destination.exists() or destination.is_symlink():raise ValueError('Prüfziel muss neu und leer sein.')
+ destination.parent.mkdir(parents=True,exist_ok=True)
+ with tempfile.TemporaryDirectory(prefix='.bm-restore-',dir=destination.parent) as tmp:
+    work=Path(tmp)/'verified'
+    manifest=validate(archive,key,work)
+    if manifest['stack']!=stack:raise ValueError('Sicherung gehört zum anderen Stack.')
+    validate_restore_inventory(manifest,stack)
+    try:destination.mkdir(mode=0o700,exist_ok=False)
+    except FileExistsError:raise ValueError('Prüfziel muss neu und leer sein.') from None
+    # Link only checked 0600 files. The directory handle prevents following a replaced
+    # leaf, and link never overwrites an entry even if another tool occupies a name.
+    fd=os.open(destination,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        for name in ('manifest.json',*manifest['files']):
+            os.link(work/name,name,dst_dir_fd=fd)
+    finally:os.close(fd)
+ return manifest
+
 def restore(args):
- key=read_key(args.key_file);destination=Path(args.destination).resolve()
- if destination.exists():raise ValueError('Prüfziel muss neu und leer sein.')
- manifest=validate(args.archive,key,destination)
- if manifest['stack']!=args.stack:raise ValueError('Sicherung gehört zum anderen Stack.')
- validate_restore_inventory(manifest,args.stack)
+ key=read_key(args.key_file);requested=Path(args.destination)
+ destination=requested.parent.resolve()/requested.name
+ manifest=prepare_restore(args.archive,key,destination,args.stack)
  if not args.apply:print('Authentifizierte Sicherung vollständig geprüft: '+str(destination));return
  c=Compose(args.stack);running=set(c.run('ps','--status','running','--services').splitlines())
  if running-set(x[0] for x in c.config['databases']):raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')

@@ -82,6 +82,9 @@ class RestoreProfileInventoryTests(SimpleTestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("Authentifizierte Sicherung vollständig geprüft", result.stdout)
                 self.assertEqual({p.name for p in target.iterdir()}, set(files) | {"manifest.json"})
+                self.assertEqual(target.stat().st_mode & 0o777, 0o700)
+                self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in target.iterdir()))
+                self.assertEqual(list(base.glob(".bm-restore-*")), [])
 
     def test_invalid_authenticated_profiles_fail_cli_and_do_not_reach_compose(self):
         from types import SimpleNamespace
@@ -109,9 +112,69 @@ class RestoreProfileInventoryTests(SimpleTestCase):
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(error, result.stderr)
                 self.assertNotIn("vollständig geprüft", result.stdout)
+                self.assertFalse((base / "dry").exists())
+                self.assertEqual(list(base.glob(".bm-restore-*")), [])
                 args = SimpleNamespace(archive=archive, key_file=key_file,
                                        destination=base / "apply", stack=stack, apply=True)
                 with patch("backup.Compose") as compose:
                     with self.assertRaisesRegex(ValueError, error):
                         restore(args)
                     compose.assert_not_called()
+                self.assertFalse((base / "apply").exists())
+                self.assertEqual(list(base.glob(".bm-restore-*")), [])
+
+
+    def test_corrected_profile_and_key_can_reuse_the_same_destination(self):
+        for stack, (apps, files) in self.profiles.items():
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as work:
+                base = Path(work)
+                archive, key_file = self.bundle(base, stack, dict.fromkeys(apps, {}), files)
+                target = base / "checks" / "verify"
+                other_stack = "internal" if stack == "external" else "external"
+                wrong_key = base / "wrong-key"
+                from base64 import urlsafe_b64encode
+                wrong_key.write_bytes(urlsafe_b64encode(os.urandom(32)))
+                wrong_key.chmod(0o600)
+                for profile, key, message in ((other_stack, key_file, "anderen Stack"), (stack, wrong_key, "")):
+                    result = self.cli(profile, archive, key, target)
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    if message:
+                        self.assertIn(message, result.stderr)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(list(target.parent.glob(".bm-restore-*")), [])
+                result = self.cli(stack, archive, key_file, target)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual({p.name for p in target.iterdir()}, set(files) | {"manifest.json"})
+
+    def test_existing_or_concurrently_occupied_destination_is_left_untouched(self):
+        from unittest.mock import patch
+        from backup import prepare_restore, validate
+        from backup_crypto import read_key
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)
+            apps, files = self.profiles["internal"]
+            archive, key_file = self.bundle(base, "internal", dict.fromkeys(apps, {}), files)
+            empty = base / "existing-empty"
+            empty.mkdir()
+            result = self.cli("internal", archive, key_file, empty)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(list(empty.iterdir()), [])
+            dangling = base / "dangling"
+            absent = base / "absent"
+            dangling.symlink_to(absent, target_is_directory=True)
+            result = self.cli("internal", archive, key_file, dangling)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertTrue(dangling.is_symlink())
+            self.assertFalse(absent.exists())
+            target = base / "late"
+            def occupy_after_validation(*args):
+                manifest = validate(*args)
+                target.mkdir()
+                (target / "existing.txt").write_text("leave intact")
+                return manifest
+            with patch("backup.validate", side_effect=occupy_after_validation):
+                with self.assertRaisesRegex(ValueError, "Prüfziel muss neu"):
+                    prepare_restore(archive, read_key(key_file), target, "internal")
+            self.assertEqual([p.name for p in target.iterdir()], ["existing.txt"])
+            self.assertEqual((target / "existing.txt").read_text(), "leave intact")
+            self.assertEqual(list(base.glob(".bm-restore-*")), [])
