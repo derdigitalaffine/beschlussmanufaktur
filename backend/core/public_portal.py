@@ -136,6 +136,7 @@ def _with_public_display(record):
 _SEARCH_KIND_OPTIONS = (
     ("meeting", "Sitzungen"), ("template", "Vorlagen"), ("minutes", "Niederschriften"),
 )
+_SEARCH_RETURN_FOCUS = "zum_treffer"
 _ADVANCED_FILTERS = ("organisation", "gremium", "von", "bis")
 
 
@@ -167,7 +168,7 @@ def _search_return_params(params, page=None):
     return state
 
 
-def _search_return_url(request):
+def _search_return_url(request, record):
     if "zur_suche" not in request.GET:
         return ""
     packed = request.GET["zur_suche"]
@@ -178,7 +179,9 @@ def _search_return_url(request):
     except ValueError:
         return ""
     state = _search_return_params(submitted)
-    return reverse("home") + ("?" + urlencode(state) if state else "") + "#public-results-heading"
+    # The focus hint is never used to select or disclose a record in the index.
+    state[_SEARCH_RETURN_FOCUS] = str(record.pk)
+    return reverse("home") + "?" + urlencode(state) + "#public-search-return"
 
 
 def _search_display(params, organizations, committees):
@@ -332,7 +335,12 @@ def index(request):
     show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
-    query = request.GET.copy()
+    search_params = request.GET.copy()
+    target = search_params.pop(_SEARCH_RETURN_FOCUS, [])
+    focus_record = next(
+        (record.pk for record in page if len(target) == 1 and str(record.pk) == target[0]), None,
+    )
+    query = search_params.copy()
     query.pop("page", None)
     # Options are navigation, not search hits. If tied to result filters, a
     # search with art=meeting (or a date) removes every organization/committee.
@@ -341,11 +349,12 @@ def index(request):
     committees = list(directories.filter(kind="committee"))
     return render(request, "public.html", {
         "page": page, "query_string": query.urlencode(),
-        "result_return_query": urlencode({"zur_suche": urlencode(_search_return_params(request.GET, page.number))}),
+        "search_return_record": focus_record, "search_return_fallback": bool(target) and focus_record is None,
+        "result_return_query": urlencode({"zur_suche": urlencode(_search_return_params(search_params, page.number))}),
         "organizations": organizations, "committees": committees,
         "show_upcoming": show_upcoming,
         "upcoming_meetings": _next_public_meetings(records, timezone.now()) if show_upcoming else (),
-        **_search_display(request.GET, organizations, committees),
+        **_search_display(search_params, organizations, committees),
     })
 
 
@@ -354,7 +363,7 @@ def detail(request,record_id):
     obj = _with_public_display(get_object_or_404(selection(request), pk=record_id))
     return render(request, 'public_detail.html', {
         'record': obj, 'body': render_markdown(obj.body),
-        'search_return_url': _search_return_url(request),
+        'search_return_url': _search_return_url(request, obj),
         'calendar_return_url': _calendar_return_url(request, obj),
     })
 

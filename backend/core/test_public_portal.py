@@ -392,12 +392,25 @@ class PortalTests(TestCase):
         self.assertContains(opened, "Zurück zu den Suchergebnissen")
         return_path = opened.context["search_return_url"]
         self.assertEqual(urlsplit(return_path).path, "/")
-        self.assertEqual(urlsplit(return_path).fragment, "public-results-heading")
-        self.assertEqual(parse_qs(urlsplit(return_path).query), {key: [str(value)] for key, value in params.items()})
+        self.assertEqual(urlsplit(return_path).fragment, "public-search-return")
+        self.assertEqual(parse_qs(urlsplit(return_path).query),
+                         {**{key: [str(value)] for key, value in params.items()}, "zum_treffer": [str(result.pk)]})
         returned = self.client.get(return_path, **host)
         self.assertContains(returned, "Seite 2 von 2")
         self.assertContains(returned, 'id="public-results-heading" tabindex="-1" aria-describedby="public-result-count"')
         self.assertNotContains(returned, foreign.title)
+        self.assertContains(returned, f'id="public-search-return" href="/informationen/{result.pk}/')
+        self.assertContains(returned, 'id="public-search-return"', count=1)
+        self.assertNotContains(returned, "zum_treffer=")
+        # A foreign, removed, filtered-out, or duplicated target never changes the results.
+        for hint in (str(foreign.pk), str(uuid.uuid4()), [str(result.pk), str(result.pk)]):
+            fallback = self.client.get("/", {**params, "zum_treffer": hint}, **host)
+            self.assertContains(fallback, '<span id="public-search-return" tabindex="-1">Veröffentlichte Informationen</span>')
+            self.assertContains(fallback, "22 Treffer")
+            self.assertNotContains(fallback, foreign.title)
+            self.assertNotContains(fallback, "zum_treffer=")
+        moved = self.client.get("/", {**params, "page": 1, "zum_treffer": str(result.pk)}, **host)
+        self.assertContains(moved, '<span id="public-search-return" tabindex="-1">Veröffentlichte Informationen</span>')
         self.assertEqual(
             self.client.get(f"/informationen/{foreign.pk}/", {"zur_suche": urlencode(params)}, **host).status_code, 404
         )
@@ -417,12 +430,16 @@ class PortalTests(TestCase):
         self.assertContains(forged, "0 Treffer")
         self.assertContains(forged, "Filter Gremium: Auswahl nicht verfügbar entfernen")
         self.assertNotContains(forged, "Fremdes Gremium")
-
         # Removing a published record also removes its result, count and detail.
         withdrawn_id = self.record.pk
+        withdrawn_detail = self.client.get(f"/informationen/{withdrawn_id}/", {"zur_suche": urlencode(params)}, **host)
+        withdrawn_return = withdrawn_detail.context["search_return_url"]
         self.record.delete()
         self.assertContains(self.client.get("/" + without_committee, **host), "21 Treffer")
         self.assertEqual(self.client.get(f"/informationen/{withdrawn_id}/", **host).status_code, 404)
+        missing = self.client.get(withdrawn_return, **host)
+        self.assertContains(missing, '<span id="public-search-return" tabindex="-1">Veröffentlichte Informationen</span>')
+        self.assertContains(missing, "21 Treffer")
 
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
     def test_primary_search_keeps_query_and_invalid_filter_visible(self):
@@ -452,20 +469,20 @@ class PortalTests(TestCase):
         self.assertNotContains(direct, "Zurück zu den Suchergebnissen")
         self.assertEqual(direct.context["search_return_url"], "")
         empty_return = self.client.get(path, {"zur_suche": ""})
-        self.assertEqual(empty_return.context["search_return_url"], "/#public-results-heading")
+        self.assertEqual(empty_return.context["search_return_url"], f"/?zum_treffer={self.record.pk}#public-search-return")
         unrelated = self.client.get(path, {"zur_suche": urlencode({
             "q":"anderes Thema", "art":"minutes", "page":"0002", "next":"https://elsewhere.invalid/",
             "organisation":"unbrauchbar", "von":"2026-02-31",
         })})
         self.assertContains(unrelated, self.record.title)
         self.assertEqual(unrelated.context["search_return_url"],
-                         "/?q=anderes+Thema&art=minutes&page=2#public-results-heading")
+                         f"/?q=anderes+Thema&art=minutes&page=2&zum_treffer={self.record.pk}#public-search-return")
         self.assertNotContains(unrelated, "elsewhere.invalid")
         for raw in ("https://elsewhere.invalid/", "x=1&" * 8, "q=" + "a" * 4000):
             with self.subTest(raw_length=len(raw)):
                 result = self.client.get(path, {"zur_suche": raw})
                 self.assertEqual(result.status_code, 200)
-                self.assertIn(result.context["search_return_url"], ("", "/#public-results-heading"))
+                self.assertIn(result.context["search_return_url"], ("", f"/?zum_treffer={self.record.pk}#public-search-return"))
 
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public",
                        ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
@@ -498,4 +515,4 @@ class PortalTests(TestCase):
             self.assertContains(invalid, "Zur Bürgerinformation")
         from_search = self.client.get(link + "&zur_suche=q%3DTest", **host)
         self.assertContains(from_search, "Zurück zu den Suchergebnissen")
-        self.assertContains(from_search, 'href="/?q=Test#public-results-heading"')
+        self.assertContains(from_search, f'href="/?q=Test&amp;zum_treffer={self.record.pk}#public-search-return"')
