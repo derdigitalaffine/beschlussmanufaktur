@@ -164,4 +164,8 @@ class OnboardingPublicUITests(SimpleTestCase):
                     self.assertIn('class="bm-public-more-filters" open', html)
                 else:
                     self.assertNotIn('id="public-date-order-help"', html)
-                    self.assertNotIn('aria-invalid="true"', html)
+                    if first == "2026-02-31":
+                        self.assertIn('id="public-invalid-date-help"', html)
+                        self.assertEqual(html.count('aria-invalid="true"'), 1)
+                    else:
+                        self.assertNotIn('aria-invalid="true"', html)

@@ -74,11 +74,11 @@
         </div>
         <div class="bm-public-field">
           <label for="public-from">Sitzungsdatum von</label>
-          <input id="public-from" type="date" name="von" value="{{ filters.von }}" aria-describedby="public-filter-help{% if reversed_range %} public-date-order-help{% endif %}"{% if reversed_range %} aria-invalid="true"{% endif %}>
+          <input id="public-from" type="date" name="von" value="{{ filters.von }}" aria-describedby="public-filter-help{% if 'von' in invalid_dates %} public-invalid-date-help{% elif reversed_range %} public-date-order-help{% endif %}"{% if 'von' in invalid_dates or reversed_range %} aria-invalid="true"{% endif %}>
         </div>
         <div class="bm-public-field">
           <label for="public-to">Sitzungsdatum bis</label>
-          <input id="public-to" type="date" name="bis" value="{{ filters.bis }}" aria-describedby="public-filter-help{% if reversed_range %} public-date-order-help{% endif %}"{% if reversed_range %} aria-invalid="true"{% endif %}>
+          <input id="public-to" type="date" name="bis" value="{{ filters.bis }}" aria-describedby="public-filter-help{% if 'bis' in invalid_dates %} public-invalid-date-help{% elif reversed_range %} public-date-order-help{% endif %}"{% if 'bis' in invalid_dates or reversed_range %} aria-invalid="true"{% endif %}>
         </div>
       </div>
     </details>
@@ -100,7 +100,7 @@
 </section>
 <section class="bm-public-results" aria-labelledby="public-results-heading">
   <div class="bm-public-section-heading">
-    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading" tabindex="-1" aria-describedby="public-result-count{% if reversed_range %} public-date-order-help{% endif %}{% if meeting_filter_note %} public-result-filter-help{% endif %}">{% if search_return_fallback %}<span id="public-search-return" tabindex="-1">Veröffentlichte Informationen</span>{% else %}Veröffentlichte Informationen{% endif %}</h2></div>
+    <div><span class="eyebrow">Öffentliche Recherche</span><h2 id="public-results-heading" tabindex="-1" aria-describedby="public-result-count{% if invalid_dates %} public-invalid-date-help{% endif %}{% if reversed_range %} public-date-order-help{% endif %}{% if meeting_filter_note %} public-result-filter-help{% endif %}">{% if search_return_fallback %}<span id="public-search-return" tabindex="-1">Veröffentlichte Informationen</span>{% else %}Veröffentlichte Informationen{% endif %}</h2></div>
     <p id="public-result-count">{{ page.paginator.count }} Treffer · Nur freigegebene Fassungen</p>
   </div>
   {% if meeting_filter_note %}
@@ -123,7 +123,10 @@
     <section class="card bm-public-empty">
       {% if active_filters %}
       <h3>Keine passenden Veröffentlichungen</h3>
-      {% if reversed_range %}
+      {% if invalid_dates %}
+      <p id="public-invalid-date-help">{% if invalid_dates|length > 1 %}Beide Sitzungsdaten sind ungültig. Wählen Sie gültige Daten oder entfernen Sie die Datumsfilter.{% else %}Das {% if 'von' in invalid_dates %}Von-Datum{% else %}Bis-Datum{% endif %} ist kein gültiges Kalenderdatum. Wählen Sie ein gültiges Datum oder entfernen Sie den Filter.{% endif %}</p>
+      <a href="#{{ invalid_date_target }}">Sitzungsdatum korrigieren</a>
+      {% elif reversed_range %}
       <p id="public-date-order-help">Das Von-Datum liegt nach dem Bis-Datum. Wählen Sie ein früheres Von-Datum oder ein späteres Bis-Datum.</p>
       <a href="#public-from">Sitzungszeitraum korrigieren</a>
       {% else %}
