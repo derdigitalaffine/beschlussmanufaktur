@@ -159,7 +159,8 @@ def _search_return_params(params, page=None):
             continue
     for key in ("von", "bis"):
         raw = params.get(key, "")
-        day = _filter_date(raw) if len(raw) == 10 else None
+        # Preserve the date already accepted by search, including compact ISO dates.
+        day = _filter_date(raw) if 0 < len(raw) <= 10 else None
         if day:
             state[key] = day.isoformat()
     raw_page = str(page if page is not None else params.get("page", ""))
