@@ -148,7 +148,7 @@ class PortalTests(TestCase):
         self.assertEqual(nov.context["month_input"], "2026-11")
         self.assertEqual([[p.pk for p in g["records"]] for g in nov.context["groups"]],
                          [[first.pk, tied.pk], [next_day.pk]])
-        self.assertContains(nov, 'id="public-day-2026-11-01"')
+        self.assertContains(nov, '<h2 id="public-day-2026-11-01" tabindex="-1">')
         self.assertContains(nov, f'href="/informationen/{first.pk}/?kalendermonat=2026-11"')
         self.assertContains(nov, "Saal &lt;Nord&gt;")
         self.assertContains(nov, "Veröffentlicht")
