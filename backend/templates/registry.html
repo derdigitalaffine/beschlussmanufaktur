@@ -27,10 +27,10 @@
   {% endif %}
 
   <nav class="registry-section-nav" aria-label="Bereiche der Stammdaten">
-    <a href="#organisationsstruktur">Organisationsstruktur</a>
-    <a href="#stammdaten">Stammdaten</a>
-    <a href="#besetzungen">Besetzungen</a>
-    <a href="#beziehungen">Weitere Beziehungen</a>
+    <a href="#structure-title">Organisationsstruktur</a>
+    <a href="#records-title">Stammdaten</a>
+    <a href="#mandates-title">Besetzungen</a>
+    <a href="#relations-title">Weitere Beziehungen</a>
   </nav>
 
   <section class="ui-summary" aria-label="Umfang der Daten im aktuellen Verwaltungsbereich">
@@ -41,7 +41,7 @@
 
   <section id="organisationsstruktur" class="ui-panel ui-panel--padded" aria-labelledby="structure-title">
     <div class="ui-section-heading">
-      <div><span class="ui-kicker">Organisationskontext</span><h2 id="structure-title">Organisationsstruktur</h2></div>
+      <div><span class="ui-kicker">Organisationskontext</span><h2 id="structure-title" tabindex="-1">Organisationsstruktur</h2></div>
       <a class="ui-button" href="{% url 'structure' %}">Körperschaft und Hauptzuordnung bearbeiten</a>
     </div>
     <p class="ui-small">Hauptzuordnungen zeigen Verwaltungszusammenhänge. Eine Organisationsbeziehung überträgt allein keine Fach- oder Benutzerrechte.</p>
@@ -65,7 +65,7 @@
 
   <section id="stammdaten" aria-labelledby="records-title">
     <div class="ui-section-heading">
-      <div><span class="ui-kicker">Fachliches Register</span><h2 id="records-title">Stammdaten</h2></div>
+      <div><span class="ui-kicker">Fachliches Register</span><h2 id="records-title" tabindex="-1">Stammdaten</h2></div>
       <a class="ui-button" href="{% url 'registry_new' 'record' %}">Stammdatensatz hinzufügen</a>
     </div>
     {% if records %}
@@ -100,7 +100,7 @@
 
   <section id="besetzungen" aria-labelledby="mandates-title">
     <div class="ui-section-heading">
-      <div><span class="ui-kicker">Besetzung und Zeiträume</span><h2 id="mandates-title">Mandate &amp; Zugehörigkeiten</h2></div>
+      <div><span class="ui-kicker">Besetzung und Zeiträume</span><h2 id="mandates-title" tabindex="-1">Mandate &amp; Zugehörigkeiten</h2></div>
       <a class="ui-button" href="{% url 'registry_new' 'mandate' %}">Mandat / Zugehörigkeit hinzufügen</a>
     </div>
     {% if mandates %}
@@ -138,7 +138,7 @@
 
   <section id="beziehungen" aria-labelledby="relations-title">
     <div class="ui-section-heading">
-      <div><span class="ui-kicker">Mehrfachzuordnungen</span><h2 id="relations-title">Weitere Organisationsbeziehungen</h2></div>
+      <div><span class="ui-kicker">Mehrfachzuordnungen</span><h2 id="relations-title" tabindex="-1">Weitere Organisationsbeziehungen</h2></div>
       <p>Nur erweiterte Organisationsstruktur</p>
     </div>
     <p class="ui-note">Diese Verknüpfungen dokumentieren organisatorische Beziehungen und Zuständigkeiten. Sie erzeugen <strong>keine</strong> neuen Benutzer- oder Datenzugriffsrechte.</p>

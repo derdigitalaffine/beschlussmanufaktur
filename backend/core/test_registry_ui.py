@@ -45,6 +45,19 @@ class RegistryUITests(SimpleTestCase):
         with patch("core.shell.active_context", return_value=self.context):
             return render_to_string("registry.html", values, request=request)
 
+    def test_section_navigation_targets_focusable_headings_without_losing_old_anchors(self):
+        html = self.render_registry()
+        for old_anchor, target in (
+            ("organisationsstruktur", "structure-title"),
+            ("stammdaten", "records-title"),
+            ("besetzungen", "mandates-title"),
+            ("beziehungen", "relations-title"),
+        ):
+            with self.subTest(section=old_anchor):
+                self.assertEqual(html.count(f'id="{old_anchor}"'), 1)
+                self.assertEqual(html.count(f'href="#{target}"'), 1)
+                self.assertEqual(html.count(f'<h2 id="{target}" tabindex="-1">'), 1)
+
     def test_records_and_mandates_keep_edit_paths_and_validity(self):
         record = SimpleNamespace(
             pk=uuid4(), name="Bauausschuss", archived=True, starts_on=date(2023, 1, 1),
