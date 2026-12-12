@@ -538,3 +538,27 @@ class PortalTests(TestCase):
         from_search = self.client.get(link + "&zur_suche=q%3DTest", **host)
         self.assertContains(from_search, "Zurück zu den Suchergebnissen")
         self.assertContains(from_search, f'href="/?q=Test&amp;zum_treffer={self.record.pk}#public-search-return"')
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_return_preserves_recognized_dates_from_shared_search(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        host = {"HTTP_HOST": "rat.example.org"}
+        PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="meeting",
+                                    title="Sitzung am Folgetag", metadata={
+                                        **self.record.metadata, "starts_at": "2026-10-09T18:00:00+02:00",
+                                    })
+        for raw in ("20261008", "2026-10-8", "2026-10-08", "2026-W41-4"):
+            date_args = {"von": raw, "bis": raw}
+            with self.subTest(date_args=date_args):
+                response = self.client.get("/", {"art": "meeting", **date_args}, **host)
+                self.assertEqual(list(response.context["page"].object_list), [self.record])
+                href = re.search(r'href="([^"]*zur_suche=[^"]*)"', response.content.decode()).group(1)
+                detail_response = self.client.get(unescape(href), **host)
+                back_links = re.findall(r'href="([^"]*#public-search-return)"', detail_response.content.decode())
+                self.assertEqual(len(back_links), 1)
+                back = unescape(back_links[0])
+                self.assertEqual(parse_qs(urlsplit(back).query)["von"], ["2026-10-08"])
+                self.assertEqual(parse_qs(urlsplit(back).query)["bis"], ["2026-10-08"])
+                result = self.client.get(back, **host)
+                self.assertEqual(list(result.context["page"].object_list), [self.record])
