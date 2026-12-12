@@ -5,7 +5,7 @@
 {% block content %}
 <div class="workpage decision-detail">
   <header class="ui-header">
-    <a class="ui-back" href="{% url 'decisions' %}">← Beschlusskontrolle</a>
+    <a class="ui-back" href="{{ return_url }}">← {% if return_with_filters %}Zur vorherigen Ergebnisliste{% else %}Beschlusskontrolle{% endif %}</a>
     <div class="ui-hero">
       <div>
         <span class="ui-kicker">{{ context.organization.name }} · {{ obj.vote.meeting.title }}</span>

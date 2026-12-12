@@ -63,3 +63,37 @@ class DecisionTests(MeetingFixture,TestCase):
         self.d.refresh_from_db()
         self.assertEqual(self.d.status,'closed')
         self.assertEqual(self.d.updates.count(),2)
+
+    def test_return_after_successful_update_keeps_only_original_list_filters(self):
+        from urllib.parse import parse_qs, urlsplit
+        from django.utils import timezone
+        from django.urls import reverse
+
+        self.act('assign',responsible=self.staff)
+        self.d.refresh_from_db()
+        detail_path = reverse('decision', args=[self.d.pk])
+        suffix = '?from_list=1&q=Stra%C3%9Fe&state=open&focus=mine&page=2&next=https%3A%2F%2Fexample.test'
+        filtered_detail = self.client.get(detail_path + suffix)
+        self.assertContains(filtered_detail,
+            'href="/beschluesse/?q=Stra%C3%9Fe&amp;state=open&amp;focus=mine&amp;page=2#decisions-title"')
+        self.assertNotContains(filtered_detail, 'example.test')
+        response = self.client.post(detail_path + suffix,
+            {'version': self.d.version, 'action': 'progress', 'progress': 'Synthetischer Zwischenstand'})
+        self.assertEqual(response.status_code, 302)
+        link = urlsplit(response['Location'])
+        self.assertEqual(link.path, detail_path)
+        self.assertEqual(parse_qs(link.query),
+            {'from_list': ['1'], 'q': ['Straße'], 'state': ['open'], 'focus': ['mine'], 'page': ['2']})
+        self.assertContains(self.client.get(response['Location']), 'Zur vorherigen Ergebnisliste')
+        self.d.refresh_from_db()
+        self.assertEqual(self.d.status, 'in_progress')
+        self.assertEqual(self.d.updates.count(), 2)
+        direct = self.client.get(detail_path + '?q=keine+Rueckkehr&page=2')
+        self.assertContains(direct, 'href="/beschluesse/">← Beschlusskontrolle')
+        self.client.force_login(self.staff)
+        session = self.client.session
+        session['context_id'] = str(self.a.pk)
+        session.save()
+        self.a.revoked_at = timezone.now()
+        self.a.save()
+        self.assertEqual(self.client.get(detail_path + suffix).status_code, 403)
