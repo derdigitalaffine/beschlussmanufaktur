@@ -3,7 +3,7 @@
 {% block title %}Fassungsvergleich · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-sensitive-workflows.css' %}">{% endblock %}
 {% block content %}
-<a class="ui-back bm-work-back" href="{% url 'template_detail' obj.pk %}">← Zur Vorlage</a>
+<a class="ui-back bm-work-back" href="{% url 'template_detail' obj.pk %}#template-version-{{ older.version }}">← Zurück zu Archivfassung {{ older.version }}</a>
 <section class="page-heading">
   <span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span>
   <h1>Fassungsvergleich</h1>

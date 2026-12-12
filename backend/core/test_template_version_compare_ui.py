@@ -45,6 +45,19 @@ class TemplateVersionCompareUITests(MeetingFixture, TestCase):
         self.assertContains(missing, "Im Archiv nicht erfasst: Aktenzeichen.")
         self.assertNotContains(missing, "Betreff und Aktenzeichen sind unverändert.")
 
+    def test_return_link_targets_the_exact_archived_version(self):
+        self.obj.version = 3
+        self.obj.save(update_fields=["version"])
+        other = archive(self.obj, self.clerk, "Weitere Archivfassung")
+        detail_url = reverse("template_detail", args=[self.obj.pk])
+        compared = self.client.get(self.url)
+        other_compared = self.client.get(reverse("template_compare", args=[self.obj.pk, other.version]))
+        self.assertContains(compared, f'href="{detail_url}#template-version-{self.old.version}"')
+        self.assertContains(other_compared, f'href="{detail_url}#template-version-{other.version}"')
+        detail = self.client.get(detail_url)
+        self.assertContains(detail, f'id="template-version-{self.old.version}" href="{self.url}"', count=1)
+        self.assertContains(detail, f'id="template-version-{other.version}"', count=1)
+
     def test_existing_read_boundary_is_unchanged(self):
         self.client.force_login(self.member)
         session = self.client.session
