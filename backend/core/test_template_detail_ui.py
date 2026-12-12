@@ -55,6 +55,15 @@ class TemplateDetailUITests(SimpleTestCase):
         self.assertIn('aria-current="step"',html)
         self.assertNotIn("Diese Fassung zur Prüfung geben",html)
 
+    def test_section_links_have_focus_targets_without_extra_tab_stops(self):
+        for state in ("draft","review"):
+            html=self.render_detail(state,can_edit=state=="draft")
+            for target in ("inhalt-vorlage","pruefung","anlagen","beratungsfolge",
+                           "zusammenarbeit","versionen","ausgaben"):
+                with self.subTest(state=state,target=target):
+                    self.assertIn(f'href="#{target}"',html)
+                    self.assertEqual(html.count(f'id="{target}" tabindex="-1"'),1)
+
     def test_returned_state_explains_reason_and_retains_submit_path(self):
         html=self.render_detail("returned")
         self.assertIn("zurückgegeben",html)
