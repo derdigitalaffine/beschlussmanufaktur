@@ -153,7 +153,12 @@
       {% if chosen %}<span class="ui-tag">Archivfassung · nur lesen</span>{% else %}<span class="ui-small">Aktueller gespeicherter Stand</span>{% endif %}
     </div>
     <div class="markdown-preview minutes-preview">{{ preview }}</div>
-    {% if chosen %}<p><a class="ui-button" href="{% url 'minutes' obj.pk %}">Zur aktuellen Fassung zurückkehren</a></p>{% endif %}
+    {% if chosen %}
+    <div class="ui-actions">
+      <a class="ui-button" href="{% url 'minutes' obj.pk %}#minutes-version-open-{{ chosen.version }}">Zur Fassung {{ chosen.version }} in der Liste</a>
+      <a class="ui-button" href="{% url 'minutes' obj.pk %}#minutes-text-title">Zur aktuellen Fassung zurückkehren</a>
+    </div>
+    {% endif %}
   </section>
 
   {% endif %}
@@ -169,7 +174,7 @@
             {% if chosen and chosen.version == v.version %}
             <strong aria-current="page">Fassung {{ v.version }} · Wird angezeigt</strong>
             {% else %}
-            <a class="ui-button minutes-version-open" href="?version={{ v.version }}">Fassung {{ v.version }} lesen</a>
+            <a class="ui-button minutes-version-open" id="minutes-version-open-{{ v.version }}" href="?version={{ v.version }}#minutes-text-title">Fassung {{ v.version }} lesen</a>
             {% endif %}
             <span class="ui-tag" data-tone="{{ v.ui_tone }}">{{ v.ui_status }}</span>
           </div>

@@ -107,8 +107,8 @@ class MinutesUITests(SimpleTestCase):
         self.assertIn("Archivfassung 2 · nur lesen", html)
         self.assertIn("Aktuelle Fassung: 4", html)
         self.assertIn('aria-current="page">Fassung 2 · Wird angezeigt', html)
-        self.assertNotIn('href="?version=2"', html)
-        self.assertIn('href="?version=4">Fassung 4 lesen', html)
+        self.assertNotIn('href="?version=2#minutes-text-title"', html)
+        self.assertIn('href="?version=4#minutes-text-title">Fassung 4 lesen', html)
         self.assertIn("Archivtext lesen", html)
         self.assertIn("Zur aktuellen Fassung zurückkehren", html)
         self.assertIn("/niederschrift/2/pdf/", html)
@@ -117,6 +117,21 @@ class MinutesUITests(SimpleTestCase):
         self.assertNotIn("Prüf- und Veröffentlichungsweg", html)
         self.assertNotIn('name="version"', html)
         self.assertNotIn('value="publish"', html)
+
+    def test_archive_roundtrip_targets_the_selected_version_not_the_first_row(self):
+        minutes = SimpleNamespace(version=4, state="approved", published_version=4,
+                                  ui_status="Durch Vorsitz geprüft", ui_tone="success")
+        versions = [minutes_as_archive(4), minutes_as_archive(3), minutes_as_archive(2)]
+        active = self.render_minutes(minutes, versions=versions)
+        for version in (3, 2):
+            self.assertIn(f'id="minutes-version-open-{version}" href="?version={version}#minutes-text-title"', active)
+            archive = self.render_minutes(minutes, chosen=SimpleNamespace(version=version, snapshot={}),
+                                          editable=False, can_export=False, versions=versions)
+            self.assertIn(f'#minutes-version-open-{version}">Zur Fassung {version} in der Liste', archive)
+            self.assertNotIn('#minutes-version-open-4">Zur Fassung', archive)
+            self.assertNotIn('PDF herunterladen:', archive)
+        missing = self.render_minutes(minutes, archive_unavailable=True, editable=False, versions=versions)
+        self.assertNotIn('in der Liste</a>', missing)
 
 
 def minutes_as_archive(version):
