@@ -57,7 +57,7 @@
 
   <section aria-labelledby="decisions-title">
     <div class="ui-section-heading">
-      <h2 id="decisions-title">Beschlusskontrolle</h2>
+      <h2 id="decisions-title" tabindex="-1">Beschlusskontrolle</h2>
       <p role="status" aria-live="polite">{% if page.paginator.num_pages > 1 %}Beschlüsse {{ page.start_index }}–{{ page.end_index }} von {{ page.paginator.count }}{% elif page.paginator.count == 1 %}1 Beschluss angezeigt{% else %}{{ page.paginator.count }} Beschlüsse angezeigt{% endif %}{% if query or state or focus %} · Filter aktiv{% endif %}</p>
     </div>
     {% if objects %}
@@ -67,7 +67,7 @@
         <div class="ui-item-main">
           <span class="ui-kicker">{{ obj.vote.meeting.title }}</span>
           <h3 class="ui-item-title">
-            <a class="decision-open" href="{% url 'decision' obj.pk %}">
+            <a class="decision-open" href="{% url 'decision' obj.pk %}{{ detail_suffix }}">
               <span class="decision-title-text">{{ obj.vote.item.title }}</span>
               <span class="decision-open-cue">Sachstand öffnen <span aria-hidden="true">→</span></span>
             </a>

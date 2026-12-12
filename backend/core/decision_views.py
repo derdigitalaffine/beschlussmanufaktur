@@ -54,16 +54,36 @@ DECISION_LIST_STATES = {
 }
 
 
+def _list_filters(params):
+    query = params.get('q', '')[:100].strip()
+    state = params.get('state', '')[:30]
+    focus = params.get('focus', '')[:30]
+    return (query, state if state in DECISION_LIST_STATES else '',
+            focus if focus in ('overdue', 'mine') else '')
+
+
+def _navigation_params(filters, page):
+    params = {name: value for name, value in zip(('q', 'state', 'focus'), filters) if value}
+    if page:
+        params['page'] = page
+    return params
+
+
+def _detail_list_params(query):
+    if query.get('from_list') != '1':
+        return {}
+    page = query.get('page', '')
+    # The list clamps stale page numbers after the current visibility filters.
+    page_number = int(page) if 1 <= len(page) <= 6 and page.isascii() and page.isdigit() else 0
+    return _navigation_params(_list_filters(query), page_number if page_number > 1 else None)
+
+
 @login_required
 @require_http_methods(['GET'])
 def index(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    query=request.GET.get('q','')[:100].strip()
-    requested_state=request.GET.get('state','')[:30]
-    state=requested_state if requested_state in DECISION_LIST_STATES else ''
-    requested_focus=request.GET.get('focus','')[:30]
-    focus=requested_focus if requested_focus in ('overdue','mine') else ''
+    query, state, focus = _list_filters(request.GET)
     # Erst Rechte und Arbeitskontext, danach Filter, Kennzahlen und Sortierung.
     accessible=[d for d in Decision.objects.select_related('vote__meeting','vote__item','responsible').filter(
         vote__meeting__organization=context.organization
@@ -113,8 +133,10 @@ def index(request):
             params['focus'] = focus
         return route + '?' + urlencode(params)
 
+    detail_params = _navigation_params((query, state, focus), page.number if page.number > 1 else None)
     return render(request,'decisions.html',{
         'context':context,'objects':page,'page':page,'query':query,'state':state,'focus':focus,
+        'detail_suffix': '?' + urlencode({'from_list': '1', **detail_params}) if detail_params else '',
         'state_filters':state_filters,'accessible_count':len(accessible),
         'overdue_count':overdue_count,'mine_count':mine_count,
         'overdue_focus_url':focus_url('overdue'),'mine_focus_url':focus_url('mine'),
@@ -128,6 +150,10 @@ def index(request):
 def detail(request,decision_id):
     obj=get_object_or_404(Decision.objects.select_related('vote__meeting','responsible'),pk=decision_id);context=active_context(request)
     if not access(context,obj):raise PermissionDenied
+    list_params = _detail_list_params(request.GET)
+    return_url = reverse('decisions')
+    if list_params:
+        return_url += '?' + urlencode(list_params) + '#decisions-title'
     error=None;pending='';failed_action=None
     if request.method=='POST':
         action=request.POST.get('action')
@@ -143,7 +169,10 @@ def detail(request,decision_id):
         except (ValidationError,ValueError) as e:
             error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Frist und Fassung prüfen.'
             failed_action=action
-        else:return redirect('decision',decision_id=obj.pk)
+        else:
+            if list_params:
+                return redirect(reverse('decision', args=[obj.pk]) + '?' + urlencode({'from_list': '1', **list_params}))
+            return redirect('decision',decision_id=obj.pk)
     manager=meeting_access(context,'protocol',obj.vote.meeting)
     assigned=context.user_id==obj.responsible_id
     can_progress=bool((manager or assigned) and obj.status not in ('closed','not_required'))
@@ -162,6 +191,7 @@ def detail(request,decision_id):
     obj.ui_status,obj.ui_tone=DECISION_LIST_STATES.get(obj.status,('Weiterer Bearbeitungsstand','neutral'))
     return render(request,'decision.html',{
         'context':context,'obj':obj,'manager':manager,
+        'return_url':return_url,'return_with_filters':bool(list_params),
         'can_progress':can_progress,'can_close':can_close,
         'can_not_required':can_not_required,'can_reopen':can_reopen,
         'memberships':Membership.objects.filter(organization=obj.vote.meeting.organization,role__in=['author','reviewer','clerk']),

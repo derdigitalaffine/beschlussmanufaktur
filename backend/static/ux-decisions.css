@@ -18,6 +18,7 @@
 .bm-private-ui #inhalt .decision-worklist :is(.decision-open,.decision-metric-link,.decision-filter input,.decision-filter select,.ui-button):focus-visible {
   outline:3px solid var(--bm-reading-ink); outline-offset:3px;
 }
+#inhalt .decision-worklist #decisions-title:focus { outline:3px solid var(--bm-reading-ink); outline-offset:3px; }
 #inhalt .decision-worklist .ui-list .decision-overdue { box-shadow:inset 4px 0 #b65a44; }
 .decision-worklist .ui-item-meta strong { font-weight:720; color:var(--ui-text); }
 #inhalt .decision-worklist .ui-item-title .decision-open {

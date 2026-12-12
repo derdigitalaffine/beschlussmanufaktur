@@ -178,3 +178,16 @@ class DecisionWorklistUITests(SimpleTestCase):
 
         invalid = self.render_page({**filters, "page": "unbekannt"}, rows, allowed)
         self.assertContains(invalid, "Seite 1 von 2")
+
+    def test_return_context_is_bounded_and_only_added_to_filtered_or_paginated_detail_links(self):
+        from django.http import QueryDict
+        from .decision_views import _detail_list_params
+        mine = decision_row("Brücke & Tunnel", "in_progress", responsible_id=USER_ID)
+        response = self.render_page({"q": "Brücke & Tunnel", "state": "in_progress", "focus": "mine"}, [mine])
+        detail = reverse("decision", args=[mine.pk])
+        self.assertContains(response, f'href="{detail}?from_list=1&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress&amp;focus=mine"')
+        self.assertContains(response, 'id="decisions-title" tabindex="-1"')
+        inputs = QueryDict("from_list=1&q=Rathaus&state=closed&focus=invalid&page=12&next=https%3A%2F%2Fexample.test")
+        self.assertEqual(_detail_list_params(inputs), {"q": "Rathaus", "state": "closed", "page": 12})
+        self.assertEqual(_detail_list_params(QueryDict("q=Rathaus&page=12")), {})
+        self.assertEqual(_detail_list_params(QueryDict("from_list=1&page=90000000")), {})
