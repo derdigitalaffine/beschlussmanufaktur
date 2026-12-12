@@ -178,3 +178,58 @@ class RestoreProfileInventoryTests(SimpleTestCase):
             self.assertEqual([p.name for p in target.iterdir()], ["existing.txt"])
             self.assertEqual((target / "existing.txt").read_text(), "leave intact")
             self.assertEqual(list(base.glob(".bm-restore-*")), [])
+
+    def test_write_failures_require_another_isolated_target_without_restarting(self):
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backup import STACKS, restore
+
+        for stack, (apps, files) in self.profiles.items():
+            config = STACKS[stack]
+            databases = [service for service, _, _ in config["databases"]]
+            writes = [("Datenbank", service) for service in databases]
+            writes += [("Volume", volume) for volume in config["volumes"]]
+            for i, failing in enumerate(writes):
+                with self.subTest(stack=stack, failing=failing), tempfile.TemporaryDirectory() as work:
+                    base = Path(work)
+                    archive, key_file = self.bundle(base, stack, dict.fromkeys(apps, {}), files)
+                    args = SimpleNamespace(archive=archive, key_file=key_file,
+                                           destination=base / "verify", stack=stack, apply=True)
+                    attempted = []
+
+                    def run(*cmd, input=None):
+                        if cmd[0] == "ps":
+                            return "\n".join(databases)
+                        if cmd[0] == "build" or "check-empty" in cmd:
+                            return ""
+                        if "backup_manifest" in cmd:
+                            return "{}"
+                        if "psql" in cmd:
+                            return "0"
+                        if "pg_restore" in cmd:
+                            operation, filename = ("Datenbank", cmd[2]), cmd[2] + ".dump"
+                        elif "volume_stream.py" in cmd and "restore" in cmd:
+                            name = cmd[-1].removeprefix("/backup/")
+                            operation, filename = ("Volume", name), name + ".tar"
+                        else:
+                            self.fail(f"unexpected Compose operation: {cmd[0]}")
+                        attempted.append(operation)
+                        self.assertEqual(input.read(), f"synthetic {stack}: {filename}".encode())
+                        if operation == failing:
+                            raise RuntimeError("raw transport diagnostic")
+                        return ""
+
+                    stdout = io.StringIO()
+                    with patch("backup.Compose") as compose, redirect_stdout(stdout):
+                        compose.return_value.config = config
+                        compose.return_value.run.side_effect = run
+                        with self.assertRaises(RuntimeError) as error:
+                            restore(args)
+                    self.assertIn(f"{failing[0]} {failing[1]}", str(error.exception))
+                    self.assertIn("teilweise", str(error.exception))
+                    self.assertIn("neuen, isolierten Ziel", str(error.exception))
+                    self.assertNotIn("raw transport diagnostic", str(error.exception))
+                    self.assertEqual(attempted, writes[:i + 1])
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertTrue(args.destination.is_dir())
