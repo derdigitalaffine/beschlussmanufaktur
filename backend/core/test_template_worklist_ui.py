@@ -88,6 +88,15 @@ class TemplateWorklistUITests(SimpleTestCase):
         self.assertContains(response, "Entwurf")
         self.assertNotContains(response, "Bearbeitungsstand:")
 
+    def test_search_and_empty_result_recovery_land_on_focusable_results(self):
+        response = self.render_page({"q": "Brücke & Rathaus", "state": "review"}, [])
+        self.assertContains(response, 'action="/vorlagen/#template-results"')
+        self.assertContains(response, 'id="template-results" tabindex="-1"')
+        self.assertContains(response, 'href="/vorlagen/#template-results"', count=2)
+        self.assertContains(response, "Keine passenden Vorlagen")
+        reset = self.render_page({}, [])
+        self.assertNotContains(reset, "Alle zugänglichen Vorlagen ansehen")
+
     def test_missing_context_is_denied(self):
         request = self.factory.get("/vorlagen/")
         request.user = SimpleNamespace(is_authenticated=True)
@@ -121,7 +130,7 @@ class TemplateWorklistUITests(SimpleTestCase):
     def test_reviewer_shortcut_keeps_encoded_search_context(self):
         row = template_row("Brücke & Rathaus", "review")
         response = self.render_page({"q": "Brücke & Rathaus"}, [row])
-        self.assertContains(response, 'href="/vorlagen/?state=review&amp;q=Br%C3%BCcke+%26+Rathaus"')
+        self.assertContains(response, 'href="/vorlagen/?state=review&amp;q=Br%C3%BCcke+%26+Rathaus#template-results"')
         self.assertContains(response, "Vorlagen in Prüfung")
 
 
@@ -131,8 +140,8 @@ class TemplateWorklistUITests(SimpleTestCase):
         hidden = template_row("Interner Entwurf", "returned")
         response = self.render_page({"q": "Brücke & Rathaus", "state": "returned"}, [visible, hidden], [visible])
         nav = response.content.decode().split('aria-label="Schnellfilter nach Bearbeitungsstand"', 1)[1].split('</nav>', 1)[0]
-        self.assertIn('href="/vorlagen/?q=Br%C3%BCcke+%26+Rathaus"', nav)
-        self.assertIn('href="/vorlagen/?state=returned&amp;q=Br%C3%BCcke+%26+Rathaus" aria-current="page"', nav)
+        self.assertIn('href="/vorlagen/?q=Br%C3%BCcke+%26+Rathaus#template-results"', nav)
+        self.assertIn('href="/vorlagen/?state=returned&amp;q=Br%C3%BCcke+%26+Rathaus#template-results" aria-current="page"', nav)
         self.assertEqual(nav.count('aria-current="page"'), 1)
         self.assertIn('<strong>1</strong><span>Zurückgegeben</span>', nav)
         self.assertNotContains(response, hidden.subject)

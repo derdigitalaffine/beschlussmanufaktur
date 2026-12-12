@@ -33,7 +33,7 @@
     {% endfor %}
   </nav>
 
-  <form method="get" action="{% url 'templates' %}" class="ui-filter" role="search" aria-label="Vorlagen durchsuchen und filtern">
+  <form method="get" action="{% url 'templates' %}#template-results" class="ui-filter" role="search" aria-label="Vorlagen durchsuchen und filtern">
     <div class="ui-filter-field">
       <label for="template-search">Betreff, Vorlagennummer oder Aktenzeichen</label>
       <input id="template-search" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="z. B. Schulweg oder AZ 32/17">
@@ -49,13 +49,13 @@
     </div>
     <div class="ui-filter-actions">
       <button class="ui-button" type="submit">Ergebnisse anzeigen</button>
-      {% if query or state %}<a class="ui-button ui-button--subtle" href="{% url 'templates' %}">Filter zurücksetzen</a>{% endif %}
+      {% if query or state %}<a class="ui-button ui-button--subtle" href="{% url 'templates' %}#template-results">Filter zurücksetzen</a>{% endif %}
     </div>
   </form>
 
   <section aria-labelledby="template-results">
     <div class="ui-section-heading">
-      <h2 id="template-results">Vorlagenübersicht</h2>
+      <h2 id="template-results" tabindex="-1">Vorlagenübersicht</h2>
       <p aria-live="polite">{{ objects|length }} Vorlage{{ objects|length|pluralize:"n" }} angezeigt{% if state_label %} · Bearbeitungsstand: {{ state_label }}{% endif %}</p>
     </div>
     {% if objects %}
@@ -89,7 +89,7 @@
       <h3>Keine passenden Vorlagen</h3>
       {% if query or state %}
       <p>Im gewählten Arbeitskontext gibt es für diese Suche und den Bearbeitungsstand keine zugänglichen Treffer.</p>
-      <a class="ui-button" href="{% url 'templates' %}">Alle zugänglichen Vorlagen ansehen</a>
+      <a class="ui-button" href="{% url 'templates' %}#template-results">Alle zugänglichen Vorlagen ansehen</a>
       {% else %}
       <p>Hier erscheinen erstellte, zur Prüfung zugewiesene und bereitgestellte Vorlagen. Bei fehlendem Zugriff wenden Sie sich an den zuständigen Fachbereich.</p>
       {% endif %}
