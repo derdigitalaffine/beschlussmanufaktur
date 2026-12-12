@@ -151,10 +151,16 @@ def restore(args):
     if count!='0':raise ValueError('Zieldatenbank nicht leer; kein Überschreiben bestehender Installation.')
  for volume in c.config['volumes']:
     c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','check-empty','/backup/'+volume)
- for service,user,db in c.config['databases']:
-    with (destination/(service+'.dump')).open('rb') as inp:c.run('exec','-T',service,'pg_restore','-U',user,'-d',db,'--no-owner','--exit-on-error',input=inp)
- for volume in c.config['volumes']:
-    with (destination/(volume+'.tar')).open('rb') as inp:c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','restore','/backup/'+volume,input=inp)
+ try:
+  for service,user,db in c.config['databases']:
+     phase='Datenbank '+service
+     with (destination/(service+'.dump')).open('rb') as inp:c.run('exec','-T',service,'pg_restore','-U',user,'-d',db,'--no-owner','--exit-on-error',input=inp)
+  for volume in c.config['volumes']:
+     phase='Volume '+volume
+     with (destination/(volume+'.tar')).open('rb') as inp:c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','restore','/backup/'+volume,input=inp)
+ except (OSError, RuntimeError) as exc:
+    raise RuntimeError(f'Restore fehlgeschlagen ({phase}). Das Ziel kann teilweise befüllt sein. '
+                       'Keine Dienste starten. Restore auf einem neuen, isolierten Ziel wiederholen.') from exc
  # Backup maintenance flags deliberately remain active; never auto-publish after restore.
  print('Restore auf leerem Ziel abgeschlossen. Vor Start Rechte, Journale, Veröffentlichungen und Laufzeitschlüssel prüfen; Wartung bleibt aktiv.')
 
