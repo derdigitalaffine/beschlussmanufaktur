@@ -135,3 +135,33 @@ class OnboardingPublicUITests(SimpleTestCase):
         for content in [public, detail]:
             self.assertNotIn("mantine/workbench.js", content)
             self.assertNotIn("{% csrf_token %}", content)
+
+    def test_public_reversed_range_keeps_values_and_describes_correction(self):
+        from core.public_portal import _search_display
+
+        for first, last, expected in (
+            ("2026-11-19", "2026-11-17", True),
+            ("2026-11-17", "2026-11-19", False),
+            ("2026-11-17", "2026-11-17", False),
+            ("2026-02-31", "2026-11-19", False),
+            ("", "2026-11-19", False),
+        ):
+            with self.subTest(first=first, last=last):
+                request = self.factory.get("/", {"q": "Mustersitzung", "art": "meeting",
+                                                 "von": first, "bis": last})
+                context = _search_display(request.GET, [], [])
+                self.assertIs(context["reversed_range"], expected)
+                html = render_to_string("public.html", {**context, "page": []}, request=self.request())
+                self.assertIn('value="Mustersitzung"', html)
+                self.assertIn('value="meeting" selected', html)
+                self.assertIn(f'name="von" value="{first}"', html)
+                self.assertIn(f'name="bis" value="{last}"', html)
+                if expected:
+                    self.assertIn("Das Von-Datum liegt nach dem Bis-Datum.", html)
+                    self.assertIn('href="#public-from">Sitzungszeitraum korrigieren</a>', html)
+                    self.assertEqual(html.count('aria-invalid="true"'), 2)
+                    self.assertIn('aria-describedby="public-result-count public-date-order-help"', html)
+                    self.assertIn('class="bm-public-more-filters" open', html)
+                else:
+                    self.assertNotIn('id="public-date-order-help"', html)
+                    self.assertNotIn('aria-invalid="true"', html)
