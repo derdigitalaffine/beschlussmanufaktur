@@ -16,7 +16,19 @@ cat > "$work/bin/docker" <<'STUB'
 set -eu
 printf '%s\n' "$*" >>"$BM_TRACE"
 case "$*" in
-  'compose version'|'info'|'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur'|*' config --quiet'|*' ps --all --services'|*' build'|*' build backup-tools') exit 0 ;;
+  'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur')
+    case "$BM_SCENARIO" in
+      host-list-error) exit 22 ;;
+      other-zone-stopped) printf '%s\n' synthetic-stopped-internal-container ;;
+    esac
+    exit 0 ;;
+  *' ps --all --services')
+    case "$BM_SCENARIO" in
+      project-list-error) exit 23 ;;
+      own-zone-stopped) printf '%s\n' protected-db public-db protected ;;
+    esac
+    exit 0 ;;
+  'compose version'|'info'|*' config --quiet'|*' build'|*' build backup-tools') exit 0 ;;
   *' up -d --wait protected-db public-db') [[ "$BM_SCENARIO" != db-start ]] || exit 35 ;;
   *' up -d --wait --no-build') [[ "$BM_SCENARIO" != app-start ]] || exit 36 ;;
   *' run --rm -T --no-deps protected python manage.py migrate --noinput') [[ "$BM_SCENARIO" != protected-migrate ]] || exit 31 ;;
@@ -31,6 +43,35 @@ export PATH="$work/bin:$PATH"
 envfile="$work/config for external.env"
 printf '\n\n\nn\n\n' | bash setup.sh --stack external --env-file "$envfile" --config-only >"$work/config.log" 2>&1
 cp "$envfile" "$work/snapshot"
+# Existing installations (including stopped containers) and uncertainty
+# about their existence must stop before any mutating Docker command.
+for spec in \
+  'host-list-error|Die andere Betriebszone konnte nicht geprüft werden|host' \
+  'other-zone-stopped|Andere Betriebszone auf demselben Docker-Host erkannt|host' \
+  'project-list-error|Bestehende Dienste konnten nicht geprüft werden|project' \
+  'own-zone-stopped|Bereits vorhandener Dienst erkannt (protected)|project'; do
+  IFS='|' read -r BM_SCENARIO message stop_at <<<"$spec"
+  export BM_SCENARIO
+  : >"$BM_TRACE"
+  rc=0
+  printf 'j\nj\n' | env SMTP_HOST=mail.example.invalid SMTP_FROM=setup@example.invalid \
+    bash setup.sh --stack external --env-file "$envfile" >"$work/run.log" 2>&1 || rc=$?
+  [[ "$rc" == 1 ]] || fail "expected preflight exit 1, got $rc"
+  grep -Fq "$message" "$work/run.log" || fail 'missing diagnostic'
+  # Only the read-only commands below are permitted. In particular a build
+  # must not start even if a later deployment stage would eventually fail.
+  sed -E 's#^compose .* -f [^ ]+ (config --quiet|ps --all --services)$#compose \1#' "$BM_TRACE" >"$work/actual"
+  {
+    printf '%s\n' 'compose version' 'info' 'compose config --quiet'
+    printf '%s\n' 'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur'
+    if [[ "$stop_at" == project ]]; then
+      printf '%s\n' 'compose ps --all --services'
+    fi
+  } >"$work/expected"
+  cmp -s "$work/expected" "$work/actual" || fail 'unexpected command after failed inventory check'
+  cmp -s "$envfile" "$work/snapshot" || fail 'configuration changed'
+  printf '%s -> %s (nur Preflight)\n' "$BM_SCENARIO" "$rc"
+done
 stages=(
   'up -d --wait protected-db public-db'
   'run --rm -T --no-deps protected python manage.py migrate --noinput'
