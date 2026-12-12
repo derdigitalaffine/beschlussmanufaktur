@@ -25,3 +25,7 @@
  .meeting-worklist .ui-item-aside { grid-column:2; }
  .meeting-worklist .meeting-date { min-width:0; }
 }
+.meeting-worklist #meetings-title:focus {
+ outline:2px solid currentColor;
+ outline-offset:3px;
+}

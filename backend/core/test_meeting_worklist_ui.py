@@ -61,6 +61,16 @@ class MeetingWorklistUITests(SimpleTestCase):
         self.assertIn('value="invited" selected', html)
         self.assertIn("2</strong><span>Zugängliche Sitzungen", html)
 
+    def test_filter_and_both_reset_paths_focus_the_results_heading(self):
+        meeting = row("Sitzung Ortsbeirat", "invited", timezone.now() + timedelta(days=2))
+        response = self.render_page({"q": "Ohne Treffer", "state": "invited"}, [meeting])
+        self.assertContains(response, 'action="/sitzungen/#meetings-title"')
+        self.assertContains(response, '<h2 id="meetings-title" tabindex="-1">Sitzungen im Überblick</h2>')
+        self.assertContains(response, 'href="/sitzungen/#meetings-title"', count=2)
+        self.assertContains(response, "0 Termine angezeigt")
+        self.assertContains(response, 'name="q" maxlength="100" value="Ohne Treffer"')
+        self.assertContains(response, 'value="invited" selected')
+
     def test_unknown_state_does_not_hide_authorized_results(self):
         meeting = row("Sitzung Ortsbeirat", "finished", timezone.now() - timedelta(days=30))
         response = self.render_page({"state": "unknown"}, [meeting])
