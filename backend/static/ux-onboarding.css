@@ -347,8 +347,9 @@
   display:inline-flex;align-items:center;gap:.45rem;min-height:44px;margin:0 0 1rem;
   font-size:.84rem;font-weight:790;text-decoration:none;color:var(--bm-reading-ink);
 }
+.bm-public-ui #inhalt #public-search-return{scroll-margin-block-start:5rem}
 .bm-public-ui #inhalt .bm-public-back:hover{text-decoration:underline}
-.bm-public-ui #inhalt :is(.bm-public-back,#public-results-heading,#public-search-heading):focus-visible{
+.bm-public-ui #inhalt :is(.bm-public-back,#public-results-heading,#public-search-heading,#public-search-return):focus-visible{
   outline:3px solid var(--bm-reading-ink);outline-offset:3px;
 }
 .bm-public-ui #inhalt :is(#public-results-heading,#public-search-heading){scroll-margin-block-start:1rem}

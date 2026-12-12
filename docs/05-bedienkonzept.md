@@ -83,7 +83,7 @@ beschränkt.
 
 ### Rückweg aus der öffentlichen Recherche
 
-Ein Treffer öffnet die freigegebene Lesefassung. „Zurück zu den Suchergebnissen“ führt ohne JavaScript zur ursprünglichen Ergebnisseite zurück und behält Suchbegriff, Dokumentart, Körperschaft, Gremium und Datumsfilter. Wer die Lesefassung ohne Recherchekontext öffnet, gelangt über „Zur Bürgerinformation“ zur Startseite. In beiden Fällen bleiben Veröffentlichungsgrenzen und Downloadrechte gleich.
+Ein Treffer öffnet die freigegebene Lesefassung. „Zurück zu den Suchergebnissen“ führt ohne JavaScript zur ursprünglichen Ergebnisseite zurück und behält Suchbegriff, Dokumentart, Körperschaft, Gremium und Datumsfilter. Der Fokus liegt auf dem geöffneten Treffer, sofern er noch auf dieser Seite steht, sonst auf der Ergebnisüberschrift. Wer die Lesefassung ohne Recherchekontext öffnet, gelangt über „Zur Bürgerinformation“ zur Startseite. In beiden Fällen bleiben Veröffentlichungsgrenzen und Downloadrechte gleich.
 
 ### Rückweg aus dem öffentlichen Monatskalender
 
