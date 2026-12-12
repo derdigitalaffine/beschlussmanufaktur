@@ -14,8 +14,8 @@ set -eu
 step() { printf '%s\n' "$1" >>"$BM_TEST_STAGES"; }
 case "$*" in
   'compose version'|'info'|'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur-external'|*' config --quiet'|*' ps --all --services') exit 0 ;;
-  *' build') step build ;;
-  *' build backup-tools') step backup-build ;;
+  *' build') step build; [[ "$BM_TEST_SCENARIO" != build ]] || exit 29 ;;
+  *' build backup-tools') step backup-build; [[ "$BM_TEST_SCENARIO" != backup-build ]] || exit 30 ;;
   *' up -d --wait db') step db; [[ "$BM_TEST_SCENARIO" != database ]] || exit 31 ;;
   *' run --rm -T --no-deps backend python manage.py migrate --noinput') step migrate; [[ "$BM_TEST_SCENARIO" != migration ]] || exit 32 ;;
   *' run --rm -T --no-deps backend python manage.py shell -c '*)
@@ -40,6 +40,8 @@ cp "$config" "$work/snapshot"
 stages=(build backup-build db migrate account-status app ready)
 fail() { printf 'Interner Bootstrap-Test (%s): %s\n' "$BM_TEST_SCENARIO" "$*" >&2; exit 1; }
 for spec in \
+  'build|1|1|Ein Dienst-Image konnte nicht gebaut werden' \
+  'backup-build|1|2|Das Sicherungs-Image konnte nicht gebaut werden' \
   'database|31|3|Interne Datenbank nicht bereit' \
   'migration|32|4|Migration im Fachsystem fehlgeschlagen' \
   'account-error|1|5|Benutzerstatus konnte nicht ermittelt werden' \
