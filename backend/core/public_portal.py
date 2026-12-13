@@ -2,6 +2,7 @@
 import uuid
 from datetime import UTC, date
 from itertools import groupby
+from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode
 from heapq import nsmallest
 from django.core.exceptions import ValidationError
@@ -12,6 +13,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.text import Truncator
 from django.views.decorators.http import require_GET
 from .models import PublicRecord
 from .templates_service import render_markdown
@@ -337,12 +339,54 @@ def calendar_month(request):
     })
 
 
+class _ExcerptText(HTMLParser):
+    _BREAKS = frozenset({"p", "br", "li", "hr", "pre", "blockquote", "th", "td",
+                         "h1", "h2", "h3", "h4", "h5", "h6"})
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._BREAKS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in self._BREAKS:
+            self.parts.append(" ")
+
+
+def _public_excerpt(markdown):
+    """Plain text from a bounded prefix of an already selected public record."""
+    prefix = markdown[:2400]
+    # Avoid exposing the raw tail of a Markdown construct on the cut line if
+    # at least half the input budget can be used without that line.
+    if len(prefix) < len(markdown):
+        boundary = prefix.rfind("\n")
+        if boundary >= 1200:
+            prefix = prefix[:boundary]
+    parser = _ExcerptText()
+    parser.feed(render_markdown(prefix))
+    parser.close()
+    text = " ".join("".join(parser.parts).split())
+    if not text:
+        return ""
+    if len(prefix) < len(markdown) and len(text) < 240:
+        return text + "…"
+    return Truncator(text).chars(240)
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
     show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
+    for record in page.object_list:
+        record.search_excerpt = _public_excerpt(record.body)
     search_params = request.GET.copy()
     target = search_params.pop(_SEARCH_RETURN_FOCUS, [])
     focus_record = next(

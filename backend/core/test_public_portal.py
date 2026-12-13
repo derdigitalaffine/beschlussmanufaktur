@@ -21,6 +21,36 @@ class PortalTests(TestCase):
     def setUp(self):
         self.org=uuid.uuid4();self.committee=uuid.uuid4();self.rf=RequestFactory()
         self.record=PublicRecord.objects.create(id=uuid.uuid4(),organization_id=self.org,kind='meeting',title='Rat öffentlich',body='Öffentlicher Haushaltsplan',metadata={'starts_at':'2026-10-08T18:00:00+02:00','ends_at':'2026-10-08T20:00:00+02:00','location':'Saal\nBEGIN:VEVENT','committee_id':str(self.committee)})
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_search_cards_show_only_readable_preview_text(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        self.record.body = (
+            "## Thema **Haushalt**\n\n- Erster Punkt\n- [Lesefassung](https://example.org/a)"
+            "\n\n&lt;Zusatz&gt;\n\n" + "Langer Auszug " * 300
+        )
+        self.record.save(update_fields=["body"])
+        empty = PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="committee",
+                                            title="Nur Titel", body="---")
+        foreign = PublicRecord.objects.create(id=uuid.uuid4(), organization_id=uuid.uuid4(), kind="meeting",
+                                              title="Fremder Treffer", body="Haushalt Fremdtext")
+        response = self.client.get("/", {"q": "Haushalt"}, HTTP_HOST="rat.example.org")
+        self.assertContains(response, "Thema Haushalt Erster Punkt Lesefassung &lt;Zusatz&gt;")
+        self.assertNotContains(response, "https://example.org/a")
+        self.assertNotContains(response, "## Thema")
+        self.assertNotContains(response, "Fremdtext")
+        rendered = response.content.decode()
+        snippet = re.search(r'<p class="bm-public-excerpt">([^<]+)</p>', rendered).group(1)
+        self.assertTrue(unescape(snippet).endswith("…"))
+        self.assertLessEqual(len(unescape(snippet)), 240)
+        title_only = self.client.get("/", {"q": empty.title}, HTTP_HOST="rat.example.org")
+        self.assertContains(title_only, empty.title)
+        self.assertNotContains(title_only, 'class="bm-public-excerpt"')
+        self.assertEqual(self.client.get(f"/informationen/{foreign.pk}/", HTTP_HOST="rat.example.org").status_code, 404)
+        detail_response = self.client.get(f"/informationen/{self.record.pk}/", HTTP_HOST="rat.example.org")
+        self.assertContains(detail_response, '<strong>Haushalt</strong>')
+        self.assertContains(detail_response, 'href="https://example.org/a"')
+
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
     def test_upcoming_home_is_scoped_and_ordered_by_instant(self):
         other_org = uuid.uuid4()
