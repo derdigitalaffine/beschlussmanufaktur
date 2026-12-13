@@ -4,13 +4,16 @@ from tempfile import TemporaryDirectory
 
 from django.test import TestCase, override_settings
 from django.core.files.base import ContentFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from pypdf import PdfReader
 
 from .invitation_packets import packet
 from .minutes_service import create, renderable_minutes
+from .meetings_service import meeting_snapshot
 from .document_export import blocks
-from .models import Attachment, MeetingGuest, MeetingParticipant, Template, TemplateKind
+from .models import AgendaItem, Attachment, MeetingGuest, MeetingParticipant, Template, TemplateKind, TemplateVersion
 from .templates_service import archive
 from .test_meetings import MeetingFixture
 
@@ -75,6 +78,25 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         html = detail.content.decode()
         self.assertLess(html.index('id="tagesordnung"'), html.index('id="ablauf"'))
         self.assertNotContains(self.client.get(public), 'href="#anlagen"')
+
+    def test_detail_loads_a_repeated_template_version_once_and_keeps_each_top_target(self):
+        items = [self.item_public]
+        for position in range(3, 10):
+            items.append(AgendaItem.objects.create(
+                meeting=self.meeting, proposed_by=self.clerk, position=position, public=True,
+                title=f"Beispiel-TOP {position}", template=self.template,
+            ))
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("meeting_detail", args=[self.meeting.pk]))
+        table = connection.ops.quote_name(TemplateVersion._meta.db_table)
+        reads = [query for query in queries if f"FROM {table}" in query["sql"]]
+        self.assertEqual(len(reads), 1)
+        self.assertContains(response, "Vorlage öffnen", count=len(items))
+        for item in items:
+            self.assertContains(response, f'href="{self.url(item)}#vorlage"', count=1)
+        papers = [item['template'] for item in meeting_snapshot(self.meeting, self.c)['items'] if item['template']]
+        papers[0]['attachments'].append({'name': 'Nur diese Arbeitskopie'})
+        self.assertEqual(papers[1]['attachments'], [])
 
     def test_reader_returns_to_exact_agenda_link_across_groups_and_reordering(self):
         meeting_url = reverse("meeting_detail", args=[self.meeting.pk])
