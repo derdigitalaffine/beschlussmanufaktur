@@ -267,7 +267,7 @@ class BackupPublicationTests(SimpleTestCase):
         def manage(app, *cmd):
             if cmd[0] == "backup_manifest":
                 return "{}"
-            return "off"
+            return "on" if cmd[1] == "on" else "off"
 
         def checked(path, checked_key, destination):
             self.assertEqual(list(target.glob("*.bmbak")), [final] if old else [])
@@ -320,7 +320,7 @@ class BackupPublicationTests(SimpleTestCase):
         from backup import STACKS, backup, validate
 
         for stack, stage in [(stack, stage) for stack in ("internal", "external")
-                             for stage in ("maintenance", "restart", "stopped_worker", "stopped_app", "inspect")]:
+                             for stage in ("maintenance", "still_on", "restart", "stopped_worker", "stopped_app", "inspect")]:
             with self.subTest(stack=stack, stage=stage), tempfile.TemporaryDirectory() as work:
                 base = Path(work)
                 key = os.urandom(32)
@@ -358,7 +358,11 @@ class BackupPublicationTests(SimpleTestCase):
                         attempted.append(("off", app))
                         if stage == "maintenance" and app == apps[0]:
                             raise RuntimeError("private diagnostic")
-                    return "{}" if cmd[0] == "backup_manifest" else "off"
+                        if stage == "still_on" and app == apps[0]:
+                            return "on"
+                    if cmd[0] == "backup_manifest":
+                        return "{}"
+                    return "on" if cmd[1] == "on" else "off"
 
                 stdout = io.StringIO()
                 with patch("backup.Compose") as compose, redirect_stdout(stdout):
@@ -370,10 +374,10 @@ class BackupPublicationTests(SimpleTestCase):
                 self.assertNotIn("private diagnostic", str(raised.exception))
                 self.assertEqual(stdout.getvalue(), "")
                 expected = [("off", app) for app in apps]
-                if stage != "maintenance":
+                if stage not in ("maintenance", "still_on"):
                     expected.append(("start", "caddy"))
                 self.assertEqual(attempted, expected)
-                self.assertEqual(len(listings), 1 if stage in ("maintenance", "restart") else 2)
+                self.assertEqual(len(listings), 1 if stage in ("maintenance", "still_on", "restart") else 2)
                 archives = list(target.glob("*.bmbak"))
                 self.assertEqual(len(archives), 1)
                 self.assertEqual(validate(archives[0], key, base / "checked")["stack"], stack)
@@ -382,3 +386,63 @@ class BackupPublicationTests(SimpleTestCase):
                 self.assertEqual(state["archive"], archives[0].name)
                 self.assertEqual(state["sha256"], sha(archives[0]))
                 self.assertFalse(json.loads(shared.read_text())["ok"])
+
+    def test_backup_requires_known_and_confirmed_maintenance_before_dump(self):
+        from base64 import urlsafe_b64encode
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backup import STACKS, backup
+
+        for case in ("unknown", "did_not_freeze", "already_frozen"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as work:
+                base = Path(work)
+                key = base / "key"
+                key.write_bytes(urlsafe_b64encode(os.urandom(32)))
+                key.chmod(0o600)
+                target = base / "backups"
+                stack = "external"
+                config = STACKS[stack]
+                writes = []
+                service_calls = []
+
+                def run(*cmd, output=None):
+                    service_calls.append(cmd[0])
+                    if cmd[0] == "ps":
+                        return "protected\npublic\ncaddy\n"
+                    if output:
+                        output.write(b"synthetic volume or database")
+                    return ""
+
+                def manage(app, *cmd):
+                    if cmd == ("maintenance", "status"):
+                        if case == "unknown" and app == "public":
+                            return "unknown"
+                        return "on" if case == "already_frozen" else "off"
+                    if cmd[0] == "maintenance":
+                        writes.append((app, cmd[1]))
+                        return "off"
+                    return "{}"
+
+                args = SimpleNamespace(stack=stack, target=target, key_file=key, status_file=None)
+                with patch("backup.Compose") as compose, redirect_stdout(io.StringIO()):
+                    compose.return_value.config = config
+                    compose.return_value.run.side_effect = run
+                    compose.return_value.manage.side_effect = manage
+                    if case == "already_frozen":
+                        backup(args)
+                    else:
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            backup(args)
+                status = json.loads((target / "last-backup.json").read_text())
+                self.assertEqual(status["ok"], case == "already_frozen")
+                self.assertEqual(bool(list(target.glob("*.bmbak"))), case == "already_frozen")
+                if case == "unknown":
+                    self.assertEqual(writes, [])
+                    self.assertNotIn("stop", service_calls)
+                    self.assertNotIn("start", service_calls)
+                elif case == "did_not_freeze":
+                    self.assertEqual(writes, [("protected", "on"), ("protected", "off")])
+                else:
+                    self.assertEqual(writes, [])
+                self.assertEqual("exec" in service_calls, case == "already_frozen")
