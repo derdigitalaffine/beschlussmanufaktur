@@ -5,7 +5,7 @@
 {% block content %}
 <div class="workpage meeting-detail">
   <header class="ui-header">
-    <a class="ui-back" href="{% url 'meetings' %}">← Sitzungskalender</a>
+    <a class="ui-back" href="{{ calendar_url }}">← {% if calendar_filtered %}Zur gefilterten Sitzungsliste{% else %}Sitzungskalender{% endif %}</a>
     <div class="ui-hero meeting-hero">
       <div>
         <span class="ui-kicker">{{ context.organization.name }}</span>
