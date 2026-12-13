@@ -332,7 +332,7 @@
 }
 .bm-public-ui #inhalt .bm-public-empty h3{font-size:1.2rem;margin:.2rem 0 .6rem}
 .bm-public-ui #inhalt .bm-public-empty p{font-size:.9rem}
-.bm-public-ui #inhalt .bm-public-empty a{font-weight:790;font-size:.84rem}
+.bm-public-ui #inhalt .bm-public-empty-actions{padding-top:.4rem;gap:.45rem}
 .bm-public-ui #inhalt .bm-public-pagination{
   display:flex;justify-content:center;align-items:center;gap:1.25rem;
   padding:1rem 1.5rem;border-radius:12px;border:1px solid #dce9df;
@@ -340,6 +340,7 @@
   color:#526b66;font-weight:730;flex-wrap:wrap;
 }
 .bm-public-ui #inhalt .bm-public-pagination a{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
   padding:.45rem .8rem;border-radius:8px;border:1px solid #cbddcf;
   background:#f3faf4;text-decoration:none;font-weight:790;color:#20695b;
 }

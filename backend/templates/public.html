@@ -127,15 +127,17 @@
       <h3>Keine passenden Veröffentlichungen</h3>
       {% if invalid_dates %}
       <p id="public-invalid-date-help">{% if invalid_dates|length > 1 %}Beide Sitzungsdaten sind ungültig. Wählen Sie gültige Daten oder entfernen Sie die Datumsfilter.{% else %}Das {% if 'von' in invalid_dates %}Von-Datum{% else %}Bis-Datum{% endif %} ist kein gültiges Kalenderdatum. Wählen Sie ein gültiges Datum oder entfernen Sie den Filter.{% endif %}</p>
-      <a href="#{{ invalid_date_target }}">Sitzungsdatum korrigieren</a>
       {% elif reversed_range %}
       <p id="public-date-order-help">Das Von-Datum liegt nach dem Bis-Datum. Wählen Sie ein früheres Von-Datum oder ein späteres Bis-Datum.</p>
-      <a href="#public-from">Sitzungszeitraum korrigieren</a>
       {% else %}
       <p>Ändern Sie den Suchbegriff oder entfernen Sie einen Filter.</p>
-      <a href="#public-search-heading">Suchbegriff oder Filter ändern</a>
       {% endif %}
-      <a href="/#public-results-heading">Alle Veröffentlichungen anzeigen</a>
+      <nav class="bm-public-filter-actions bm-public-empty-actions" aria-label="Suche korrigieren">
+        {% if invalid_dates %}<a href="#{{ invalid_date_target }}">Sitzungsdatum korrigieren</a>
+        {% elif reversed_range %}<a href="#public-from">Sitzungszeitraum korrigieren</a>
+        {% else %}<a href="#public-search-heading">Suchbegriff oder Filter ändern</a>{% endif %}
+        <a href="/#public-results-heading">Alle Veröffentlichungen anzeigen</a>
+      </nav>
       {% else %}
       <h3>Noch keine Veröffentlichungen</h3>
       <p>Hier erscheinen die freigegebenen Informationen, sobald sie veröffentlicht sind.</p>
