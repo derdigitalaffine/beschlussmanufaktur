@@ -375,12 +375,20 @@ def detail(request,record_id):
         'calendar_return_url': _calendar_return_url(request, obj),
     })
 
+_ICS_EVENT_LIMIT = 1000
+_ICS_CANDIDATE_LIMIT = 5000
+
+
 @require_GET
 def calendar_feed(request):
     from .invitation_packets import calendar
 
     events = []
-    for obj in selection(request).filter(kind="meeting")[:1000]:
+    emitted = 0
+    # Invalid legacy timestamps do not use up event slots. Bound how many
+    # matching projections we inspect even if most cannot be exported.
+    candidates = selection(request).filter(kind="meeting").only("id", "title", "metadata")
+    for obj in candidates[:_ICS_CANDIDATE_LIMIT].iterator(chunk_size=250):
         starts_at = _public_instant(obj.metadata, "starts_at")
         ends_at = _public_instant(obj.metadata, "ends_at")
         if starts_at is None or ends_at is None or ends_at <= starts_at:
@@ -390,6 +398,9 @@ def calendar_feed(request):
         event = {"id": str(obj.pk), "title": obj.title, "starts_at": starts_at.isoformat(),
                  "ends_at": ends_at.isoformat(), "location": location if isinstance(location, str) else ""}
         events.extend(calendar(event).decode().split("\r\n")[3:-2])
+        emitted += 1
+        if emitted == _ICS_EVENT_LIMIT:
+            break
     response = HttpResponse("\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Beschlussmanufaktur//Bürgerkalender//DE",
         *events, "END:VCALENDAR", "",

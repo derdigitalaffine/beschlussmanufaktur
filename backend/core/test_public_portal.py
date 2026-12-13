@@ -562,3 +562,71 @@ class PortalTests(TestCase):
                 self.assertEqual(parse_qs(urlsplit(back).query)["bis"], ["2026-10-08"])
                 result = self.client.get(back, **host)
                 self.assertEqual(list(result.context["page"].object_list), [self.record])
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_calendar_export_cap_counts_emittable_meetings(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        malformed = [
+            PublicRecord(id=uuid.uuid4(), organization_id=self.org, kind="meeting", title=f"Historischer Testeintrag {i}",
+                         metadata={"starts_at": "2025-01-01T10:00:00", "ends_at": "2025-01-01T11:00:00"})
+            for i in range(1000)
+        ]
+        PublicRecord.objects.bulk_create(malformed)
+        host = {"HTTP_HOST": "rat.example.org"}
+        may_see = self.client.get(f"/informationen/{self.record.pk}/", **host)
+        self.assertContains(may_see, self.record.title)
+        export = self.client.get("/kalender.ics", **host)
+        self.assertContains(export, f"UID:{self.record.pk}", count=1)
+        self.assertNotContains(export, "Historischer Testeintrag")
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_calendar_export_keeps_event_cap_order_and_projection_scope(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        meetings = [
+            PublicRecord(id=uuid.uuid4(), organization_id=self.org, kind="meeting",
+                         title=f"Agenda {i:04d} Testexport",
+                         metadata={"starts_at": "2025-01-02T10:00:00Z", "ends_at": "2025-01-02T11:00:00Z",
+                                   "committee_id": str(self.committee)})
+            for i in range(1001)
+        ]
+        PublicRecord.objects.bulk_create(meetings)
+        for i, org, kind, committee in (
+            (1, uuid.uuid4(), "meeting", self.committee),
+            (2, self.org, "template", self.committee),
+            (3, self.org, "meeting", uuid.uuid4()),
+        ):
+            PublicRecord.objects.create(
+                id=uuid.uuid4(), organization_id=org, kind=kind, title=f"Excluded {i} Testexport",
+                metadata={"starts_at": "2025-01-01T10:00:00Z", "ends_at": "2025-01-01T11:00:00Z",
+                          "committee_id": str(committee)},
+            )
+        withdrawn = PublicRecord.objects.create(
+            id=uuid.uuid4(), organization_id=self.org, kind="meeting", title="Withdrawn Testexport",
+            metadata={"starts_at": "2025-01-01T10:00:00Z", "ends_at": "2025-01-01T11:00:00Z",
+                      "committee_id": str(self.committee)},
+        )
+        withdrawn.delete()
+
+        export = self.client.get("/kalender.ics", {"q": "Testexport", "gremium": str(self.committee)},
+                                 HTTP_HOST="rat.example.org")
+        self.assertEqual(export.status_code, 200)
+        uids = re.findall(r"^UID:([^\r\n]+)", export.content.decode(), re.MULTILINE)
+        self.assertEqual(uids, [f"{record.pk}@beschlussmanufaktur" for record in meetings[:1000]])
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    @patch("core.public_portal._ICS_CANDIDATE_LIMIT", 3)
+    def test_calendar_export_bounds_invalid_candidate_scan(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        for day in (1, 2, 3):
+            PublicRecord.objects.create(
+                id=uuid.uuid4(), organization_id=self.org, kind="meeting", title=f"Legacy {day}",
+                metadata={"starts_at": f"2025-01-0{day}T10:00:00", "ends_at": "2025-01-04T11:00:00Z"},
+            )
+        export = self.client.get("/kalender.ics", HTTP_HOST="rat.example.org")
+        self.assertContains(export, "END:VCALENDAR")
+        self.assertNotContains(export, "BEGIN:VEVENT")
