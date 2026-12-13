@@ -491,6 +491,39 @@ class PortalTests(TestCase):
         self.assertContains(incompatible, 'value="Haushalt"')
         self.assertContains(incompatible, '<option value="minutes" selected>Niederschriften</option>', html=True)
 
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_incompatible_meeting_filters_are_reset_without_clearing_search_or_scope(self):
+        PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
+                                           organizations=[str(self.org)])
+        PublicRecord.objects.create(id=self.org, organization_id=self.org, kind="organization",
+                                    title="Musterverwaltung")
+        PublicRecord.objects.create(id=uuid.uuid4(), organization_id=self.org, kind="minutes",
+                                    title="Musterprotokoll", body="Neuer Haushalt und Beratung")
+        PublicRecord.objects.create(id=uuid.uuid4(), organization_id=uuid.uuid4(), kind="minutes",
+                                    title="Fremdes Protokoll", body="Haushalt und Beratung")
+        host = {"HTTP_HOST": "rat.example.org"}
+        params = dict(q=" Haushalt ", art="minutes", organisation=str(self.org),
+                      gremium=str(self.committee), von="2026-02-31", bis="2026-12-01",
+                      page=2, ignored="https://example.invalid/")
+        response = self.client.get("/", params, **host)
+        self.assertContains(response, "0 Treffer")
+        link = re.search(r'href="([^"]*)"[^>]*>Sitzungsfilter entfernen</a>', response.content.decode())
+        self.assertIsNotNone(link)
+        href = unescape(link[1])
+        location = urlsplit(href)
+        self.assertEqual(location.path, "/")
+        self.assertEqual(location.fragment, "public-results-heading")
+        self.assertEqual(parse_qs(location.query), {"q": ["Haushalt"], "art": ["minutes"],
+                                                    "organisation": [str(self.org)]})
+        fixed = self.client.get(href, **host)
+        self.assertContains(fixed, "1 Treffer")
+        self.assertContains(fixed, "Musterprotokoll")
+        self.assertNotContains(fixed, "Fremdes Protokoll")
+        self.assertNotContains(fixed, "Sitzungsfilter entfernen</a>")
+        unavailable = self.client.get("/", {**params, "organisation": "ungültige Auswahl"}, **host)
+        link = re.search(r'href="([^"]*)"[^>]*>Sitzungsfilter entfernen</a>', unavailable.content.decode())
+        self.assertContains(self.client.get(unescape(link[1]), **host), "0 Treffer")
+
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
     def test_invalid_calendar_dates_link_to_first_affected_field(self):
         for bad, first in (

@@ -105,6 +105,9 @@
   </div>
   {% if meeting_filter_note %}
   <p class="bm-public-filter-help bm-public-filter-notice" id="public-result-filter-help">Für diese Dokumentart entfernen Sie Gremium und Sitzungsdatum, oder wählen als Dokumentart „Sitzungen“.</p>
+  <div class="bm-public-filter-actions">
+    <a href="{{ meeting_filter_reset_url }}">Sitzungsfilter entfernen</a>
+  </div>
   {% endif %}
   {% if not show_upcoming and not filters.art or not show_upcoming and filters.art == 'meeting' %}
   <div class="bm-public-filter-actions">
