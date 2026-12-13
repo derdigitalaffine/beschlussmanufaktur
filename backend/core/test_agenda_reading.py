@@ -76,6 +76,24 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         self.assertLess(html.index('id="tagesordnung"'), html.index('id="ablauf"'))
         self.assertNotContains(self.client.get(public), 'href="#anlagen"')
 
+    def test_reader_returns_to_exact_agenda_link_across_groups_and_reordering(self):
+        meeting_url = reverse("meeting_detail", args=[self.meeting.pk])
+
+        def check_targets():
+            detail = self.client.get(meeting_url)
+            for item in (self.item_public, self.item_private):
+                anchor = f"agenda-top-{item.pk}"
+                self.assertContains(detail, f'id="{anchor}" href="{self.url(item)}"', count=1)
+                self.assertContains(self.client.get(self.url(item)), f'href="{meeting_url}#{anchor}"', count=1)
+
+        check_targets()
+        preceding = self.item()
+        preceding.position = 10
+        preceding.save(update_fields=["position"])
+        self.item_public.position = 11
+        self.item_public.save(update_fields=["position"])
+        check_targets()
+
     def test_read_and_edit_routes_are_distinct_and_edit_can_save(self):
         item = self.item_public
         read = self.url(item)
