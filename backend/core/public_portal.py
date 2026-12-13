@@ -127,8 +127,14 @@ def _with_public_display(record):
     record.public_kind_label = _RECORD_KIND_LABELS.get(record.kind, "Veröffentlichung")
     record.public_starts_at = None
     record.public_location = ""
+    record.public_time_zone_label = ""
     if record.kind == "meeting" and isinstance(record.metadata, dict):
-        record.public_starts_at = _public_local_start(record.metadata)
+        local = _public_local_start(record.metadata)
+        record.public_starts_at = local
+        if local is not None and local.utcoffset() != local.replace(fold=1 - local.fold).utcoffset():
+            # A local time derived from UTC is never in the skipped spring hour.
+            # Only repeated wall-clock times need their actual offset shown.
+            record.public_time_zone_label = "UTC" + local.isoformat(timespec="minutes")[16:]
         location = record.metadata.get("location")
         if record.public_starts_at and isinstance(location, str):
             record.public_location = location.strip()

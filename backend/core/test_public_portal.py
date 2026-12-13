@@ -22,6 +22,65 @@ class PortalTests(TestCase):
         self.org=uuid.uuid4();self.committee=uuid.uuid4();self.rf=RequestFactory()
         self.record=PublicRecord.objects.create(id=uuid.uuid4(),organization_id=self.org,kind='meeting',title='Rat öffentlich',body='Öffentlicher Haushaltsplan',metadata={'starts_at':'2026-10-08T18:00:00+02:00','ends_at':'2026-10-08T20:00:00+02:00','location':'Saal\nBEGIN:VEVENT','committee_id':str(self.committee)})
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_repeated_local_meeting_times_show_offsets_on_all_public_surfaces(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+
+        def publish(start, end, title="Synthetische Herbstsitzung", org=None):
+            metadata = {
+                "starts_at": start, "ends_at": end, "location": "Ratssaal",
+                "committee_id": str(self.committee),
+            }
+            validate_metadata(metadata, "meeting")
+            return PublicRecord.objects.create(
+                id=uuid.uuid4(), organization_id=org or self.org,
+                kind="meeting", title=title, body="", metadata=metadata,
+            )
+
+        first = publish("2026-10-25T00:30:00Z", "2026-10-25T00:40:00Z")
+        second = publish("2026-10-25T01:30:00Z", "2026-10-25T01:40:00Z")
+        normal = publish("2026-10-25T09:00:00Z", "2026-10-25T09:10:00Z")
+        spring = publish("2026-03-29T01:30:00Z", "2026-03-29T01:40:00Z")
+        foreign = publish("2026-10-25T00:30:00Z", "2026-10-25T00:40:00Z",
+                          title="Nicht für diesen Host", org=uuid.uuid4())
+        self.record.delete()
+
+        def page(url, params=None):
+            return self.client.get(url, params or {}, HTTP_HOST="rat.example.org")
+
+        def detail_url(record):
+            return f"/informationen/{record.pk}/"
+
+        with patch("core.public_portal.timezone.now", return_value=datetime(2026, 10, 25, tzinfo=UTC)):
+            home = page("/")
+        upcoming = home.content.decode().split('aria-labelledby="public-upcoming-heading">', 1)[1].split("</section>", 1)[0]
+        search = page("/", {"q": first.title, "art": "meeting"})
+        month = page("/kalender/", {"monat": "2026-10"})
+        for offset, record in (("+02:00", first), ("+01:00", second)):
+            date_time = f"2026-10-25T02:30:00{offset}"
+            time_element = f'<time datetime="{date_time}">25.10.2026, 02:30 Uhr (UTC{offset})</time>'
+            self.assertIn(time_element, upcoming)
+            self.assertNotIn(foreign.title, upcoming)
+            for response in (search, page(detail_url(record))):
+                self.assertContains(response, time_element, count=1, html=True)
+                self.assertNotContains(response, foreign.title)
+            self.assertContains(
+                month, f'<span id="public-meeting-context-{record.pk}"><time datetime="{date_time}">'
+                f'02:30 Uhr (UTC{offset})</time> · Ratssaal</span>', count=1, html=True,
+            )
+            self.assertContains(month, f'aria-describedby="public-day-2026-10-25 public-meeting-context-{record.pk}"')
+
+        self.assertNotContains(month, foreign.title)
+        self.assertEqual(page(detail_url(foreign)).status_code, 404)
+        self.assertContains(page(detail_url(normal)), "10:00 Uhr</time>")
+        self.assertContains(page(detail_url(spring)), "03:30 Uhr</time>")
+        ics = page("/kalender.ics")
+        self.assertContains(ics, "DTSTART:20261025T003000Z", count=1)
+        self.assertContains(ics, "DTSTART:20261025T013000Z", count=1)
+        self.assertNotContains(ics, "(UTC")
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
     def test_search_cards_show_only_readable_preview_text(self):
         PortalConfiguration.objects.create(organization_id=self.org, domains=["rat.example.org"],
                                            organizations=[str(self.org)])
