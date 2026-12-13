@@ -324,7 +324,7 @@
 .bm-public-ui #inhalt .bm-public-result h3 a:hover{text-decoration:underline}
 .bm-public-ui #inhalt .bm-public-result p{
   margin:.4rem 0 .9rem;max-width:80ch;
-  line-height:1.65;color:#667c79;font-size:.9rem;
+  line-height:1.65;color:var(--bm-reading-ink);font-size:.9rem;overflow-wrap:anywhere;
 }
 .bm-public-ui #inhalt .bm-public-empty{
   background:#fafcfb;border:1px dashed #bcd6c7;
