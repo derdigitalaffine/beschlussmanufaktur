@@ -1,4 +1,5 @@
 import hashlib,json
+from copy import deepcopy
 from django.conf import settings
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.db import transaction
@@ -45,20 +46,27 @@ def lock_meeting(context,meeting_id,action,version):
 def meeting_snapshot(obj,context=None):
     private=context is None or meeting_access(context,'private',obj)
     result={'id':str(obj.pk),'organization_id':str(obj.organization_id),'title':obj.title,'committee':obj.committee.name,'organization':obj.organization.name,'starts_at':obj.starts_at.isoformat(),'ends_at':obj.ends_at.isoformat(),'location':obj.location,'chair':obj.chair.get_full_name() or obj.chair.email,'scribe':obj.scribe.get_full_name() or obj.scribe.email,'version':obj.version,'state':obj.state,'items':[]}
+    version_cache = {}
     for item in obj.items.filter(removed=False).select_related('template'):
         if not item.public and not private:continue
-        result['items'].append(agenda_item_snapshot(item, context))
+        result['items'].append(agenda_item_snapshot(item, context, version_cache=version_cache))
     labels=agenda_numbers(result['items'])
     for item in result['items']:
         item.update(labels[item['id']])
     return result
 
 
-def agenda_item_snapshot(item, context):
+def agenda_item_snapshot(item, context, *, version_cache=None):
     data={'id':str(item.pk),'parent':str(item.parent_id) if item.parent_id else None,'position':item.position,'title':item.title,'public':item.public,'markdown':item.markdown,'estimated_minutes':item.estimated_minutes,'template':None}
     if item.template_id and (context is None or template_access(context,'read',item.template)):
-        v=item.template.versions.get(version=item.template.version)
-        data['template']={'id':str(item.template_id),'number':item.template.number,'version':v.version,'subject':v.snapshot['subject'],'markdown':v.snapshot['markdown'],'attachments':v.snapshot['attachments']}
+        # Rights are still checked per item; only reuse an already loaded immutable version.
+        key = (item.template_id, item.template.version)
+        version = version_cache.get(key) if version_cache is not None else None
+        if version is None:
+            version = item.template.versions.get(version=item.template.version)
+            if version_cache is not None:
+                version_cache[key] = version
+        data['template']={'id':str(item.template_id),'number':item.template.number,'version':version.version,'subject':version.snapshot['subject'],'markdown':version.snapshot['markdown'],'attachments':deepcopy(version.snapshot['attachments'])}
     if item.frozen_template and context is not None:
         from .models import ExternalDocument
         document=ExternalDocument.objects.filter(pk=item.frozen_template.get('id')).first()
