@@ -36,6 +36,8 @@ def backup(args):
  # Work directory is private local temporary storage, never the remote backup target.
  with tempfile.TemporaryDirectory(prefix='bm-backup-') as tmp:
     work=Path(tmp);work.chmod(0o700)
+    failure=None
+    resumed=True
     try:
         if pause:c.run('stop',*pause)
         for app in apps:
@@ -66,18 +68,28 @@ def backup(args):
                 raise FileExistsError('Für diesen Sicherungszeitpunkt existiert bereits ein Archiv; es wurde nicht überschrieben.')
             partial.replace(final)
         status={'ok':True,'created_at':manifest['created_at'],'stack':args.stack,'archive':name,'sha256':digest}
-        write_status(target,status)
-        if args.status_file:write_summary(args.status_file,status)
-        print(str(final))
-    except Exception:
+    except Exception as exc:
+        failure=exc
         status={'ok':False,'created_at':datetime.now(UTC).isoformat(),'stack':args.stack,'error':'Sicherung fehlgeschlagen; lokalen Betriebszustand prüfen.'}
-        write_status(target,status)
-        if args.status_file:write_summary(args.status_file,status)
-        raise
     finally:
+        # Try every affected app, but do not start paused workers or proxies
+        # while the original maintenance state cannot be restored.
         for app,state in previous.items():
-            if state=='off':c.manage(app,'maintenance','off')
-        if pause:c.run('start',*pause)
+            if state=='off':
+                try:c.manage(app,'maintenance','off')
+                except Exception:resumed=False
+        if resumed and pause:
+            try:c.run('start',*pause)
+            except Exception:resumed=False
+    if not resumed:
+        status.update(ok=False,error='Wiederanlauf nicht bestätigt; Wartungsstatus und Dienste lokal prüfen.')
+    write_status(target,status)
+    if args.status_file:write_summary(args.status_file,status)
+    if not resumed:
+        raise RuntimeError(status['error']) from failure
+    if failure:
+        raise failure
+    print(str(final))
 
 def write_summary(filename,status):
  path=Path(filename);path.parent.mkdir(parents=True,exist_ok=True);path.parent.chmod(0o755)

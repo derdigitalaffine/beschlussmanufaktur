@@ -311,3 +311,63 @@ class BackupPublicationTests(SimpleTestCase):
             for failure, old in ((None, False), ("readback", False), ("collision", True)):
                 with self.subTest(stack=stack, failure=failure), tempfile.TemporaryDirectory() as work:
                     self.invoke(Path(work), stack=stack, failure=failure, old=old)
+
+    def test_backup_resume_failure_never_reports_operational_success(self):
+        from base64 import urlsafe_b64encode
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backup import STACKS, backup, validate
+
+        for stack, stage in (("internal", "maintenance"), ("external", "maintenance"),
+                             ("internal", "restart"), ("external", "restart")):
+            with self.subTest(stack=stack, stage=stage), tempfile.TemporaryDirectory() as work:
+                base = Path(work)
+                key = os.urandom(32)
+                key_file = base / "key"
+                key_file.write_bytes(urlsafe_b64encode(key))
+                key_file.chmod(0o600)
+                target = base / "backups"
+                shared = base / "status" / "summary.json"
+                apps = STACKS[stack]["apps"]
+                attempted = []
+
+                def run(*cmd, output=None):
+                    if cmd[0] == "ps":
+                        return "\n".join([*apps, "caddy"])
+                    if cmd[0] == "start":
+                        attempted.append(("start", cmd[1]))
+                        if stage == "restart":
+                            raise RuntimeError("private diagnostic")
+                    if output:
+                        output.write(b"synthetic volume or database")
+                    return ""
+
+                def manage(app, *cmd):
+                    if cmd == ("maintenance", "off"):
+                        attempted.append(("off", app))
+                        if stage == "maintenance" and app == apps[0]:
+                            raise RuntimeError("private diagnostic")
+                    return "{}" if cmd[0] == "backup_manifest" else "off"
+
+                stdout = io.StringIO()
+                with patch("backup.Compose") as compose, redirect_stdout(stdout):
+                    compose.return_value.config = STACKS[stack]
+                    compose.return_value.run.side_effect = run
+                    compose.return_value.manage.side_effect = manage
+                    with self.assertRaisesRegex(RuntimeError, "Wiederanlauf") as raised:
+                        backup(SimpleNamespace(stack=stack, target=target, key_file=key_file, status_file=shared))
+                self.assertNotIn("private diagnostic", str(raised.exception))
+                self.assertEqual(stdout.getvalue(), "")
+                expected = [("off", app) for app in apps]
+                if stage == "restart":
+                    expected.append(("start", "caddy"))
+                self.assertEqual(attempted, expected)
+                archives = list(target.glob("*.bmbak"))
+                self.assertEqual(len(archives), 1)
+                self.assertEqual(validate(archives[0], key, base / "checked")["stack"], stack)
+                state = json.loads((target / "last-backup.json").read_text())
+                self.assertFalse(state["ok"])
+                self.assertEqual(state["archive"], archives[0].name)
+                self.assertEqual(state["sha256"], sha(archives[0]))
+                self.assertFalse(json.loads(shared.read_text())["ok"])
