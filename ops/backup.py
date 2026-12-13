@@ -52,11 +52,20 @@ def backup(args):
         archive=work/'archive.tar'
         with tarfile.open(archive,'w') as tar:
             for name in ['manifest.json',*manifest['files']]:tar.add(work/name,arcname=name,recursive=False)
-        name='bm-'+args.stack+'-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')+'.bmbak';partial=target/(name+'.partial');final=target/name
-        encrypt(archive,partial,key,{'schema':1,'stack':args.stack,'created_at':manifest['created_at']});partial.replace(final)
-        # Immediate authenticated readback and full manifest integrity check.
-        validate(final,key,work/'verified')
-        status={'ok':True,'created_at':manifest['created_at'],'stack':args.stack,'archive':name,'sha256':sha(final)}
+        name='bm-'+args.stack+'-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')+'.bmbak'
+        final=target/name
+        # Write and read back on the destination filesystem, but keep the
+        # final name out of rotation until authentication and checksums pass.
+        with tempfile.TemporaryDirectory(prefix='.bm-archive-',dir=target) as staging:
+            partial=Path(staging)/(name+'.partial')
+            encrypt(archive,partial,key,{'schema':1,'stack':args.stack,'created_at':manifest['created_at']})
+            validate(partial,key,work/'verified')
+            digest=sha(partial)
+            # All backup runs for this target share the lock above.
+            if final.exists() or final.is_symlink():
+                raise FileExistsError('Für diesen Sicherungszeitpunkt existiert bereits ein Archiv; es wurde nicht überschrieben.')
+            partial.replace(final)
+        status={'ok':True,'created_at':manifest['created_at'],'stack':args.stack,'archive':name,'sha256':digest}
         write_status(target,status)
         if args.status_file:write_summary(args.status_file,status)
         print(str(final))

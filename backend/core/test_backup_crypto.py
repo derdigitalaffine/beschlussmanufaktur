@@ -233,3 +233,81 @@ class RestoreProfileInventoryTests(SimpleTestCase):
                     self.assertEqual(attempted, writes[:i + 1])
                     self.assertEqual(stdout.getvalue(), "")
                     self.assertTrue(args.destination.is_dir())
+
+
+class BackupPublicationTests(SimpleTestCase):
+    def invoke(self, base, *, stack, failure=None, old=False):
+        from base64 import urlsafe_b64encode
+        from contextlib import redirect_stdout
+        from datetime import UTC, datetime
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backup import STACKS, backup, validate
+
+        key, key_file = os.urandom(32), base / "key"
+        key_file.write_bytes(urlsafe_b64encode(key))
+        key_file.chmod(0o600)
+        target = base / "backup"
+        target.mkdir()
+        final = target / f"bm-{stack}-20261213T010000Z.bmbak"
+        status_file = base / "status" / "summary.json"
+        if old:
+            final.write_bytes(b"existing backup must be kept")
+        args = SimpleNamespace(stack=stack, target=target, key_file=key_file, status_file=status_file)
+        called = []
+
+        def run(*cmd, output=None):
+            called.append(cmd[0])
+            if cmd[0] == "ps":
+                return "\n".join([*STACKS[stack]["apps"], "caddy"]) + "\n"
+            if output:
+                output.write(b"synthetic volume or database")
+            return ""
+
+        def manage(app, *cmd):
+            if cmd[0] == "backup_manifest":
+                return "{}"
+            return "off"
+
+        def checked(path, checked_key, destination):
+            self.assertEqual(list(target.glob("*.bmbak")), [final] if old else [])
+            self.assertTrue(path.is_file())
+            if failure == "readback":
+                raise ValueError("synthetic readback failure")
+            return validate(path, checked_key, destination)
+
+        stdout = io.StringIO()
+        with patch("backup.Compose") as compose, patch("backup.datetime") as clock, \
+                patch("backup.validate", side_effect=checked), redirect_stdout(stdout):
+            clock.now.return_value = datetime(2026, 12, 13, 1, tzinfo=UTC)
+            compose.return_value.config = STACKS[stack]
+            compose.return_value.run.side_effect = run
+            compose.return_value.manage.side_effect = manage
+            if failure:
+                with self.assertRaises((ValueError, FileExistsError)):
+                    backup(args)
+            else:
+                backup(args)
+        self.assertIn("start", called)
+        self.assertEqual(list(target.glob(".bm-archive-*")), [])
+        self.assertEqual(list(target.glob("*.partial")), [])
+        status = json.loads((target / "last-backup.json").read_text())
+        self.assertEqual(status["ok"], not failure)
+        self.assertEqual(json.loads(status_file.read_text())["ok"], not failure)
+        if failure:
+            self.assertEqual(stdout.getvalue(), "")
+            if old:
+                self.assertEqual(final.read_bytes(), b"existing backup must be kept")
+            else:
+                self.assertFalse(final.exists())
+        else:
+            self.assertEqual(stdout.getvalue().strip(), str(final))
+            self.assertEqual(status["sha256"], sha(final))
+            self.assertEqual(final.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(validate(final, key, base / "reopen")["stack"], stack)
+
+    def test_backup_is_visible_by_final_name_only_after_readback(self):
+        for stack in ("internal", "external"):
+            for failure, old in ((None, False), ("readback", False), ("collision", True)):
+                with self.subTest(stack=stack, failure=failure), tempfile.TemporaryDirectory() as work:
+                    self.invoke(Path(work), stack=stack, failure=failure, old=old)
