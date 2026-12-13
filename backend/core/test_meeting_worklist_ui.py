@@ -152,6 +152,41 @@ class MeetingWorklistUITests(SimpleTestCase):
 
 @override_settings(SERVER_ROLE="internal")
 class MeetingWorklistFocusTests(MeetingFixture, TestCase):
+    def test_calendar_retains_search_and_status_on_direct_return(self):
+        from html.parser import HTMLParser
+        from urllib.parse import parse_qs, urlsplit
+        from django.urls import reverse
+
+        class Links(HTMLParser):
+            def __init__(self, response):
+                super().__init__()
+                self.urls = []
+                self.feed(response.content.decode())
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "a":
+                    self.urls.append(dict(attrs).get("href", ""))
+
+        start = timezone.now() + timedelta(days=2)
+        Meeting.objects.filter(pk=self.meeting.pk).update(title="Rat & Bürger", state="invited",
+                                                         starts_at=start, ends_at=start + timedelta(hours=1))
+        calendar = reverse("meetings")
+        detail = reverse("meeting_detail", args=[self.meeting.pk])
+        results = self.client.get(calendar, {"q": " Rat & Bürger ", "state": "invited", "next": "https://example.invalid/"})
+        links = [url for url in Links(results).urls if urlsplit(url).path == detail]
+        self.assertTrue(links)
+        self.assertTrue(all(parse_qs(urlsplit(url).query) ==
+                            {"from_list": ["1"], "q": ["Rat & Bürger"], "state": ["invited"]} for url in links))
+        item = self.client.get(links[0])
+        back = next(url for url in Links(item).urls if urlsplit(url).fragment == "meetings-title")
+        self.assertEqual(urlsplit(back).path, calendar)
+        self.assertEqual(parse_qs(urlsplit(back).query), {"q": ["Rat & Bürger"], "state": ["invited"]})
+        self.assertContains(self.client.get(back), 'value="invited" selected')
+        self.assertNotContains(self.client.get(detail, {"q": "Rat", "state": "invited"}), "meetings-title")
+        invalid = self.client.get(detail, {"from_list": "1", "state": "invalid", "next": "https://example.invalid"})
+        self.assertNotContains(invalid, "example.invalid")
+        self.assertNotContains(invalid, "meetings-title")
+
     def test_calendar_reuses_read_only_focus_priority_from_database(self):
         def set_state(state, hours, paused=False):
             start = timezone.now() + timedelta(hours=hours)

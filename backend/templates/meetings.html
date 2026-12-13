@@ -24,12 +24,12 @@
     </time>
     <div class="upcoming-main">
       <span class="ui-kicker">{% if next_meeting_is_live %}Laufende Sitzung{% else %}Ihr nächster zugänglicher Termin{% endif %}</span>
-      <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}">{{ next_meeting.title }}</a></h2>
+      <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}{{ detail_filter_suffix }}">{{ next_meeting.title }}</a></h2>
       <p>{{ next_meeting.committee.name }} · <time datetime="{{ next_meeting.starts_at|date:'c' }}">{{ next_meeting.starts_at|date:"H:i" }} Uhr</time>{% if next_meeting.location %} · {{ next_meeting.location }}{% endif %}</p>
     </div>
     <div class="upcoming-actions">
       <span class="ui-tag" data-tone="{{ next_meeting.ui_tone }}">{{ next_meeting.ui_status }}</span>
-      <a class="ui-button" href="{% url 'meeting_detail' next_meeting.pk %}">Sitzung öffnen</a>
+      <a class="ui-button" href="{% url 'meeting_detail' next_meeting.pk %}{{ detail_filter_suffix }}">Sitzung öffnen</a>
     </div>
   </section>
   {% else %}
@@ -81,7 +81,7 @@
         </time>
         <div class="ui-item-main">
           <span class="ui-kicker">{{ meeting.committee.name }}</span>
-          <h3 class="ui-item-title"><a href="{% url 'meeting_detail' meeting.pk %}">{{ meeting.title }}</a></h3>
+          <h3 class="ui-item-title"><a href="{% url 'meeting_detail' meeting.pk %}{{ detail_filter_suffix }}">{{ meeting.title }}</a></h3>
           <div class="ui-item-meta">
             <span><time datetime="{{ meeting.starts_at|date:'c' }}">{{ meeting.starts_at|date:"H:i" }} Uhr</time></span>
             {% if meeting.location %}<span>{{ meeting.location }}</span>{% endif %}
@@ -90,7 +90,7 @@
         </div>
         <div class="ui-item-aside">
           <span class="ui-tag" data-tone="{{ meeting.ui_tone }}">{{ meeting.ui_status }}</span>
-          <a class="meeting-open" href="{% url 'meeting_detail' meeting.pk %}">Sitzung öffnen <span aria-hidden="true">↗</span></a>
+          <a class="meeting-open" href="{% url 'meeting_detail' meeting.pk %}{{ detail_filter_suffix }}">Sitzung öffnen <span aria-hidden="true">↗</span></a>
         </div>
       </li>
       {% endfor %}

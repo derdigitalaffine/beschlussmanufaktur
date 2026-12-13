@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -69,14 +71,24 @@ MEETING_LIST_STATES = {
 }
 
 
+def _meeting_list_filters(values):
+    query = values.get('q', '')[:100].strip()
+    state = values.get('state', '')[:30]
+    filters = {}
+    if query:
+        filters['q'] = query
+    if state in MEETING_LIST_STATES:
+        filters['state'] = state
+    return filters
+
+
 @login_required
 @require_http_methods(['GET'])
 def index(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    query=request.GET.get('q','')[:100].strip()
-    requested_state=request.GET.get('state','')[:30]
-    state=requested_state if requested_state in MEETING_LIST_STATES else ''
+    list_filters = _meeting_list_filters(request.GET)
+    query, state = list_filters.get('q', ''), list_filters.get('state', '')
     candidates = (Meeting.objects.filter(organization=context.organization)
                   .select_related('committee', 'chair', 'scribe')
                   .annotate(focus_priority=meeting_focus.priority()))
@@ -97,6 +109,7 @@ def index(request):
           query.casefold() in ' '.join((m.title or '', m.committee.name or '', m.location or '')).casefold()]
     return render(request,'meetings.html',{
         'context':context,'meetings':rows,'can_plan':settings.SERVER_ROLE=='internal' and context.role=='clerk',
+        'detail_filter_suffix': '?' + urlencode({'from_list': '1', **list_filters}) if list_filters else '',
         'query':query,'state':state,'state_filters':[
             {'value':key,'label':label,'count':counts[key]} for key,(label,_) in MEETING_LIST_STATES.items()
         ],'next_meeting':next_meeting,'accessible_count':len(accessible),
@@ -143,7 +156,12 @@ def detail(request,meeting_id):
     can_invite=settings.SERVER_ROLE=='internal' and meeting_access(context,'invite',obj)
     can_chair=settings.SERVER_ROLE=='internal' and meeting_access(context,'chair',obj)
     amendments=MeetingAmendment.objects.filter(meeting=obj) if meeting_access(context,'plan',obj) or meeting_access(context,'chair',obj) else []
+    list_filters = _meeting_list_filters(request.GET) if request.GET.get('from_list') == '1' else {}
+    calendar_url = reverse('meetings')
+    if list_filters:
+        calendar_url += '?' + urlencode(list_filters) + '#meetings-title'
     return render(request,'meeting_detail.html',{
+        'calendar_url':calendar_url,'calendar_filtered':bool(list_filters),
         'context':context,'obj':obj,'data':data,'agenda_groups':groups,
         'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
