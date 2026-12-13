@@ -49,7 +49,7 @@
     <li class="card bm-public-result">
       <h3><a href="{% url 'public_detail' record.pk %}?{{ calendar_return_query }}" aria-describedby="public-day-{{ group.day|date:'Y-m-d' }} public-meeting-context-{{ record.pk }}">{{ record.title }}</a></h3>
       <div class="bm-public-result-meta">
-        <span id="public-meeting-context-{{ record.pk }}"><time datetime="{{ record.public_starts_at|date:'c' }}">{{ record.public_starts_at|date:"H:i" }} Uhr</time>{% if record.public_location %} · {{ record.public_location }}{% endif %}</span>
+        <span id="public-meeting-context-{{ record.pk }}"><time datetime="{{ record.public_starts_at|date:'c' }}">{{ record.public_starts_at|date:"H:i" }} Uhr{% if record.public_time_zone_label %} ({{ record.public_time_zone_label }}){% endif %}</time>{% if record.public_location %} · {{ record.public_location }}{% endif %}</span>
         <span class="bm-public-kind">Veröffentlicht</span>
       </div>
     </li>
