@@ -319,8 +319,8 @@ class BackupPublicationTests(SimpleTestCase):
         from unittest.mock import patch
         from backup import STACKS, backup, validate
 
-        for stack, stage in (("internal", "maintenance"), ("external", "maintenance"),
-                             ("internal", "restart"), ("external", "restart")):
+        for stack, stage in [(stack, stage) for stack in ("internal", "external")
+                             for stage in ("maintenance", "restart", "stopped_worker", "stopped_app", "inspect")]:
             with self.subTest(stack=stack, stage=stage), tempfile.TemporaryDirectory() as work:
                 base = Path(work)
                 key = os.urandom(32)
@@ -331,10 +331,20 @@ class BackupPublicationTests(SimpleTestCase):
                 shared = base / "status" / "summary.json"
                 apps = STACKS[stack]["apps"]
                 attempted = []
+                listings = []
 
                 def run(*cmd, output=None):
                     if cmd[0] == "ps":
-                        return "\n".join([*apps, "caddy"])
+                        listings.append(cmd)
+                        services = [*apps, "caddy"]
+                        if len(listings) > 1:
+                            if stage == "inspect":
+                                raise RuntimeError("private diagnostic")
+                            if stage == "stopped_worker":
+                                services.remove("caddy")
+                            if stage == "stopped_app":
+                                services.remove(apps[-1])
+                        return "\n".join(services)
                     if cmd[0] == "start":
                         attempted.append(("start", cmd[1]))
                         if stage == "restart":
@@ -360,9 +370,10 @@ class BackupPublicationTests(SimpleTestCase):
                 self.assertNotIn("private diagnostic", str(raised.exception))
                 self.assertEqual(stdout.getvalue(), "")
                 expected = [("off", app) for app in apps]
-                if stage == "restart":
+                if stage != "maintenance":
                     expected.append(("start", "caddy"))
                 self.assertEqual(attempted, expected)
+                self.assertEqual(len(listings), 1 if stage in ("maintenance", "restart") else 2)
                 archives = list(target.glob("*.bmbak"))
                 self.assertEqual(len(archives), 1)
                 self.assertEqual(validate(archives[0], key, base / "checked")["stack"], stack)
