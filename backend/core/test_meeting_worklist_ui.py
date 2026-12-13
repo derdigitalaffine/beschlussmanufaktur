@@ -174,7 +174,7 @@ class MeetingWorklistFocusTests(MeetingFixture, TestCase):
         detail = reverse("meeting_detail", args=[self.meeting.pk])
         results = self.client.get(calendar, {"q": " Rat & Bürger ", "state": "invited", "next": "https://example.invalid/"})
         links = [url for url in Links(results).urls if urlsplit(url).path == detail]
-        self.assertTrue(links)
+        self.assertEqual(len(links), 2)  # One link in the next-meeting panel and one in the result row.
         self.assertTrue(all(parse_qs(urlsplit(url).query) ==
                             {"from_list": ["1"], "q": ["Rat & Bürger"], "state": ["invited"]} for url in links))
         item = self.client.get(links[0])
