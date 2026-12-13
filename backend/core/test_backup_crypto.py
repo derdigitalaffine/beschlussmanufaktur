@@ -179,6 +179,54 @@ class RestoreProfileInventoryTests(SimpleTestCase):
             self.assertEqual((target / "existing.txt").read_text(), "leave intact")
             self.assertEqual(list(base.glob(".bm-restore-*")), [])
 
+    def test_restore_requires_all_and_only_profile_databases_before_build_or_write(self):
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backup import STACKS, restore
+
+        cases = (
+            ("internal", [set()], "Fehlende Datenbankdienste: db"),
+            ("external", [{"protected-db"}], "Fehlende Datenbankdienste: public-db"),
+            ("external", [{"protected-db", "public-db", "public"}], "ausschließlich laufenden Datenbanken"),
+            ("external", [{"protected-db", "public-db"}, {"protected-db"}], "Fehlende Datenbankdienste: public-db"),
+            ("external", [{"protected-db", "public-db"}, {"protected-db", "public-db", "public"}],
+             "ausschließlich laufenden Datenbanken"),
+        )
+        for stack, observed, message in cases:
+            with self.subTest(stack=stack, observed=observed), tempfile.TemporaryDirectory() as work:
+                base = Path(work)
+                apps, files = self.profiles[stack]
+                archive, key_file = self.bundle(base, stack, dict.fromkeys(apps, {}), files)
+                args = SimpleNamespace(archive=archive, key_file=key_file,
+                                       destination=base / "verify", stack=stack, apply=True)
+                statuses = iter(observed)
+                operations = []
+
+                def run(*cmd, input=None):
+                    operations.append(cmd)
+                    if cmd[0] == "ps":
+                        return "\n".join(sorted(next(statuses, set())))
+                    if cmd[0] == "build" or "check-empty" in cmd:
+                        return ""
+                    if "backup_manifest" in cmd:
+                        return "{}"
+                    if "psql" in cmd:
+                        return "0"
+                    self.fail(f"unexpected Compose write or service start: {cmd[0]}")
+
+                stdout = io.StringIO()
+                with patch("backup.Compose") as compose, redirect_stdout(stdout):
+                    compose.return_value.config = STACKS[stack]
+                    compose.return_value.run.side_effect = run
+                    with self.assertRaisesRegex(ValueError, message):
+                        restore(args)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual({p.name for p in args.destination.iterdir()}, set(files) | {"manifest.json"})
+                self.assertEqual(operations[-1], ("ps", "--status", "running", "--services"))
+                self.assertEqual(sum(cmd[0] == "ps" for cmd in operations), len(observed))
+                self.assertEqual(any(cmd[0] == "build" for cmd in operations), len(observed) == 2)
+
     def test_write_failures_require_another_isolated_target_without_restarting(self):
         from contextlib import redirect_stdout
         from types import SimpleNamespace

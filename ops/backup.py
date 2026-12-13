@@ -169,13 +169,19 @@ def prepare_restore(archive, key, destination, stack):
     finally:os.close(fd)
  return manifest
 
+def require_restore_databases(c):
+ running=set(c.run('ps','--status','running','--services').splitlines())
+ expected={service for service,_,_ in c.config['databases']}
+ if running-expected:raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')
+ if missing:=expected-running:
+    raise ValueError('Fehlende Datenbankdienste: '+', '.join(sorted(missing))+'. Nur die Datenbanken des isolierten Ziels starten.')
+
 def restore(args):
  key=read_key(args.key_file);requested=Path(args.destination)
  destination=requested.parent.resolve()/requested.name
  manifest=prepare_restore(args.archive,key,destination,args.stack)
  if not args.apply:print('Authentifizierte Sicherung vollständig geprüft: '+str(destination));return
- c=Compose(args.stack);running=set(c.run('ps','--status','running','--services').splitlines())
- if running-set(x[0] for x in c.config['databases']):raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')
+ c=Compose(args.stack);require_restore_databases(c)
  # Build missing target images separately: BuildKit progress is not manifest JSON.
  c.run('build',*c.config['apps'],'restore-tools')
  for app,code in manifest['apps'].items():
@@ -186,6 +192,8 @@ def restore(args):
     if count!='0':raise ValueError('Zieldatenbank nicht leer; kein Überschreiben bestehender Installation.')
  for volume in c.config['volumes']:
     c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','check-empty','/backup/'+volume)
+ # Recheck after the build and empty-target checks. This is not a host lock.
+ require_restore_databases(c)
  try:
   for service,user,db in c.config['databases']:
      phase='Datenbank '+service
