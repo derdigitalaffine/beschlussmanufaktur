@@ -5,7 +5,7 @@
 {% block content %}
 <div class="workpage meeting-detail agenda-reader">
   <header class="ui-header">
-    <a class="ui-back agenda-tap" href="{% url 'meeting_detail' obj.pk %}#tagesordnung">← Zur Tagesordnung</a>
+    <a class="ui-back agenda-tap" href="{% url 'meeting_detail' obj.pk %}#agenda-top-{{ item.pk }}">← Zurück zu {{ data.display_label }} in der Tagesordnung</a>
     {% if obj.state == "live" %}<a class="ui-back agenda-tap" href="{% url 'live_workspace' obj.pk %}">Zur Live-Sitzung</a>{% endif %}
     <div class="ui-hero">
       <div>

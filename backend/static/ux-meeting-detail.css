@@ -80,3 +80,6 @@
 .meeting-detail .agenda-reading-row .ui-item-aside a {white-space:normal}
 .bm-private-ui .meeting-detail :is(.agenda-tap,#anlagen):focus-visible {outline:3px solid var(--bm-reading-ink);outline-offset:3px}
 .agenda-reader .meeting-section-nav .agenda-tap {gap:.4rem}
+
+.meeting-detail .agenda-return-target {scroll-margin-block-start:5rem}
+.meeting-detail .agenda-return-target:target {outline:3px solid currentColor;outline-offset:3px;border-radius:4px}

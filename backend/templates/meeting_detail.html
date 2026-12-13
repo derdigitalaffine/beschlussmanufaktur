@@ -57,7 +57,7 @@
         <div class="agenda-position" aria-hidden="true">{{ item.display_number }}</div>
         <div class="ui-item-main">
           {% if item.parent %}<span class="ui-tag">Unterpunkt</span>{% endif %}
-          <h4 class="ui-item-title"><a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}"><span class="visually-hidden">{{ item.display_label }} · </span>{{ item.title }}</a></h4>
+          <h4 class="ui-item-title"><a class="agenda-tap agenda-return-target" id="agenda-top-{{ item.id }}" href="{% url 'meeting_agenda_read' obj.pk item.id %}"><span class="visually-hidden">{{ item.display_label }} · </span>{{ item.title }}</a></h4>
           {% if item.template %}
           <div class="agenda-linked-document">
             <a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage" aria-describedby="agenda-paper-{{ item.id }}">
