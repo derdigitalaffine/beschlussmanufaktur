@@ -88,6 +88,18 @@ for role in protected public; do
 done
 
 export COMPOSE_PROJECT_NAME="$target_project"
+# Real negative case: restore must not create data in protected-db while public-db is missing.
+compose up -d --wait protected-db
+if python ops/backup.py restore --stack external --archive "$archive" --destination "$work/missing-db" --key-file "$work/backup.key" --apply >"$work/missing-db.log" 2>&1; then
+  echo "Der Restore-Guard hat eine fehlende öffentliche Datenbank nicht gesperrt." >&2
+  exit 1
+fi
+grep -Fq 'Fehlende Datenbankdienste: public-db.' "$work/missing-db.log"
+[[ -s "$work/missing-db/manifest.json" ]]
+[[ "$(compose ps --services --status running)" == protected-db ]]
+[[ "$(compose exec -T protected-db psql -U beschlussmanufaktur -d protected -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public'")" == 0 ]]
+printf 'External restore: missing public-db refused before protected data was written.\n'
+
 compose up -d --wait protected-db public-db
 python ops/backup.py restore --stack external --archive "$archive" --destination "$work/verified" --key-file "$work/backup.key" --apply
 
