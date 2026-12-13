@@ -78,8 +78,12 @@ def backup(args):
             if state=='off':
                 try:c.manage(app,'maintenance','off')
                 except Exception:resumed=False
-        if resumed and pause:
-            try:c.run('start',*pause)
+        if resumed:
+            try:
+                if pause:c.run('start',*pause)
+                # A successful start request is not proof that a process stayed up.
+                running_after=set(c.run('ps','--status','running','--services').splitlines())
+                resumed=set(apps+pause)<=running_after
             except Exception:resumed=False
     if not resumed:
         status.update(ok=False,error='Wiederanlauf nicht bestätigt; Wartungsstatus und Dienste lokal prüfen.')
