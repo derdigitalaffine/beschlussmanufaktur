@@ -30,7 +30,7 @@ def backup(args):
  if target==ROOT or ROOT in target.parents or target==keyfile.parent or target in keyfile.parents:raise ValueError('Separates Sicherungsziel und getrennten Schlüsselpfad wählen.')
  target.mkdir(parents=True,exist_ok=True);target.chmod(0o700);key=read_key(keyfile)
  lock=open(target/'.backup.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
- running=set(c.run('ps','--status','running','--services').splitlines());apps=c.config['apps'];previous={}
+ running=set(c.run('ps','--status','running','--services').splitlines());apps=c.config['apps']
  if not set(apps)<=running:raise ValueError('Fach-/Portaldienste müssen vor der Sicherung laufen.')
  pause=[s for s in c.config['workers'] if s in running]
  # Work directory is private local temporary storage, never the remote backup target.
@@ -38,10 +38,20 @@ def backup(args):
     work=Path(tmp);work.chmod(0o700)
     failure=None
     resumed=True
+    paused_requested=False
+    enabled_by_backup=[]
     try:
-        if pause:c.run('stop',*pause)
-        for app in apps:
-            previous[app]=c.manage(app,'maintenance','status');c.manage(app,'maintenance','on','--reason','Konsistente Betriebssicherung')
+        previous={app:c.manage(app,'maintenance','status') for app in apps}
+        if any(state not in {'on','off'} for state in previous.values()):
+            raise ValueError('Wartungsstatus unklar; keine Sicherung gestartet.')
+        if pause:
+            paused_requested=True
+            c.run('stop',*pause)
+        for app,state in previous.items():
+            if state=='off':
+                enabled_by_backup.append(app)
+                if c.manage(app,'maintenance','on','--reason','Konsistente Betriebssicherung')!='on':
+                    raise RuntimeError('Wartungsmodus nicht bestätigt; keine Sicherung erstellt.')
         manifest={'schema':1,'stack':args.stack,'created_at':datetime.now(UTC).isoformat(),'apps':{app:json.loads(c.manage(app,'backup_manifest')) for app in apps},'files':{}}
         for service,user,db in c.config['databases']:
             path=work/(service+'.dump')
@@ -74,13 +84,13 @@ def backup(args):
     finally:
         # Try every affected app, but do not start paused workers or proxies
         # while the original maintenance state cannot be restored.
-        for app,state in previous.items():
-            if state=='off':
-                try:c.manage(app,'maintenance','off')
-                except Exception:resumed=False
+        for app in enabled_by_backup:
+            try:
+                if c.manage(app,'maintenance','off')!='off':resumed=False
+            except Exception:resumed=False
         if resumed:
             try:
-                if pause:c.run('start',*pause)
+                if paused_requested:c.run('start',*pause)
                 # A successful start request is not proof that a process stayed up.
                 running_after=set(c.run('ps','--status','running','--services').splitlines())
                 resumed=set(apps+pause)<=running_after
