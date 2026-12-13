@@ -236,14 +236,20 @@ def _search_display(params, organizations, committees):
     kind_options = list(_SEARCH_KIND_OPTIONS)
     if kind and all(kind != value for value, _ in kind_options):
         kind_options.append((kind, _RECORD_KIND_LABELS.get(kind, "Unbekannte Dokumentart")))
+    meeting_filter_note = (kind in _RECORD_KIND_LABELS and kind != "meeting"
+                           and any(params.get(key) for key in ("gremium", "von", "bis")))
+    meeting_filter_reset_url = ""
+    if meeting_filter_note:
+        keep = {key: filters.get(key) for key in ("q", "art", "organisation") if filters.get(key)}
+        meeting_filter_reset_url = reverse("home") + "?" + urlencode(keep) + "#public-results-heading"
     return {
         "filters": filters, "active_filters": active, "kind_options": kind_options,
         "unavailable_filters": unavailable, "reversed_range": reversed_range,
         "invalid_dates": invalid_dates,
         "invalid_date_target": "public-from" if "von" in invalid_dates else "public-to",
         "advanced_active": any(params.get(key) for key in _ADVANCED_FILTERS),
-        "meeting_filter_note": kind in _RECORD_KIND_LABELS and kind != "meeting"
-                               and any(params.get(key) for key in ("gremium", "von", "bis")),
+        "meeting_filter_note": meeting_filter_note,
+        "meeting_filter_reset_url": meeting_filter_reset_url,
     }
 
 
