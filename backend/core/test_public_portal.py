@@ -480,6 +480,8 @@ class PortalTests(TestCase):
         self.assertNotContains(response, "<Kein-Treffer>")
         self.assertContains(response, "Keine passenden Veröffentlichungen")
         self.assertContains(response, 'href="#public-search-heading">Suchbegriff oder Filter ändern')
+        self.assertContains(response, 'class="bm-public-filter-actions bm-public-empty-actions" aria-label="Suche korrigieren"', count=1)
+        self.assertContains(response, 'href="/#public-results-heading">Alle Veröffentlichungen anzeigen</a>', count=1)
         self.assertContains(response, 'id="public-search-heading" tabindex="-1"')
         self.assertContains(response, 'id="public-result-count">0 Treffer')
         self.assertNotContains(response, "Seite 1 von 1")
