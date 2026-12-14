@@ -45,3 +45,40 @@ class HitContextTests(TestCase):
         query='a.b & C'
         self.assertIn(query,public_portal._public_match_excerpt('Vorab '*70+query+' danach',query))
         self.assertFalse(public_portal._public_match_excerpt('abc & C',query))
+
+    def test_page_render_budget_preserves_selection_and_resets_on_next_page(self):
+        for prior in (self.deep, self.title, self.limit, self.url):
+            prior.delete()
+        body = 'Neutral. ' * 1327 + '**Suchmarke**'
+        self.assertTrue(11_900 < len(body) <= 12_000)
+        for i in range(25):
+            self.record(f'Dokument {i:02d}', body)
+        self.record('Suchmarke anderer Host', body, org=uuid4())
+        query = {'q': 'Suchmarke', 'art': 'minutes'}
+        with patch.object(public_portal, '_render_to_excerpt_text', wraps=public_portal._render_to_excerpt_text) as render:
+            first = self.client.get('/', query, HTTP_HOST='public.test')
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(first.context['page'].paginator.count, 25)
+            self.assertEqual(len(first.context['page'].object_list), 20)
+            self.assertContains(first, '<strong>Fundstelle:</strong>', count=2)
+            self.assertContains(first, '<strong>Textanfang:</strong>', count=18)
+            self.assertNotContains(first, 'Suchmarke anderer Host')
+            self.assertEqual([len(c.args[0]) for c in render.call_args_list if c.args[0] == body], [len(body)] * 2)
+            render.reset_mock()
+            second = self.client.get('/', {**query, 'page': 2}, HTTP_HOST='public.test')
+            self.assertEqual(second.status_code, 200)
+            self.assertEqual(len(second.context['page'].object_list), 5)
+            self.assertContains(second, '<strong>Fundstelle:</strong>', count=2)
+            self.assertContains(second, '<strong>Textanfang:</strong>', count=3)
+            self.assertEqual([len(c.args[0]) for c in render.call_args_list if c.args[0] == body], [len(body)] * 2)
+
+    def test_raw_miss_does_not_consume_render_budget(self):
+        from types import SimpleNamespace
+        bodies = [
+            'Neutral. ' * 1327, 'Neutral. ' * 1327,
+            'Nur Titel', 'vorher ' * 100 + '**Suchmarke**',
+        ]
+        rows = [SimpleNamespace(body=body) for body in bodies]
+        public_portal._add_search_excerpts(rows, 'Suchmarke')
+        self.assertFalse(any(row.match_excerpt for row in rows[:-1]))
+        self.assertIn('Suchmarke', rows[-1].match_excerpt)

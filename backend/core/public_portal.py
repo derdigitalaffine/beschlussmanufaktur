@@ -396,13 +396,15 @@ def _render_to_excerpt_text(markdown):
     return " ".join("".join(parser.parts).split())
 
 
-def _public_match_excerpt(markdown, query):
+def _public_match_excerpt(markdown, query, *, reserve_chars=None):
     """Match only the readable text of an already selected, bounded record."""
     term = " ".join(query.split())
     if not term or len(markdown) > 12_000:
         return ""
     literal = re.compile(re.escape(term), flags=re.IGNORECASE)
     if not literal.search(markdown):
+        return ""
+    if reserve_chars is not None and not reserve_chars(len(markdown)):
         return ""
     text = _render_to_excerpt_text(markdown)
     match = literal.search(text)
@@ -425,6 +427,24 @@ def _public_match_excerpt(markdown, query):
     return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
+def _add_search_excerpts(records, query):
+    # The per-record cap alone can still render 240,000 characters for a page.
+    # Spend only when a raw literal hit would require rendering. Fall back to
+    # the usual labelled text opening without changing selection or order.
+    remaining_chars = 24_000
+
+    def reserve_chars(size):
+        nonlocal remaining_chars
+        if size > remaining_chars:
+            return False
+        remaining_chars -= size
+        return True
+
+    for record in records:
+        record.match_excerpt = _public_match_excerpt(record.body, query, reserve_chars=reserve_chars)
+        record.search_excerpt = record.match_excerpt or _public_excerpt(record.body)
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
@@ -432,9 +452,7 @@ def index(request):
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
     term = request.GET.get("q", "").strip()[:200]
-    for record in page.object_list:
-        record.match_excerpt = _public_match_excerpt(record.body, term)
-        record.search_excerpt = record.match_excerpt or _public_excerpt(record.body)
+    _add_search_excerpts(page.object_list, term)
     search_params = request.GET.copy()
     target = search_params.pop(_SEARCH_RETURN_FOCUS, [])
     focus_record = next(
