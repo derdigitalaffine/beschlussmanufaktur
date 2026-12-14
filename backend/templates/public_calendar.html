@@ -14,7 +14,7 @@
   </nav>
 </header>
 <section class="bm-public-search-region" aria-labelledby="public-month-heading">
-  <div class="bm-public-section-heading"><h2 id="public-month-heading">{{ month|date:"F Y" }}</h2></div>
+  <div class="bm-public-section-heading"><h2 id="public-month-heading" tabindex="-1">{{ month|date:"F Y" }}</h2></div>
   <nav class="bm-public-filter-actions" aria-label="Monatsnavigation">
     {% if previous %}<a href="{{ previous }}">Vorheriger Monat</a>{% endif %}
     <a href="{{ today_url }}">Heute</a>
