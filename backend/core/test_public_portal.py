@@ -69,7 +69,7 @@ class PortalTests(TestCase):
                 month, f'<span id="public-meeting-context-{record.pk}"><time datetime="{date_time}">'
                 f'02:30 Uhr (UTC{offset})</time> · Ratssaal</span>', count=1, html=True,
             )
-            self.assertContains(month, f'aria-describedby="public-day-2026-10-25 public-meeting-context-{record.pk}"')
+            self.assertContains(month, f'aria-labelledby="public-calendar-link-{record.pk} public-day-2026-10-25 public-meeting-context-{record.pk}"')
 
         # Identical visible titles still get distinct accessible names in both lists.
         # The same public record can also occur in both lists on the home page.
@@ -281,7 +281,8 @@ class PortalTests(TestCase):
         self.assertContains(nov, '<h2 id="public-day-2026-11-01" tabindex="-1">')
         self.assertContains(nov, f'href="/informationen/{first.pk}/?kalendermonat=2026-11"')
         for record, day in ((first, "2026-11-01"), (tied, "2026-11-01"), (next_day, "2026-11-02")):
-            self.assertContains(nov, f'aria-describedby="public-day-{day} public-meeting-context-{record.pk}"', count=1)
+            self.assertContains(nov, f'aria-labelledby="public-calendar-link-{record.pk} public-day-{day} public-meeting-context-{record.pk}"', count=1)
+            self.assertContains(nov, f'id="public-calendar-link-{record.pk}"', count=1)
             self.assertContains(nov, f'<span id="public-meeting-context-{record.pk}"><time', count=1)
         self.assertContains(nov, "Saal &lt;Nord&gt;")
         self.assertContains(nov, "Veröffentlicht")
