@@ -1,4 +1,5 @@
 """Read-only queries over the positive public projection."""
+import re
 import uuid
 from datetime import UTC, date
 from itertools import groupby
@@ -380,15 +381,48 @@ def _public_excerpt(markdown):
         boundary = prefix.rfind("\n")
         if boundary >= 1200:
             prefix = prefix[:boundary]
-    parser = _ExcerptText()
-    parser.feed(render_markdown(prefix))
-    parser.close()
-    text = " ".join("".join(parser.parts).split())
+    text = _render_to_excerpt_text(prefix)
     if not text:
         return ""
     if len(prefix) < len(markdown) and len(text) < 240:
         return text + "…"
     return Truncator(text).chars(240)
+
+
+def _render_to_excerpt_text(markdown):
+    parser = _ExcerptText()
+    parser.feed(render_markdown(markdown))
+    parser.close()
+    return " ".join("".join(parser.parts).split())
+
+
+def _public_match_excerpt(markdown, query):
+    """Match only the readable text of an already selected, bounded record."""
+    term = " ".join(query.split())
+    if not term or len(markdown) > 12_000:
+        return ""
+    literal = re.compile(re.escape(term), flags=re.IGNORECASE)
+    if not literal.search(markdown):
+        return ""
+    text = _render_to_excerpt_text(markdown)
+    match = literal.search(text)
+    if not match:
+        return ""
+    if len(text) <= 240:
+        return text
+    # Retain the whole matching phrase; the two markers are part of the bound.
+    content_limit = 238
+    start = max(0, min(match.start() - (content_limit - len(match.group())) // 2, len(text) - content_limit))
+    if start and text[start - 1] != " ":
+        next_space = text.find(" ", start, match.start())
+        if next_space >= 0:
+            start = next_space + 1
+    end = min(len(text), start + content_limit)
+    if end < len(text) and text[end] != " ":
+        last_space = text.rfind(" ", match.end(), end)
+        if last_space >= 0:
+            end = last_space
+    return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
 @require_GET
@@ -397,8 +431,10 @@ def index(request):
     show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
     page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
+    term = request.GET.get("q", "").strip()[:200]
     for record in page.object_list:
-        record.search_excerpt = _public_excerpt(record.body)
+        record.match_excerpt = _public_match_excerpt(record.body, term)
+        record.search_excerpt = record.match_excerpt or _public_excerpt(record.body)
     search_params = request.GET.copy()
     target = search_params.pop(_SEARCH_RETURN_FOCUS, [])
     focus_record = next(

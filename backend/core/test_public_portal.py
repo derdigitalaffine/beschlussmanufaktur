@@ -120,7 +120,7 @@ class PortalTests(TestCase):
         self.assertNotContains(response, "Fremdtext")
         rendered = response.content.decode()
         snippet_match = re.search(
-            r'<p class="bm-public-excerpt"><strong>Textanfang:</strong> ([^<]+)</p>', rendered,
+            r'<p class="bm-public-excerpt"><strong>Fundstelle:</strong> ([^<]+)</p>', rendered,
         )
         self.assertIsNotNone(snippet_match)
         snippet = snippet_match.group(1)
@@ -135,7 +135,7 @@ class PortalTests(TestCase):
         self.assertContains(detail_response, 'href="https://example.org/a"')
 
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
-    def test_search_hit_deep_in_public_body_has_a_labelled_text_start(self):
+    def test_search_hit_deep_in_public_body_has_a_labelled_match(self):
         PortalConfiguration.objects.create(
             organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
         )
@@ -144,10 +144,10 @@ class PortalTests(TestCase):
         self.record.save(update_fields=["body"])
         search = self.client.get("/", {"q": "TiefesStichwort"}, HTTP_HOST="rat.example.org")
         self.assertContains(search, self.record.title)
-        self.assertContains(search, '<p class="bm-public-excerpt"><strong>Textanfang:</strong> ')
+        self.assertContains(search, '<p class="bm-public-excerpt"><strong>Fundstelle:</strong> ')
         paragraph = re.search(r'<p class="bm-public-excerpt">(.*?)</p>', search.content.decode()).group(1)
-        self.assertIn(lead.strip(), paragraph)
-        self.assertNotIn("TiefesStichwort", paragraph)
+        self.assertIn("TiefesStichwort", paragraph)
+        self.assertIn("…", paragraph)
         self.assertContains(self.client.get(f"/informationen/{self.record.pk}/",
                                             HTTP_HOST="rat.example.org"), "TiefesStichwort")
 
