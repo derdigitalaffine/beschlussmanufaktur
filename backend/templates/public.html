@@ -19,8 +19,8 @@
   <ul class="bm-public-list bm-public-upcoming-list" role="list">
     {% for record in upcoming_meetings %}
     <li class="card bm-public-result">
-      <h3><a href="{% url 'public_detail' record.pk %}">{{ record.title }}</a></h3>
-      {% include "partials/public_record_meta.html" with record=record only %}
+      <h3><a href="{% url 'public_detail' record.pk %}"{% if record.public_starts_at %} id="public-upcoming-link-{{ record.pk }}" aria-labelledby="public-upcoming-link-{{ record.pk }} public-upcoming-time-{{ record.pk }}"{% endif %}>{{ record.title }}</a></h3>
+      {% include "partials/public_record_meta.html" with record=record context_prefix="public-upcoming-time-" only %}
     </li>
     {% endfor %}
   </ul>
@@ -117,8 +117,8 @@
   <div class="bm-public-list">
     {% for record in page %}
     <article class="card bm-public-result">
-      {% include "partials/public_record_meta.html" with record=record only %}
-      <h3><a{% if record.pk == search_return_record %} id="public-search-return"{% endif %} href="{% url 'public_detail' record.pk %}?{{ result_return_query }}">{{ record.title }}</a></h3>
+      {% include "partials/public_record_meta.html" with record=record context_prefix="public-result-time-" only %}
+      <h3><a{% if record.pk == search_return_record %} id="public-search-return"{% elif record.public_starts_at %} id="public-result-link-{{ record.pk }}"{% endif %} href="{% url 'public_detail' record.pk %}?{{ result_return_query }}"{% if record.public_starts_at %} aria-labelledby="{% if record.pk == search_return_record %}public-search-return{% else %}public-result-link-{{ record.pk }}{% endif %} public-result-time-{{ record.pk }}"{% endif %}>{{ record.title }}</a></h3>
       {% if record.search_excerpt %}<p class="bm-public-excerpt">{{ record.search_excerpt }}</p>{% endif %}
     </article>
     {% empty %}

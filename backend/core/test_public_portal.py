@@ -71,6 +71,26 @@ class PortalTests(TestCase):
             )
             self.assertContains(month, f'aria-describedby="public-day-2026-10-25 public-meeting-context-{record.pk}"')
 
+        # Identical visible titles still get distinct accessible names in both lists.
+        # The same public record can also occur in both lists on the home page.
+        home_html = home.content.decode()
+        home_ids = re.findall(r' id="(public-(?:upcoming|result)-(?:link|time)-[^"]+)"', home_html)
+        self.assertEqual(len(home_ids), len(set(home_ids)))
+        search_html = search.content.decode()
+        for record, offset in ((first, "+02:00"), (second, "+01:00")):
+            timestamp = f'<time datetime="2026-10-25T02:30:00{offset}">25.10.2026, 02:30 Uhr (UTC{offset})</time>'
+            for prefix, rendered in (("public-upcoming", home_html), ("public-result", search_html)):
+                link_id = f"{prefix}-link-{record.pk}"
+                time_id = f"{prefix}-time-{record.pk}"
+                self.assertIn(f'id="{link_id}"', rendered)
+                self.assertIn(f'aria-labelledby="{link_id} {time_id}">{record.title}</a>', rendered)
+                self.assertIn(f'<span id="{time_id}">{timestamp} · Ratssaal</span>', rendered)
+
+        returned = page("/", {"q": first.title, "art": "meeting", "zum_treffer": str(first.pk)})
+        self.assertContains(returned, 'id="public-search-return"', count=1)
+        self.assertContains(returned, f'aria-labelledby="public-search-return public-result-time-{first.pk}"')
+        self.assertNotContains(returned, f'id="public-result-link-{first.pk}"')
+
         self.assertNotContains(month, foreign.title)
         self.assertEqual(page(detail_url(foreign)).status_code, 404)
         self.assertContains(page(detail_url(normal)), "10:00 Uhr</time>")
