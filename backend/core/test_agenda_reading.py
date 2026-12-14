@@ -79,6 +79,21 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         self.assertLess(html.index('id="tagesordnung"'), html.index('id="ablauf"'))
         self.assertNotContains(self.client.get(public), 'href="#anlagen"')
 
+    def test_template_link_names_distinguish_public_and_private_top_one(self):
+        self.item_private.title = self.item_public.title
+        self.item_private.template = self.template
+        self.item_private.save(update_fields=["title", "template"])
+        detail = self.client.get(reverse("meeting_detail", args=[self.meeting.pk]))
+        for item, label in ((self.item_public, "TOP 1 ÖS"), (self.item_private, "TOP 1 NÖS")):
+            with self.subTest(label=label):
+                href = f'{self.url(item)}#vorlage'
+                description_id = f'agenda-paper-{item.pk}'
+                self.assertContains(detail, f'href="{href}"', count=1)
+                html = detail.content.decode()
+                action = html.split(f'href="{href}"', 1)[1].split("</a>", 1)[0]
+                self.assertIn(f'aria-describedby="{description_id}"', action)
+                self.assertIn(f'Vorlage öffnen<span class="visually-hidden"> zu {label}</span>', action)
+
     def test_detail_loads_a_repeated_template_version_once_and_keeps_each_top_target(self):
         items = [self.item_public]
         for position in range(3, 10):
