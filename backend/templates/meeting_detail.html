@@ -61,7 +61,7 @@
           {% if item.template %}
           <div class="agenda-linked-document">
             <a class="agenda-tap" href="{% url 'meeting_agenda_read' obj.pk item.id %}#vorlage" aria-describedby="agenda-paper-{{ item.id }}">
-              {% include 'partials/reading_icon.html' with icon='documents' only %}Vorlage öffnen
+              {% include 'partials/reading_icon.html' with icon='documents' only %}Vorlage öffnen<span class="visually-hidden"> zu {{ item.display_label }}</span>
             </a>
             <span class="ui-small" id="agenda-paper-{{ item.id }}">
               {% if item.template.number %}{{ item.template.number }} · {% endif %}{{ item.template.subject }} · Fassung {{ item.template.version }}
