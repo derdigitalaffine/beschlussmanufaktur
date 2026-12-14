@@ -119,7 +119,11 @@ class PortalTests(TestCase):
         self.assertNotContains(response, "## Thema")
         self.assertNotContains(response, "Fremdtext")
         rendered = response.content.decode()
-        snippet = re.search(r'<p class="bm-public-excerpt">([^<]+)</p>', rendered).group(1)
+        snippet_match = re.search(
+            r'<p class="bm-public-excerpt"><strong>Textanfang:</strong> ([^<]+)</p>', rendered,
+        )
+        self.assertIsNotNone(snippet_match)
+        snippet = snippet_match.group(1)
         self.assertTrue(unescape(snippet).endswith("…"))
         self.assertLessEqual(len(unescape(snippet)), 240)
         title_only = self.client.get("/", {"q": empty.title}, HTTP_HOST="rat.example.org")
@@ -129,6 +133,23 @@ class PortalTests(TestCase):
         detail_response = self.client.get(f"/informationen/{self.record.pk}/", HTTP_HOST="rat.example.org")
         self.assertContains(detail_response, '<strong>Haushalt</strong>')
         self.assertContains(detail_response, 'href="https://example.org/a"')
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_search_hit_deep_in_public_body_has_a_labelled_text_start(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+        lead = "Öffentliche Einleitung ohne Suchbezug. "
+        self.record.body = lead * 80 + "TiefesStichwort"
+        self.record.save(update_fields=["body"])
+        search = self.client.get("/", {"q": "TiefesStichwort"}, HTTP_HOST="rat.example.org")
+        self.assertContains(search, self.record.title)
+        self.assertContains(search, '<p class="bm-public-excerpt"><strong>Textanfang:</strong> ')
+        paragraph = re.search(r'<p class="bm-public-excerpt">(.*?)</p>', search.content.decode()).group(1)
+        self.assertIn(lead.strip(), paragraph)
+        self.assertNotIn("TiefesStichwort", paragraph)
+        self.assertContains(self.client.get(f"/informationen/{self.record.pk}/",
+                                            HTTP_HOST="rat.example.org"), "TiefesStichwort")
 
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org", "fremd.example.org"])
     def test_upcoming_home_is_scoped_and_ordered_by_instant(self):
