@@ -429,14 +429,14 @@
   .bm-guest-ui:has(.bm-auth-workspace) :is(.topbar-main,.brand,.brand > span:last-child){
     min-width:0;overflow-wrap:anywhere;
   }
-  .bm-guest-ui #inhalt :is(.bm-auth-intro,.bm-auth-card){
+  .bm-guest-ui:where(:has(.bm-auth-workspace)) #inhalt :is(.bm-auth-intro,.bm-auth-card){
     min-width:0;overflow-wrap:anywhere;
   }
-  .bm-guest-ui #inhalt .bm-auth-card{padding:min(1.2rem,6vw)}
-  .bm-guest-ui #inhalt :is(.bm-auth-form,.bm-auth-field,.bm-auth-alternative){
+  .bm-guest-ui:where(:has(.bm-auth-workspace)) #inhalt .bm-auth-card{padding:min(1.2rem,6vw)}
+  .bm-guest-ui:where(:has(.bm-auth-workspace)) #inhalt :is(.bm-auth-form,.bm-auth-field,.bm-auth-alternative){
     grid-template-columns:minmax(0,1fr);
   }
-  .bm-guest-ui #inhalt :is(.bm-auth-form button.primary,.bm-auth-passkey){
+  .bm-guest-ui:where(:has(.bm-auth-workspace)) #inhalt :is(.bm-auth-form button.primary,.bm-auth-passkey){
     white-space:normal;overflow-wrap:anywhere;padding-inline:min(1.2rem,5vw);
   }
   .bm-guest-ui #inhalt .bm-auth-progress{font-size:.63rem}
