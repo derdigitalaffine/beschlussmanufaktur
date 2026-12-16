@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Local operator only. Never mount Docker's socket into the application."""
 import argparse,fcntl,hashlib,json,os,subprocess,sys,tarfile,tempfile
-from datetime import datetime,UTC
+from datetime import datetime,timezone
+UTC=timezone.utc
 from pathlib import Path,PurePosixPath
 from backup_crypto import read_key,encrypt,decrypt
 ROOT=Path(__file__).resolve().parents[1]
