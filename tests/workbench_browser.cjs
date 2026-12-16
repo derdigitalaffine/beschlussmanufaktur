@@ -60,12 +60,61 @@ async function noHorizontalOverflow(page, name) {
     `${name} must fit viewport, got ${JSON.stringify(size)}`);
 }
 
+// Exercise the real editor script with separate Django-style field labels.
+// Mock only the formatted-preview response; Django tests cover its contract.
+async function checkFormattedEditorLabels(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.route(`${base}/editor-fixture`, route => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html lang="de"><meta charset="utf-8"><form>
+        <input type="hidden" name="csrfmiddlewaretoken" value="fixture">
+        <section id="internal"><label for="id_markdown">Vorlagentext (Markdown)</label>
+          <textarea id="id_markdown" data-editor="true">Interner Testtext</textarea></section>
+        <details id="public" open><summary>Öffentliche Fassung</summary>
+          <label for="id_public_markdown">Gesonderte öffentliche Textfassung</label>
+          <textarea id="id_public_markdown" data-editor="true">Öffentlicher Testtext</textarea></details>
+        </form><script src="/backend/static/editor.js" defer></script></html>`,
+    }));
+    await page.route(`${base}/vorlagen/vorschau/`, async route => {
+      const markdown = new URLSearchParams(route.request().postData() || '').get('markdown')?.trim();
+      const html = {
+        'Interner Testtext': '<p>Interner Testtext</p>',
+        'Öffentlicher Testtext': '<p>Öffentlicher Testtext</p>',
+      }[markdown];
+      await route.fulfill(html ? { json: { html } } : { status: 400, json: {} });
+    });
+    await page.goto(`${base}/editor-fixture`);
+    for (const [selector, name, text] of [
+      ['#internal', 'Vorlagentext (Markdown)', 'Interner Testtext'],
+      ['#public', 'Gesonderte öffentliche Textfassung', 'Öffentlicher Testtext'],
+    ]) {
+      const panel = page.locator(selector);
+      await panel.getByRole('button', { name: 'Formatiert bearbeiten' }).press('Enter');
+      const visible = panel.locator('.formatted-editor');
+      await visible.waitFor({ state: 'visible', timeout: 5000 });
+      const editor = panel.getByRole('textbox', { name, exact: true });
+      assert.equal(await editor.count(), 1, 'Formatted editor must reuse its field name');
+      assert.equal(await editor.innerText(), text);
+      assert.equal(await editor.evaluate(element => element === document.activeElement), true);
+    }
+    assert.equal(await page.getByRole('textbox', { name: 'Formatierter Vorlagentext', exact: true }).count(), 0);
+    for (const [selector, id] of [['#internal', '#id_markdown'], ['#public', '#id_public_markdown']]) {
+      await page.locator(selector).getByRole('button', { name: 'Markdown-Quelle bearbeiten' }).press('Enter');
+      assert.equal(await page.locator(id).evaluate(element => element === document.activeElement), true);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
   let browser;
   try {
     await ensureServer();
     browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
+    await checkFormattedEditorLabels(browser);
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     const pageErrors = [];
