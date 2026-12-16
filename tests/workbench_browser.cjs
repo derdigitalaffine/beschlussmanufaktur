@@ -69,7 +69,7 @@ async function checkFormattedEditorLabels(browser) {
       contentType: 'text/html',
       body: `<!doctype html><html lang="de"><meta charset="utf-8"><form>
         <input type="hidden" name="csrfmiddlewaretoken" value="fixture">
-        <section id="internal"><label for="id_markdown">Vorlagentext (Markdown)</label>
+        <section id="internal"><label for="id_markdown">Vorlagentext (Markdown) <span class="required" aria-label="Pflichtfeld">*</span></label>
           <textarea id="id_markdown" data-editor="true">Interner Testtext</textarea></section>
         <details id="public" open><summary>Öffentliche Fassung</summary>
           <label for="id_public_markdown">Gesonderte öffentliche Textfassung</label>
@@ -86,7 +86,7 @@ async function checkFormattedEditorLabels(browser) {
     });
     await page.goto(`${base}/editor-fixture`);
     for (const [selector, name, text] of [
-      ['#internal', 'Vorlagentext (Markdown)', 'Interner Testtext'],
+      ['#internal', 'Vorlagentext (Markdown) Pflichtfeld', 'Interner Testtext'],
       ['#public', 'Gesonderte öffentliche Textfassung', 'Öffentlicher Testtext'],
     ]) {
       const panel = page.locator(selector);
