@@ -308,6 +308,9 @@
   display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;
   color:#68817a;font-size:.76rem;font-weight:680;
 }
+.bm-public-ui #inhalt .bm-public-result-meta > span:not(.bm-public-kind){
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
 .bm-public-ui #inhalt .bm-public-kind{
   background:#e3f3eb;color:#1a6655;border:1px solid #c5dfd1;
   font-size:.69rem;text-transform:uppercase;letter-spacing:.065em;
