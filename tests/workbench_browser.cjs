@@ -219,6 +219,36 @@ async function noHorizontalOverflow(page, name) {
       'Filter reset is large enough for touch');
     await noHorizontalOverflow(publicPage, 'Public search 360px');
     await publicPage.screenshot({ path: 'workbench-public-360.png', fullPage: true });
+    // Keep the entire venue and date available at text zoom, including on an
+    // intermediate width where the narrow-layout rules no longer apply.
+    for (const [width, touch] of [[320, true], [390, true], [531, true], [768, false], [1440, false]]) {
+      const context = await browser.newContext({
+        javaScriptEnabled: false, viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch,
+      });
+      try {
+        const results = await context.newPage();
+        await results.goto(`${base}/tests/fixtures/public_venue_reflow.html`);
+        await results.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+        const metadata = results.locator('#public-result-long-venue');
+        const fit = await metadata.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return {
+            viewport: document.documentElement.clientWidth,
+            page: document.documentElement.scrollWidth,
+            left: Math.min(...Array.from(range.getClientRects(), part => part.left)),
+            right: Math.max(...Array.from(range.getClientRects(), part => part.right)),
+          };
+        });
+        assert.ok(fit.viewport <= width + 1 && fit.page <= fit.viewport + 1
+          && fit.left >= -1 && fit.right <= fit.viewport + 1,
+        `Long public venue must remain visible within ${width}px, got ${JSON.stringify(fit)}`);
+        assert.equal(await metadata.locator('time').getAttribute('datetime'), '2027-01-13T10:15:00+01:00');
+        assert.equal(await results.getByRole('link', { name: /Sitzung zum Haushalt.*13\.01\.2027.*Verbandsgemeindeverwaltungssitzungssaal/ }).isVisible(), true);
+      } finally {
+        await context.close();
+      }
+    }
     assert.deepEqual(pageErrors, [], 'No uncaught browser errors');
     console.log('Workbench browser: Mantine navigation, authorized links, CSRF/version POST, 360px/200% font, no-JS and public boundary passed.');
   } finally {
