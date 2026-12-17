@@ -3,7 +3,7 @@
    from private Mantine navigation and protected application metadata. */
 body.bm-public-ui,body.bm-guest-ui{
   --ink:#1b363a;--green:#0c756b;--line:#dce6e0;--pale:#eef6f0;
-  --muted:#5c7274;--paper:#fff;--accent:#d5a761;
+  --muted:#5c7274;--guest-footer-ink:#435e70;--paper:#fff;--accent:#d5a761;
   color:var(--ink);
   background:linear-gradient(175deg,#eef5f0 0,#f8faf7 320px,#f7f8f6 100%);
   font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -74,7 +74,7 @@ body.bm-public-ui,body.bm-guest-ui{
 :is(.bm-public-ui,.bm-guest-ui) :where(.errorlist,[role="alert"]){border-radius:12px}
 :is(.bm-public-ui,.bm-guest-ui) :where(pre,.markdown){overflow-wrap:anywhere;max-width:100%}
 :is(.bm-public-ui,.bm-guest-ui) footer{
-  color:#627a79;border-top:1px solid #dae7df;background:transparent;
+  color:var(--guest-footer-ink);border-top:1px solid #dae7df;background:transparent;
 }
 .bm-public-ui main>form.card{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
