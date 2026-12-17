@@ -233,9 +233,33 @@ async function noHorizontalOverflow(page, name) {
         const fit = await metadata.evaluate((node) => {
           const range = document.createRange();
           range.selectNodeContents(node);
+          const { clientWidth: viewport, scrollWidth: page } = document.documentElement;
+          const overflow = [];
+          if (page > viewport + 1) {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode() && overflow.length < 8) {
+              const text = walker.currentNode;
+              if (!text.textContent.trim()) continue;
+              const textRange = document.createRange();
+              textRange.selectNodeContents(text);
+              const right = Math.max(...Array.from(textRange.getClientRects(), part => part.right));
+              if (right <= viewport + 1) continue;
+              const parent = text.parentElement;
+              overflow.push({
+                tag: parent.localName, id: parent.id, classes: parent.className,
+                right: Math.round(right), font: getComputedStyle(parent).font,
+              });
+            }
+            for (const element of document.body.querySelectorAll('*')) {
+              if (overflow.length >= 12) break;
+              const right = element.getBoundingClientRect().right;
+              if (right <= viewport + 1) continue;
+              overflow.push({ tag: element.localName, id: element.id, classes: element.className,
+                boxRight: Math.round(right) });
+            }
+          }
           return {
-            viewport: document.documentElement.clientWidth,
-            page: document.documentElement.scrollWidth,
+            viewport, page, overflow,
             left: Math.min(...Array.from(range.getClientRects(), part => part.left)),
             right: Math.max(...Array.from(range.getClientRects(), part => part.right)),
           };
