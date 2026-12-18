@@ -44,6 +44,7 @@ journalctl -u beschlussmanufaktur-backup@internal.service -n 40 --no-pager
 
 - **Letzter Versuch:** Ergebnis und Uhrzeit des erwarteten Laufs im Dienstjournal prüfen. Ein abgeschlossener `oneshot`-Dienst muss nicht dauerhaft aktiv sein. Fehlender oder nicht zuordenbarer Journaleintrag ist kein Erfolgsnachweis.
 - **Letzter gültiger Sicherungspunkt:** Zeitstempel im privaten `last-backup.json`, Archivdatei und Prüfsumme getrennt prüfen. Ein früher Fehler, etwa eine fehlende Schlüsseldatei oder ein nicht laufendes Backend, kann die Statusdatei der letzten erfolgreichen Sicherung unverändert lassen. Ein altes `ok: true` bestätigt dann nur den früheren Lauf, nicht diesen Versuch.
+  Für `internal` und `external` getrennte Zielverzeichnisse verwenden. `last-backup.json` gehört zum Zielordner und enthält bei einem gemeinsam genutzten Ziel nur den zuletzt dort geschriebenen Status. Vor dem Restore daher `stack`, Profilpräfix im Archivnamen und Prüfsumme gemeinsam abgleichen.
 - **Entscheidung vor Updates:** Bei einem fehlgeschlagenen oder nicht nachgewiesenen aktuellen Lauf nicht aktualisieren. Ursache beheben, Sicherung erneut bewusst ausführen und die Wiederherstellbarkeit des gewählten Archivs unabhängig prüfen. Alte geprüfte Archive dabei behalten.
 
 ## Restore und Rückweg
