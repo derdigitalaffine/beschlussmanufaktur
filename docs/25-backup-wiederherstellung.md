@@ -25,7 +25,11 @@ Laufzeitgeheimnisse aus `.env`, Datenverschlüsselungs-/Sicherungsschlüssel und
 
 ## Täglich und vor Updates
 
-Die Vorlagen `ops/beschlussmanufaktur-backup@.service`/`.timer` nach `/etc/systemd/system/` installieren. Arbeitsverzeichnis `/srv/beschlussmanufaktur` und Pythonumgebung anpassen; `/etc/beschlussmanufaktur/backup-internal.env` beziehungsweise `backup-external.env` enthält `BACKUP_TARGET` und `BACKUP_KEY_FILE`. Timer bewusst mit `systemctl enable --now beschlussmanufaktur-backup@internal.timer` beziehungsweise `external.timer` aktivieren. Standard 02:30 mit kleiner Zufallsverschiebung. Für ein Vorupdate-Backup denselben Befehl vor jeder Migration ausführen und erfolgreichen Status kontrollieren; Update bei fehlgeschlagener Sicherung abbrechen.
+Die Vorlagen `ops/beschlussmanufaktur-backup@.service`/`.timer` nach `/etc/systemd/system/` installieren. Arbeitsverzeichnis `/srv/beschlussmanufaktur` und Pythonumgebung anpassen; `/etc/beschlussmanufaktur/backup-internal.env` beziehungsweise `backup-external.env` enthält `BACKUP_TARGET` und `BACKUP_KEY_FILE`.
+
+**Vor der ersten Timer-Aktivierung:** Den in `ExecStart` hinterlegten Python-Interpreter mit dem Dienstkonto und im vorgesehenen Arbeitsverzeichnis prüfen. Bei unveränderter Vorlage ist das dort `/usr/bin/python3 ops/backup.py backup --help`. Bei angepasster Installation den tatsächlich konfigurierten Interpreter verwenden. Der Aufruf lädt die Python-Abhängigkeiten, liest aber keinen Sicherungsschlüssel, startet keinen Dienst und erzeugt kein Archiv. Scheitert er, den Timer noch nicht aktivieren. Ein erfolgreicher Hilfeaufruf ersetzt keinen belegten Lauf des geplanten Dienstes.
+
+Erst danach den passenden Timer bewusst mit `systemctl enable --now beschlussmanufaktur-backup@internal.timer` beziehungsweise `external.timer` aktivieren. Standard 02:30 mit kleiner Zufallsverschiebung. Vor jeder Migration eine Sicherung ausführen und den erfolgreichen Lauf belegen; bei fehlgeschlagener Sicherung nicht aktualisieren.
 
 ### Den letzten Lauf und die letzte gute Sicherung getrennt prüfen
 
