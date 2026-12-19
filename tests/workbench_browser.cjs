@@ -181,6 +181,28 @@ async function noHorizontalOverflow(page, name) {
     await plain.setViewportSize({ width: 320, height: 800 });
     await plain.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
     assert.equal(await plain.locator('html').evaluate(node => getComputedStyle(node).fontSize), '32px');
+    const footer = plain.locator('footer');
+    const footerStyles = await footer.evaluate((node) => {
+      const css = getComputedStyle(node);
+      return { ink: css.color, paper: css.backgroundColor };
+    });
+    assert.notEqual(footerStyles.paper, 'rgba(0, 0, 0, 0)', 'Private footer pairs text with an opaque surface');
+    assert.ok(contrast(footerStyles.ink, footerStyles.paper) >= 4.5, 'Private footer text contrast');
+    // Use the real server-shell text, which is longer than the fixture's original label.
+    const footerText = require('node:fs').readFileSync('backend/templates/base.html', 'utf8')
+      .match(/<footer>([^<]*)<\/footer>/)[1];
+    await footer.evaluate((node, text) => {
+      node.textContent = text;
+      node.style.setProperty('line-height', '1.5', 'important');
+      node.style.setProperty('letter-spacing', '.12em', 'important');
+      node.style.setProperty('word-spacing', '.16em', 'important');
+    }, footerText);
+    for (const forcedColors of ['none', 'active']) {
+      await plain.emulateMedia({ forcedColors });
+      assert.ok(await footer.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        `Private footer fits 320px with 200% text and larger spacing (${forcedColors})`);
+    }
+    await plain.emulateMedia({ forcedColors: 'none' });
     const toolbar = plain.locator('.workspace-toolbar');
     const toolbarFits = await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth + 2);
     assert.ok(toolbarFits, 'Native navigation links and search must fit at 320px and 200% text');
