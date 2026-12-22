@@ -119,7 +119,7 @@
     <article class="card bm-public-result">
       {% include "partials/public_record_meta.html" with record=record context_prefix="public-result-time-" only %}
       <h3><a{% if record.pk == search_return_record %} id="public-search-return"{% elif record.public_starts_at %} id="public-result-link-{{ record.pk }}"{% endif %} href="{% url 'public_detail' record.pk %}?{{ result_return_query }}"{% if record.public_starts_at %} aria-labelledby="{% if record.pk == search_return_record %}public-search-return{% else %}public-result-link-{{ record.pk }}{% endif %} public-result-time-{{ record.pk }}"{% endif %}>{{ record.title }}</a></h3>
-      {% if record.search_excerpt %}<p class="bm-public-excerpt"><strong>Textanfang:</strong> {{ record.search_excerpt }}</p>{% endif %}
+      {% if record.search_excerpt %}<p class="bm-public-excerpt"><strong>{% if record.match_excerpt %}Fundstelle:{% else %}Textanfang:{% endif %}</strong> {{ record.search_excerpt }}</p>{% endif %}
     </article>
     {% empty %}
     <section class="card bm-public-empty">
