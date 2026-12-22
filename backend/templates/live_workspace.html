@@ -1,3 +1,69 @@
-{% extends 'base.html' %}{% load static %}{% block title %}Sitzungsführung · Beschlussmanufaktur{% endblock %}{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-sensitive-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-roster.css' %}">{% endblock %}{% block content %}<section class="page-heading"><span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span><h1>{{ obj.title }} · Sitzungsführung</h1><p>{{ obj.committee }} · Führender Dienst {{ obj.leading_server }} · Stand {{ obj.version }} · {{ obj.state }}{% if obj.paused %} · Pause{% endif %}</p><a href="{% url 'meeting_detail' obj.pk %}">Sitzung</a><a href="{% url 'votes' obj.pk %}">Abstimmungen und Beschlüsse</a> · <a href="/static/offline.html?meeting={{ obj.pk }}">Offline-Schriftführung vorbereiten</a><p role="status" id="live-connection" data-status="{% url 'live_status' obj.pk %}">{% if writer %}Sie führen die Sitzung.{% else %}Ansicht ohne Sitzungshoheit.{% endif %}</p>{% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}</section>
-{% if can_claim %}<section class="card"><h2>Sitzungshoheit</h2><form method="post">{% csrf_token %}<input type="hidden" name="kind" value="claim"><input type="hidden" name="expected_version" value="{{ obj.version }}"><label>Grund bei Übernahme durch Vorsitz <input name="reason" maxlength="500"></label><button class="primary">Schriftführung ausdrücklich übernehmen</button></form>{% if writer %}<form id="live-heartbeat" data-url="{% url 'live_heartbeat' obj.pk %}">{% csrf_token %}<input type="hidden" name="epoch" value="{{ epoch }}"></form>{% endif %}</section>{% endif %}
-<div class="live-grid"><aside class="card"><h2>Tagesordnung</h2>{% for group in agenda_groups %}<h3>{{ group.title }}</h3>{% for item in group.items %}<p><a class="live-agenda-link" href="{% url 'meeting_agenda_read' obj.pk item.pk %}">{{ item.display_label }} · {{ item.title }}</a></p>{% if writer %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="top"><input type="hidden" name="item_id" value="{{ item.pk }}">{% include 'live_fields.html' %}<button {% if obj.state != "live" or obj.paused %}disabled title="Nur während einer laufenden Sitzung verfügbar"{% endif %}>{% if obj.active_item_id == item.pk %}Aktueller TOP{% else %}TOP aufrufen{% endif %}</button></form>{% endif %}{% endfor %}{% endfor %}</aside><section class="card"><h2>{% if obj.active_item %}{{ active_label }} · {{ obj.active_item.title }}{% else %}Sitzungsablauf{% endif %}</h2>{% if writer %}<div class="workspace-actions"><form method="post">{% csrf_token %}{% include 'live_fields.html' %}{% if obj.state == "invited" %}<button class="primary" name="kind" value="begin">Sitzung beginnen</button>{% elif obj.state == "live" %}{% if obj.paused %}<button class="primary" name="kind" value="resume">Sitzung fortsetzen</button>{% else %}<button name="kind" value="pause">Sitzung pausieren</button>{% endif %}<button name="kind" value="end" data-confirm-live-end="true">Sitzung endgültig beenden</button>{% endif %}</form></div>{% if obj.active_item %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="text"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}<label>Protokolltext (Markdown) <textarea name="markdown" rows="15" maxlength="100000">{{ note }}</textarea></label><button class="primary">Protokollstand speichern</button></form><details {% if user.advanced_mode %}open{% endif %}><summary>Antrag erfassen</summary><form method="post">{% csrf_token %}<input type="hidden" name="kind" value="motion"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}<label>Antragsteller <input name="applicant" required maxlength="200"></label><label>Art <select name="motion_kind"><option value="substantive">Sachantrag</option><option value="amendment">Änderungsantrag</option><option value="procedure">Geschäftsordnungsantrag</option></select></label><label>Reihenfolge <input name="position" type="number" min="1" value="1"></label><label>Wortlaut <textarea name="wording" required></textarea></label><button>Antrag aufnehmen</button></form></details>{% endif %}{% endif %}{% for motion in motions %}<p>{{ motion.position }} · {{ motion.get_kind_display }} · {{ motion.applicant }}</p><p>{{ motion.wording|linebreaksbr }}</p>{% endfor %}</section><aside class="card"><h2>Anwesenheit und Beschlussfähigkeit</h2><p>{{ quorum.present }} stimmberechtigt anwesend · Erforderlich {{ quorum.required|default:'manuelle Feststellung' }} · Berechnung {% if quorum.calculated == True %}erfüllt{% elif quorum.calculated == False %}nicht erfüllt{% else %}manuell{% endif %}</p>{% if quorum.ambiguous %}<p class="notice">Vertretung ungeklärt: {{ quorum.ambiguous }}. Stimmrecht vor Abstimmung feststellen.</p>{% endif %}<p>Die Berechnung ersetzt nicht die Feststellung des Vorsitzes.</p>{% if writer %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="roster">{% include 'live_fields.html' %}<button>Besetzung für den Sitzungstag vorbereiten</button></form>{% if obj.active_item %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="quorum"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}<label>Feststellung des Vorsitzes <select name="confirmed"><option value="true">Beschlussfähig festgestellt</option><option value="false">Nicht beschlussfähig festgestellt</option></select></label><label>Grund / Sondervoraussetzung <input name="reason" required maxlength="1000"></label><button>Feststellung dokumentieren</button></form>{% endif %}{% endif %}{% if people %}{% include 'partials/live_roster.html' %}{% else %}<p>Keine Teilnehmerliste in dieser Ansicht.</p>{% endif %}</aside></div><details {% if user.advanced_mode %}open{% endif %}><summary>Vollständiger Ereignisverlauf</summary><section class="card">{% for event in events %}<p>Stand {{ event.version }} · {{ event.occurred_at }} · {{ event.kind }} · {{ event.actor.get_full_name|default:event.actor.email }} · {{ event.payload }}</p>{% endfor %}</section></details><script src="{% static 'live.js' %}" defer></script>{% endblock %}
+{% extends 'base.html' %}{% load static %}{% block title %}Sitzungsführung · Beschlussmanufaktur{% endblock %}{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-sensitive-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-roster.css' %}"><link rel="stylesheet" href="{% static 'session-flow.css' %}">{% endblock %}{% block content %}
+<section class="page-heading session-head"><span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span><h1>{{ obj.title }} · Sitzungsführung</h1><p>{{ obj.committee }} · Stand {{ obj.version }} · {% if obj.paused %}Pausiert{% elif obj.state == 'live' %}Sitzung läuft{% elif obj.state == 'invited' %}Eingeladen{% elif obj.state == 'preparation' %}In Vorbereitung{% else %}Sitzung abgeschlossen{% endif %} · {% if obj.leading_server == 'internal' %}Interne Führung{% else %}Externe Führung{% endif %}</p>
+{% include 'partials/session_nav.html' with step='live' %}
+
+<nav class="session-jumps" aria-label="In der Sitzung">
+<a href="#live-agenda">Tagesordnung</a><a href="#live-current">Aktueller TOP</a>
+{% if private %}<a href="#live-attendance">Anwesenheit und Beschlussfähigkeit</a>{% endif %}
+{% if can_claim or writer %}<a href="/static/offline.html?meeting={{ obj.pk }}">Offline-Schriftführung vorbereiten</a>{% endif %}
+</nav>
+{% if open_vote %}<p class="session-warning" role="status">Abstimmung offen. Ein TOP-Wechsel, eine Pause, das Sitzungsende oder Änderungen an Besetzung und Stimmrecht brechen sie ab. <a href="{% url 'votes' obj.pk %}">Zur Abstimmung</a></p>{% endif %}
+<p role="status" id="live-connection" data-version="{{ obj.version }}" data-status="{% url 'live_status' obj.pk %}">{% if writer %}Sie führen die Sitzung.{% else %}Ansicht ohne Sitzungshoheit.{% endif %}</p>{% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}
+</section>
+{% if can_claim or writer %}
+<section class="card">
+<h2>Sitzungshoheit</h2>{% if can_claim %}
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="claim"><input type="hidden" name="expected_version" value="{{ obj.version }}">
+<label>Grund bei Übernahme durch Vorsitz <input name="reason" maxlength="500"></label>
+<button class="primary">Schriftführung ausdrücklich übernehmen</button>
+</form>{% endif %}{% if writer %}<p>Sie führen die Sitzung. Speichern Sie Ihren Text vor dem Wechsel des TOPs.</p>
+<form id="live-heartbeat" data-url="{% url 'live_heartbeat' obj.pk %}">{% csrf_token %}<input type="hidden" name="epoch" value="{{ epoch }}">
+</form>{% endif %}
+</section>{% endif %}
+<div class="live-grid">
+<aside class="card" id="live-agenda" tabindex="-1">
+<h2>Tagesordnung</h2>{% for group in agenda_groups %}<h3>{{ group.title }}</h3>{% for item in group.items %}<p><a class="live-agenda-link" {% if obj.active_item_id == item.pk %}aria-current="step"{% endif %} href="{% url 'meeting_agenda_read' obj.pk item.pk %}">{{ item.display_label }} · {{ item.title }}</a></p>{% if writer %}
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="top"><input type="hidden" name="item_id" value="{{ item.pk }}">{% include 'live_fields.html' %}
+<button {% if obj.state != "live" or obj.paused or obj.active_item_id == item.pk %}disabled title="Nur während einer laufenden Sitzung verfügbar"{% endif %}>{% if obj.active_item_id == item.pk %}Aktueller TOP{% else %}TOP aufrufen{% endif %}</button>
+</form>{% endif %}{% endfor %}{% endfor %}
+</aside>
+<section class="card" id="live-current" tabindex="-1">
+<h2>{% if obj.active_item %}{{ active_label }} · {{ obj.active_item.title }}{% else %}Sitzungsablauf{% endif %}</h2>{% if private and obj.active_item %}<a class="ui-button" href="{% url 'votes' obj.pk %}"><span data-fa-icon="decisions" aria-hidden="true"></span>Abstimmungen öffnen</a>{% elif writer and obj.state == 'live' %}<p>Rufen Sie zuerst einen Tagesordnungspunkt auf.</p>{% endif %}{% if writer %}<div class="workspace-actions">
+<form method="post">{% csrf_token %}{% include 'live_fields.html' %}{% if obj.state == "invited" %}
+<button class="primary" name="kind" value="begin">Sitzung beginnen</button>{% elif obj.state == "live" %}{% if obj.paused %}
+<button class="primary" name="kind" value="resume">Sitzung fortsetzen</button>{% else %}
+<button name="kind" value="pause">Sitzung pausieren</button>{% endif %}
+<button name="kind" value="end" data-confirm-live-end="true">Sitzung endgültig beenden</button>{% endif %}
+</form></div>{% if obj.active_item %}
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="text"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}
+<label>Protokolltext (Markdown) <textarea name="markdown" rows="15" maxlength="100000">{{ note }}</textarea></label>
+<button class="primary">Protokollstand speichern</button>
+</form>
+<details {% if user.advanced_mode %}open{% endif %}><summary>Antrag erfassen</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="motion"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}
+<label>Antragsteller <input name="applicant" required maxlength="200"></label>
+<label>Art <select name="motion_kind"><option value="substantive">Sachantrag</option><option value="amendment">Änderungsantrag</option><option value="procedure">Geschäftsordnungsantrag</option></select></label>
+<label>Reihenfolge <input name="position" type="number" min="1" value="1"></label>
+<label>Wortlaut <textarea name="wording" required></textarea></label>
+<button>Antrag aufnehmen</button>
+</form>
+</details>{% endif %}{% endif %}{% for motion in motions %}<p>{{ motion.position }} · {{ motion.get_kind_display }} · {{ motion.applicant }}</p><p>{{ motion.wording|linebreaksbr }}</p>{% endfor %}
+</section>{% if private %}
+<aside class="card" id="live-attendance" tabindex="-1">
+<h2>Anwesenheit und Beschlussfähigkeit</h2><p>{{ quorum.present }} stimmberechtigt anwesend · Erforderlich {{ quorum.required|default:'manuelle Feststellung' }} · Berechnung {% if quorum.calculated == True %}erfüllt{% elif quorum.calculated == False %}nicht erfüllt{% else %}manuell{% endif %}</p>{% if quorum.ambiguous %}<p class="notice">Vertretung ungeklärt: {{ quorum.ambiguous }}. Stimmrecht vor Abstimmung feststellen.</p>{% endif %}<p>Die Berechnung ersetzt nicht die Feststellung des Vorsitzes.</p>{% if writer %}
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="roster">{% include 'live_fields.html' %}
+<button>Besetzung für den Sitzungstag vorbereiten</button>
+</form>{% if obj.active_item %}
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="quorum"><input type="hidden" name="item_id" value="{{ obj.active_item_id }}">{% include 'live_fields.html' %}
+<label>Feststellung des Vorsitzes <select name="confirmed"><option value="true">Beschlussfähig festgestellt</option><option value="false">Nicht beschlussfähig festgestellt</option></select></label>
+<label>Grund / Sondervoraussetzung <input name="reason" required maxlength="1000"></label>
+<button>Feststellung dokumentieren</button>
+</form>{% endif %}{% endif %}{% if people %}{% include 'partials/live_roster.html' %}{% else %}<p>Keine Teilnehmerliste in dieser Ansicht.</p>{% endif %}
+</aside>{% endif %}</div>{% if private %}
+<details {% if user.advanced_mode %}open{% endif %}><summary>Sitzungsjournal · letzte 100 Ereignisse</summary>
+<section class="card">{% for event in events %}<div>Stand {{ event.version }} · {{ event.occurred_at }} · {{ event.kind }} · {{ event.actor.get_full_name|default:event.actor.email }}
+<details><summary>Eintrag anzeigen</summary><pre>{{ event.payload }}</pre>
+</details></div>{% endfor %}
+</section>
+</details>{% endif %}
+<script src="{% static 'live.js' %}" defer></script>{% endblock %}

@@ -1,4 +1,6 @@
 import uuid
+from django.conf import settings
+from .agenda_numbering import agenda_numbers
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.shortcuts import get_object_or_404,render,redirect
@@ -33,10 +35,23 @@ def workspace(request,meeting_id):
     from .models import MeetingLease
     from django.utils import timezone
     lease=MeetingLease.objects.filter(meeting=obj,holder=request.user,device=device(request),context_id=context.pk,expires_at__gt=timezone.now()).first()
-    writer=bool(lease and meeting_access(context,'live',obj))
+    local_live = obj.leading_server == settings.SERVER_ROLE and obj.state == 'live'
+    writer = bool(local_live and lease and meeting_access(context, 'live', obj))
+    labels = agenda_numbers(obj.items.filter(removed=False).values('id', 'position', 'public'))
     votes=list(obj.votes.select_related('item').order_by('-created_at'))
     for vote in votes:
-        vote.may_cast=bool(vote.state=='open' and vote.mode=='named' and voting.eligible(context,vote) and not vote.ballots.filter(participant__user=request.user).exists())
+        vote.top_label = labels.get(str(vote.item_id), {}).get('display_label', 'TOP')
+        vote.cast_recorded = vote.mode == 'named' and vote.ballots.filter(participant__user=request.user).exists()
+        vote.may_cast = bool(local_live and not obj.paused and vote.state == 'open'
+                             and vote.mode == 'named' and not vote.cast_recorded and voting.eligible(context, vote))
+        vote.ui_state = {'open': 'Offen', 'closed': 'Ausgezählt', 'confirmed': 'Festgestellt',
+                         'aborted': 'Abgebrochen'}.get(vote.state, 'Status prüfen')
+        vote.ui_rule = {'majority_cast': 'Mehrheit Ja/Nein', 'majority_present': 'Mehrheit der Anwesenden',
+                        'two_thirds_statutory': 'Zwei Drittel der gesetzlichen Mitgliederzahl',
+                        'unanimous': 'Einstimmigkeit', 'election': 'Wahl'}.get(vote.rule, vote.rule)
+        vote.tally = [(option, vote.result.get('counts', {}).get(option, 0)) for option in vote.options]
         vote.named_ballots=vote.ballots.select_related('participant').all() if vote.mode=='named' and vote.state in ('closed','confirmed') else []
         vote.count_fields=list(enumerate(vote.options));vote.ballot_count=vote.ballots.count()
-    return render(request,'votes.html',{'context':context,'obj':obj,'votes':votes,'writer':writer,'epoch':lease.epoch if lease else 0,'error':error,'request_id':uuid.uuid4()})
+    return render(request,'votes.html',{'context':context,'obj':obj,'votes':votes, 'writer':writer, 'private': True,
+        'can_open': writer and obj.active_item_id and not obj.paused and not any(v.state == 'open' for v in votes),
+        'active_label': labels.get(str(obj.active_item_id), {}).get('display_label', 'TOP'),'epoch':lease.epoch if lease else 0,'error':error,'request_id':uuid.uuid4()})

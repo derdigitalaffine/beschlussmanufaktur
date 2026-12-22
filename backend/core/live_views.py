@@ -64,7 +64,7 @@ def workspace(request,meeting_id):
         else:return redirect('live_workspace',meeting_id=obj.pk)
     obj.refresh_from_db()
     lease=MeetingLease.objects.filter(meeting=obj,holder=request.user,device=device(request),context_id=context.pk,expires_at__gt=timezone.now()).first()
-    writer=bool(lease and obj.leading_server==settings.SERVER_ROLE and meeting_access(context,'live',obj))
+    writer=bool(obj.state in ('invited', 'live') and lease and obj.leading_server==settings.SERVER_ROLE and meeting_access(context,'live',obj))
     private=meeting_access(context,'private',obj)
     if not private and obj.active_item and not obj.active_item.public:obj.active_item=None
     people=list(obj.roster.select_related('user','person','substitutes_for'))
@@ -81,7 +81,9 @@ def workspace(request,meeting_id):
     active_label=labels.get(str(obj.active_item_id), {}).get('display_label') or (display_label(obj.active_item) if obj.active_item_id else '')
     events=obj.events.order_by('-version')
     if not private:events=events.none()
-    return render(request,'live_workspace.html',{'context':context,'obj':obj,'agenda_groups':grouped_agenda(items),'active_label':active_label,'people':people,'writer':writer,'epoch':lease.epoch if lease else 0,'can_claim':obj.leading_server==settings.SERVER_ROLE and request.user.pk in (obj.chair_id,obj.scribe_id),'quorum':quorum(obj,obj.active_item) if private else {'present':'nicht freigegeben','required':None,'calculated':None},'note':pending_text if error and pending_text is not None else note.markdown if note else '', 'events':events[:100],'motions':Motion.objects.filter(item=obj.active_item).order_by('position') if private and obj.active_item_id else [],'error':error,'event_id':uuid.uuid4()})
+    return render(request,'live_workspace.html',{'context':context,'obj':obj,'agenda_groups':grouped_agenda(items),'active_label':active_label,'people':people,'writer':writer,'epoch':lease.epoch if lease else 0,'private': private,
+        'open_vote': private and obj.votes.filter(state='open').exists(),
+        'can_claim':not writer and obj.state in ('invited','live') and meeting_access(context,'live',obj) and obj.leading_server==settings.SERVER_ROLE and request.user.pk in (obj.chair_id,obj.scribe_id),'quorum':quorum(obj,obj.active_item) if private else {'present':'nicht freigegeben','required':None,'calculated':None},'note':pending_text if error and pending_text is not None else note.markdown if note else '', 'events':events.select_related('actor')[:100],'motions':Motion.objects.filter(item=obj.active_item).order_by('position') if private and obj.active_item_id else [],'error':error,'event_id':uuid.uuid4()})
 
 @login_required
 @require_POST

@@ -1,0 +1,9 @@
+<section class="vote-result" aria-label="Auszählung">
+  <h3>{% if vote.state == 'confirmed' %}Festgestelltes Ergebnis{% else %}Auszählung · Feststellung ausstehend{% endif %}</h3>
+  <dl>
+    {% for option, count in vote.tally %}<div><dt>{{ option }}</dt><dd>{{ count }}</dd></div>{% endfor %}
+    <div><dt>Ungültig</dt><dd>{{ vote.result.invalid }}</dd></div>
+    <div><dt>Nicht abgegeben</dt><dd>{{ vote.result.missing }}</dd></div>
+  </dl>
+  <p>{% if vote.rule == 'election' %}Wahl · Feststellung durch den Vorsitz maßgeblich{% else %}{{ vote.result.required }} Ja-Stimmen erforderlich · {% if vote.result.outcome == 'accepted' %}Mehrheit erreicht{% elif vote.result.outcome == 'rejected' %}Mehrheit nicht erreicht{% else %}Ausgang offen{% endif %}{% endif %}</p>
+</section>

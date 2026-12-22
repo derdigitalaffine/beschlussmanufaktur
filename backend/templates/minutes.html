@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Niederschrift{% if chosen %} · Archivfassung {{ chosen.version }}{% elif archive_unavailable %} · Archivfassung nicht verfügbar{% endif %} · {{ obj.title }} · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-minutes.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-minutes.css' %}"><link rel="stylesheet" href="{% static 'session-flow.css' %}">{% endblock %}
 {% block content %}
 <div class="workpage minutes-workflow">
   <header class="ui-header">
@@ -44,6 +44,9 @@
     {% if error %}<div role="alert" class="notice minutes-error" tabindex="-1"><strong>Änderung nicht übernommen.</strong> {{ error }} Vergleichen Sie die Fassung und Ihre Eingaben.</div>{% endif %}
   </header>
 
+  {% if not chosen and not archive_unavailable %}
+  {% include 'partials/session_nav.html' with step='minutes' private=True %}
+  {% endif %}
   {% if minutes and versions or minutes and not chosen and not archive_unavailable %}
   <nav class="minutes-jumps" aria-label="Abschnitte der Niederschrift">
     {% if not chosen and not archive_unavailable %}
@@ -79,7 +82,7 @@
   <section class="ui-empty">
     <h2>Noch keine Niederschrift angelegt</h2>
     <p>Der Entwurf kann nach Abschluss der Sitzung aus dem Sitzungsjournal erzeugt werden. Vorher bleiben die Ereignisse im Live-Sitzungsablauf maßgeblich.</p>
-    {% if editable and obj.state == 'finished' %}
+    {% if editable and obj.state == 'finished' and user.pk == obj.scribe_id %}
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="meeting_version" value="{{ obj.version }}">
@@ -99,18 +102,19 @@
       {% csrf_token %}
       <input type="hidden" name="version" value="{{ minutes.version }}">
       <label for="minutes-kind">Protokollart</label>
-      <select id="minutes-kind" name="kind">
+      {% if minutes.state != 'draft' %}<p class="ui-note">Geprüfter Text ist schreibgeschützt. Für Änderungen ist eine Rückgabe oder Berichtigung erforderlich.</p>{% endif %}
+      <select id="minutes-kind" name="kind" {% if minutes.state != 'draft' %}disabled{% endif %}>
         <option value="result" {% if shown.kind == 'result' %}selected{% endif %}>Ergebnisprotokoll</option>
         <option value="course" {% if shown.kind == 'course' %}selected{% endif %}>Verlaufsprotokoll</option>
         <option value="verbatim" {% if shown.kind == 'verbatim' %}selected{% endif %}>Wortprotokoll (manuell)</option>
       </select>
       <label for="minutes-textarea">Vollständige Niederschrift · Markdown</label>
-      <textarea id="minutes-textarea" name="markdown" rows="19" maxlength="200000">{{ shown.markdown }}</textarea>
+      <textarea id="minutes-textarea" name="markdown" rows="19" maxlength="200000" {% if minutes.state != 'draft' %}readonly{% endif %}>{{ shown.markdown }}</textarea>
       <details class="minutes-secondary" {% if user.advanced_mode %}open{% endif %}>
         <summary>Öffentliche Fassung gesondert bearbeiten</summary>
         <p class="ui-note">Vor jeder Veröffentlichung Namen, geschützte Inhalte, Anlagen und Metadaten prüfen. Dieser Text ersetzt nicht den internen Originalstand.</p>
         <label for="minutes-public-text">Öffentliche Fassung · Markdown</label>
-        <textarea id="minutes-public-text" name="public_markdown" rows="12" maxlength="200000">{{ shown.public_markdown }}</textarea>
+        <textarea id="minutes-public-text" name="public_markdown" rows="12" maxlength="200000" {% if minutes.state != 'draft' %}readonly{% endif %}>{{ shown.public_markdown }}</textarea>
       </details>
       <label for="minutes-reason">Änderungs-, Rückgabe- oder Veröffentlichungsgrund</label>
       <input id="minutes-reason" name="reason" maxlength="1000" placeholder="Grund für diesen Stand dokumentieren">
