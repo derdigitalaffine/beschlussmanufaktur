@@ -144,7 +144,7 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
             "title": "Geänderter öffentlicher TOP", "template": str(self.template.pk),
             "markdown": item.markdown, "public": "on",
         })
-        self.assertRedirects(response, reverse("meeting_detail", args=[self.meeting.pk]))
+        self.assertRedirects(response, reverse("meeting_detail", args=[self.meeting.pk]) + f"#agenda-top-{item.pk}")
         self.assertContains(self.client.get(read), "Geänderter öffentlicher TOP")
 
     def test_approved_attached_file_can_be_downloaded_from_the_top(self):
@@ -271,3 +271,39 @@ class AgendaReadingTests(AgendaReadingFixture, TestCase):
         self.assertFalse(reader.pages[-1].get("/Annots"))
         self.assertTrue(reader.pages[0].get("/Annots"))
         self.assertTrue(all("/Dest" in link.get_object() for link in reader.pages[0]["/Annots"]))
+
+class AgendaPlanningTests(MeetingFixture, TestCase):
+    def test_create_returns_to_new_top_and_ignores_forged_removal(self):
+        item = self.item()
+        self.meeting.refresh_from_db()
+        url = reverse('meeting_agenda_new', args=[self.meeting.pk])
+        page = self.client.get(url)
+        self.assertNotContains(page, 'Stammdaten speichern')
+        self.assertNotContains(page, 'name="removed"')
+        self.assertEqual(page.context['form']['position'].value(), item.position + 1)
+        result = self.client.post(url, {
+            'title': 'Beratung', 'position': 2, 'public': 'on',
+            'expected_version': self.meeting.version, 'removed': 'on',
+        })
+        saved = self.meeting.items.get(title='Beratung')
+        self.assertFalse(saved.removed)
+        self.assertRedirects(result, reverse('meeting_detail', args=[self.meeting.pk]) + f'#agenda-top-{saved.pk}')
+
+    def test_invitation_switches_to_amendment_and_member_has_no_edit_action(self):
+        item = self.item()
+        self.invite()
+        detail = reverse('meeting_detail', args=[self.meeting.pk])
+        edit = reverse('meeting_agenda_edit', args=[self.meeting.pk, item.pk])
+        change = reverse('meeting_amendment', args=[self.meeting.pk])
+        page = self.client.get(detail)
+        self.assertContains(page, change)
+        self.assertNotContains(page, f'href="{edit}"')
+        self.assertRedirects(self.client.get(edit), detail + '#tagesordnung')
+        self.client.force_login(self.member)
+        session = self.client.session
+        session['context_id'] = str(self.m.pk)
+        session.save()
+        page = self.client.get(detail)
+        self.assertNotContains(page, change)
+        self.assertNotContains(page, 'Kontrollierte Rückgabe')
+        self.assertEqual(self.client.post(edit, {'title': 'Unzulässig'}).status_code, 403)

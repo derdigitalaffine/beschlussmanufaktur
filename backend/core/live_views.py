@@ -32,7 +32,7 @@ def activation(request,meeting_id):
         try:activate(context,obj.pk,form.cleaned_data['expected_version'],form.cleaned_data['server'],{'quorum':form.cleaned_data['quorum'],'minimum':form.cleaned_data['minimum'],'confirmed':True,'offline_enabled':form.cleaned_data['offline_enabled']})
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:messages.success(request,'Führerschaft festgelegt. Bei externer Führung vor Beginn die erfolgreiche Übertragung prüfen.');return redirect('meeting_detail',meeting_id=obj.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Sitzungsführung aktivieren'})
+    return render(request,'meeting_task.html', {'form': form, 'obj': obj, 'title': 'Sitzungsführung aktivieren', 'submit': 'Sitzungsführung aktivieren'})
 
 def device(request):
     if not request.session.get('live_device'):request.session['live_device']=str(uuid.uuid4())

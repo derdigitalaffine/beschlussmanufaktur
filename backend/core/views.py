@@ -97,11 +97,20 @@ def sign_out(request):
 @login_required
 def dashboard(request):
     from .home_tasks import today_tasks
+    from .operators import require_operator
+    from django.core.exceptions import PermissionDenied
+
+    try:
+        require_operator(request)
+    except PermissionDenied:
+        can_request_emergency = False
+    else:
+        can_request_emergency = True
 
     contexts = available_contexts(request.user)
     context = active_context(request)
     return render(request, "dashboard.html", {
-        "contexts": contexts, "context": context,
+        "contexts": contexts, "context": context, "can_request_emergency": can_request_emergency,
         "internal": settings.SERVER_ROLE == "internal",
         "can_manage": settings.SERVER_ROLE == "internal" and may_manage_organization(context),
         **today_tasks(context, request.user),

@@ -186,3 +186,31 @@ body #inhalt .bm-auth-card .bm-auth-progress-step {
   body #inhalt .bm-workbench-breadcrumbs {flex-wrap:wrap}
   body .topbar .brand {max-width:100%;flex-wrap:wrap}
 }
+
+/* Common controls across role-specific pages, including long labels. */
+body.bm-private-ui #inhalt .bm-workbench-index-scroll {scrollbar-color:#7795ad #e5eef5;scroll-padding-inline:1rem}
+body.bm-private-ui #inhalt .bm-index-link.mantine-Anchor-root:hover {background:#fff;text-decoration:underline}
+body.bm-private-ui #inhalt .bm-workbench-index .bm-index-label {padding-inline:.65rem}
+body.bm-private-ui #inhalt .bm-workbench .bm-workbench-emblem {color:#003762;background:#e8f1f8}
+body.bm-private-ui #inhalt .bm-workbench .bm-workbench-emblem svg {font-size:1.15rem}
+body.bm-private-ui #inhalt .bm-workbench-banner-row {row-gap:1rem}
+body.bm-private-ui #inhalt :is(.ui-button,.ui-back,.agenda-tap,.workspace-actions a) {
+  display:inline-flex;align-items:center;gap:.5em;max-inline-size:100%;overflow-wrap:anywhere;
+}
+body.bm-private-ui #inhalt :is(.ui-back,.workspace-actions a) {min-height:44px;color:#003762}
+body.bm-private-ui #inhalt .workspace-actions a {padding:.6rem 1rem;border:1px solid #b5cbdc;border-radius:4px;background:white}
+body.bm-private-ui #inhalt .workspace-actions a:hover {background:#e8f1f8;text-decoration:underline}
+body.bm-private-ui #inhalt .ui-item-title {overflow-wrap:anywhere;line-height:1.35}
+body.bm-private-ui #inhalt .ui-item-title a {color:#003762}
+body.bm-private-ui #inhalt .ui-item-title a:hover {text-decoration:underline;text-underline-offset:.2em}
+body.bm-private-ui #inhalt .ui-item:focus-within {outline:2px solid #6993b4;outline-offset:2px}
+body.bm-private-ui #inhalt .notice {background:#e8f1f8;color:#003762;border-left:5px solid #005487;padding:1rem}
+body.bm-private-ui #inhalt .notice[data-level="success"] {background:#f0f7df;color:#334d00;border-color:#678700}
+body.bm-private-ui #inhalt .notice:is([data-level="error"],[data-level="warning"]) {background:#fff2e8;color:#76290b;border-color:#ad4114}
+body.bm-private-ui #inhalt .notice svg {margin-right:.5em}
+@media (max-width:780px) {
+  body.bm-private-ui #inhalt .bm-workbench .bm-workbench-context {flex:1 1 8rem}
+  body.bm-private-ui #inhalt .bm-workbench .bm-workbench-description {display:none}
+  body.bm-private-ui #inhalt .bm-workbench {margin-bottom:1rem}
+  body.bm-private-ui #inhalt .bm-workbench .bm-workbench-banner {padding:.8rem}
+}

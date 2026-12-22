@@ -123,7 +123,7 @@ function Workbench({ route, sections, links, actions }) {
             </ThemeIcon>
             <Stack gap={3} className="bm-workbench-context">
               <Breadcrumbs separator={icon(faChevronRight)} className="bm-workbench-breadcrumbs" aria-label="Seitenpfad">
-                <Anchor href="/" underline="never">Arbeitsplatz</Anchor>
+                {!["home", "dashboard"].includes(route) && <Anchor href="/" underline="never">Arbeitsplatz</Anchor>}
                 <Text span>{title}</Text>
               </Breadcrumbs>
               <Text size="sm" className="bm-workbench-description">{description}</Text>

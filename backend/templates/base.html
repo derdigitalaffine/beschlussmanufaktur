@@ -70,7 +70,7 @@
   {% endif %}
 </header>
 <main id="inhalt">
-  {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+  {% for message in messages %}<div class="notice" data-level="{{ message.level_tag }}" role="status">{% if message.level_tag == 'success' %}<span data-fa-icon="success" aria-hidden="true"></span>{% elif message.level_tag == 'error' %}<strong>Fehler · </strong>{% elif message.level_tag == 'warning' %}<strong>Hinweis · </strong>{% else %}<span data-fa-icon="info" aria-hidden="true"></span>{% endif %}{{ message }}</div>{% endfor %}
   {% if user.is_authenticated %}<div id="bm-workbench-root" aria-label="Arbeitsbereich und Seitennavigation"></div>{% endif %}
   {% block content %}{% endblock %}
 </main>

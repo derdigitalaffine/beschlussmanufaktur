@@ -55,7 +55,7 @@ class MeetingDetailUITests(SimpleTestCase):
                 "context":self.context,"obj":obj,
                 "data":SimpleNamespace(items=[item, next_item]),
                 "agenda_groups":grouped_agenda([item,next_item]),
-                "can_plan":True,"can_invite":True,"can_chair":True,
+                "can_return":True,"can_plan":True,"can_invite":True,"can_chair":True,
                 "amendments":[],"deliveries":[],"memberships":[],
             }, request=request)
         for marker in (
