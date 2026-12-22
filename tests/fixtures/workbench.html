@@ -5,6 +5,7 @@
  content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>RIS-Arbeitsoberfläche – Integration</title>
 <link rel="stylesheet" href="/backend/static/app.css">
+<link rel="stylesheet" href="/backend/static/brand-custom.css">
 <link rel="stylesheet" href="/backend/static/ux-system.css">
 <link rel="stylesheet" href="/backend/static/ux-polish.css">
 <link rel="stylesheet" href="/backend/static/ux-workbench.css">
@@ -15,14 +16,30 @@
 <body class="bm-private-ui" data-bm-route="template_detail">
 <a class="skip-link" href="#inhalt">Direkt zum Inhalt</a>
 <header class="topbar">
- <div class="topbar-main"><a class="brand" href="/"><span class="brand-mark">B</span>Beschlussmanufaktur</a>
- <div class="header-context"><strong>Beispielgemeinde</strong><span>Sitzungsdienst</span></div></div>
+ <div class="topbar-main"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">B</span><span>Beschlussmanufaktur<small>Gremienarbeit. Gemeinsam gestaltet.</small></span></a>
+ <div class="header-context" aria-label="Arbeitskontext">
+  <span class="eyebrow">Aktiver Arbeitskontext</span><strong>Verbandsgemeinde Rheinauen und Gemeindeverwaltungsverband Musterstadt</strong>
+  <span>Sitzungsdienst · <a href="/#arbeitskontext">Wechseln</a></span>
+ </div>
+ <div class="account-actions">
+  <a href="/sicherheit/"><span class="nav-glyph" data-fa-icon="security" aria-hidden="true"></span>Anmeldesicherheit</a>
+  <form method="post" action="/abmelden/">
+   <input type="hidden" name="csrfmiddlewaretoken" value="test-csrf">
+   <button class="quiet" type="submit"><span class="nav-glyph" data-fa-icon="logout" aria-hidden="true"></span> Abmelden</button>
+  </form>
+ </div></div>
  <div class="workspace-toolbar">
   <nav class="global-nav" aria-label="Hauptnavigation">
   <a href="/"><span class="nav-glyph" data-fa-icon="home"></span>Heute</a>
   <a href="/vorlagen/" aria-current="location">Vorlagen &amp; Vorgänge</a>
   <a href="/sitzungen/">Sitzungen</a>
+  <a href="/mein-bereich/"><span class="nav-glyph" data-fa-icon="desk" aria-hidden="true"></span>Mein Arbeitsbereich</a>
   </nav>
+  <form class="global-search" role="search" method="get" action="/tests/fixtures/workbench.html">
+    <label class="visually-hidden" for="global-search">Sitzungen und Vorlagen im Arbeitskontext suchen</label>
+    <input id="global-search" type="search" name="q" placeholder="Sitzungen und Vorlagen suchen" maxlength="100">
+    <button type="submit">Suchen</button>
+  </form>
  </div>
 </header>
 <main id="inhalt">

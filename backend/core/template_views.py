@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404,JsonResponse,FileResponse
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
@@ -56,19 +57,37 @@ def index(request):
     query=request.GET.get('q','')[:100].strip()
     requested_state=request.GET.get('state','')[:30]
     state=requested_state if requested_state in TEMPLATE_LIST_STATES else ''
-    candidates=Template.objects.select_related('kind','organization','author','unit').filter(organization=context.organization,subject__icontains=query)[:500]
+    lookup = (
+        Q(subject__icontains=query) | Q(number__icontains=query) | Q(reference__icontains=query)
+    ) if query else Q()
+    candidates = Template.objects.select_related('kind','organization','author','unit').filter(
+        lookup, organization=context.organization,
+    )[:500]
     accessible=[obj for obj in candidates if template_access(context,'read',obj)]
     counts={key:0 for key in TEMPLATE_LIST_STATES}
     for obj in accessible:
         if obj.state in counts:counts[obj.state]+=1
         obj.ui_status,obj.ui_tone=TEMPLATE_LIST_STATES.get(obj.state,('Anderer Bearbeitungsstand','neutral'))
     objects=[obj for obj in accessible if not state or obj.state==state]
-    state_filters=[{'value':key,'label':label,'count':counts[key]} for key,(label,_) in TEMPLATE_LIST_STATES.items()]
+    base_url = reverse('templates')
+
+    def status_url(key):
+        params = {'state': key} if key else {}
+        if query:
+            params['q'] = query
+        return base_url + ('?' + urlencode(params) if params else '') + '#template-results'
+
+    state_filters = [
+        {'value': key, 'label': label, 'count': counts[key], 'url': status_url(key)}
+        for key, (label, _) in TEMPLATE_LIST_STATES.items()
+    ]
     return render(request,'templates_list.html',{
         'context':context,'objects':objects,'query':query,'state':state,
+        'state_label':TEMPLATE_LIST_STATES[state][0] if state else '',
         'state_filters':state_filters,'accessible_count':len(accessible),
+        'all_states_url':status_url(''),
         'can_create':context.role in ('author','clerk'),
-        'review_focus_url':reverse('templates')+'?'+urlencode({'state':'review',**({'q':query} if query else {})}),
+        'review_focus_url':status_url('review'),
         'notifications':Notification.objects.filter(user=request.user,read_at__isnull=True).order_by('-created_at')[:20],
     })
 
@@ -115,8 +134,15 @@ def detail(request,template_id):
     obj=get_object_or_404(Template.objects.select_related('kind','organization','author','unit'),pk=template_id)
     if not template_access(context,'read',obj):raise PermissionDenied
     from .workflow import step_access
-    steps=list(obj.review_steps.filter(version=obj.version).select_related('template','decided_by','assigned__user'))
-    for step in steps:step.can_decide=step_access(context,step)
+    steps = list(obj.review_steps.filter(version=obj.version)
+                 .select_related('template', 'decided_by', 'assigned__user').order_by('group', 'pk'))
+    first_pending_group = next((step.group for step in steps if step.state == 'pending'), None)
+    for step in steps:
+        pending = obj.state == 'review' and step.state == 'pending'
+        step.waiting_for_previous_group = pending and step.group != first_pending_group
+        # The POST still rechecks the group under a lock. Here, avoid offering
+        # a later step that the current state cannot accept.
+        step.can_decide = pending and not step.waiting_for_previous_group and step_access(context, step)
     from .member_views import remember
     remember(context,'template',obj.pk)
     obj.ui_status,obj.ui_tone=TEMPLATE_LIST_STATES.get(obj.state,('Weiterer Bearbeitungsstand','neutral'))
@@ -145,8 +171,28 @@ def compare(request,template_id,version):
     context=active_context(request);obj=get_object_or_404(Template,pk=template_id)
     if not template_access(context,'read',obj):raise PermissionDenied
     older=get_object_or_404(TemplateVersion,template=obj,version=version)
-    diff='\n'.join(difflib.unified_diff(older.snapshot['markdown'].splitlines(),obj.markdown.splitlines(),fromfile=f'Version {version}',tofile=f'Version {obj.version}',lineterm=''))
-    return render(request,'template_compare.html',{'context':context,'obj':obj,'older':older,'diff':diff})
+    snapshot = older.snapshot if isinstance(older.snapshot, dict) else {}
+    archived_text = snapshot.get('markdown')
+    text_available = isinstance(archived_text, str)
+    diff = '\n'.join(difflib.unified_diff(
+        archived_text.splitlines(), obj.markdown.splitlines(),
+        fromfile=f'Fassung {older.version}', tofile=f'Fassung {obj.version}', lineterm='',
+    )) if text_available else ''
+    metadata_changes = []
+    missing_metadata = []
+    for field, label in (('subject', 'Betreff'), ('reference', 'Aktenzeichen')):
+        before = snapshot.get(field)
+        after = getattr(obj, field)
+        if not isinstance(before, str):
+            missing_metadata.append(label)
+        elif before != after:
+            metadata_changes.append({'label': label, 'before': before, 'after': after})
+    return render(request, 'template_compare.html', {
+        'context': context, 'obj': obj, 'older': older, 'diff': diff,
+        'text_available': text_available, 'metadata_changes': metadata_changes,
+        'missing_metadata': missing_metadata,
+    })
+
 
 @login_required
 @require_POST

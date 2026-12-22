@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -68,16 +69,64 @@ class UsersWorkspaceUITests(SimpleTestCase):
         self.assertIn('name="email"', html)
         self.assertIn('name="role"', html)
 
-    def test_invalid_invitation_shows_errors_and_preserves_input(self):
+    def test_role_and_invitation_links_identify_their_target(self):
+        person = SimpleNamespace(first_name="Alex", last_name="Beispiel", email="alex@example.invalid")
+        other = SimpleNamespace(first_name="Alex", last_name="Beispiel", email="other@example.invalid")
+        now = timezone.now()
+        memberships = [
+            SimpleNamespace(pk=uuid4(), user=user, get_role_display=lambda: "Sachbearbeitung",
+                            access_state="Aktiv", starts_at=now, ends_at=None, revoked_at=None)
+            for user in (person, other)
+        ]
+        invitation = SimpleNamespace(
+            pk=uuid4(), email="pat@example.invalid", get_role_display=lambda: "Prüfung",
+            delivery_state="Offen", expires_at=now + timedelta(days=3),
+            accepted_at=None, revoked_at=None,
+        )
+        html = self.render_users(memberships, [invitation])
+        for member in memberships:
+            self.assertRegex(
+                html, rf'href="[^"]*{member.pk}/"\s+aria-label="Rolle bearbeiten: Sachbearbeitung für {re.escape(member.user.email)},',
+            )
+            self.assertRegex(
+                html, rf'href="[^"]*{member.pk}/entziehen/"\s+aria-label="Zugriff entziehen: Sachbearbeitung für {re.escape(member.user.email)},',
+            )
+        self.assertRegex(
+            html, rf'href="[^"]*{invitation.pk}/zurueckziehen/"\s+aria-label="Einladung zurückziehen: Prüfung für pat@example\.invalid,',
+        )
+
+    def test_invalid_invitation_shows_linked_errors_and_preserves_input(self):
+        day = timezone.localdate() + timedelta(days=10)
         form = InvitationForm(data={
-            "email": "unzulässig", "role": "author", "starts_at": "", "ends_at": "",
+            "email": "unzulässig", "role": "author",
+            "starts_at": f"{day}T10:00", "ends_at": f"{day}T09:00",
         })
         self.assertFalse(form.is_valid())
         html = self.render_users(form=form)
-        self.assertIn("Einladung nicht versendet", html)
-        self.assertIn('role="alert"', html)
+        self.assertLess(html.index("Einladung nicht versendet"), html.index('class="users-layout"'))
+        self.assertEqual(html.count('role="alert"'), 1)
+        self.assertNotIn('id="mantine-invitation"', html)
+        self.assertIn('id="invitation-fallback"', html)
+        for field in ("email", "ends_at"):
+            self.assertIn(f'href="#id_{field}"', html)
+            self.assertIn(f'aria-describedby="id_{field}_error"', html)
+            self.assertEqual(html.count(f'id="id_{field}_error"'), 1)
         self.assertIn("unzulässig", html)
+        self.assertIn('value="author" selected', html)
+        self.assertIn(f'value="{day}T10:00"', html)
+        self.assertIn(f'value="{day}T09:00"', html)
         self.assertIn("Nach Name oder E-Mail suchen", html)
+
+    def test_non_field_invitation_failure_keeps_native_form_and_action(self):
+        form = InvitationForm(data={"email": "einladung@example.invalid", "role": "author"})
+        self.assertTrue(form.is_valid())
+        form.add_error(None, "Versand gerade nicht verfügbar.")
+        html = self.render_users(form=form)
+        self.assertIn("Versand gerade nicht verfügbar.", html)
+        self.assertIn('href="#person-einladen">Zurück zum Einladungsformular', html)
+        self.assertIn("einladung@example.invalid", html)
+        self.assertNotIn('id="mantine-invitation"', html)
+        self.assertIn('id="mantine-invitation"', self.render_users())
 
     def test_empty_state_explains_access_after_acceptance(self):
         html = self.render_users()

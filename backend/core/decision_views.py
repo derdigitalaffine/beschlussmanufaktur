@@ -2,6 +2,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied,ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404,render,redirect
@@ -53,16 +54,36 @@ DECISION_LIST_STATES = {
 }
 
 
+def _list_filters(params):
+    query = params.get('q', '')[:100].strip()
+    state = params.get('state', '')[:30]
+    focus = params.get('focus', '')[:30]
+    return (query, state if state in DECISION_LIST_STATES else '',
+            focus if focus in ('overdue', 'mine') else '')
+
+
+def _navigation_params(filters, page):
+    params = {name: value for name, value in zip(('q', 'state', 'focus'), filters) if value}
+    if page:
+        params['page'] = page
+    return params
+
+
+def _detail_list_params(query):
+    if query.get('from_list') != '1':
+        return {}
+    page = query.get('page', '')
+    # The list clamps stale page numbers after the current visibility filters.
+    page_number = int(page) if 1 <= len(page) <= 6 and page.isascii() and page.isdigit() else 0
+    return _navigation_params(_list_filters(query), page_number if page_number > 1 else None)
+
+
 @login_required
 @require_http_methods(['GET'])
 def index(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    query=request.GET.get('q','')[:100].strip()
-    requested_state=request.GET.get('state','')[:30]
-    state=requested_state if requested_state in DECISION_LIST_STATES else ''
-    requested_focus=request.GET.get('focus','')[:30]
-    focus=requested_focus if requested_focus in ('overdue','mine') else ''
+    query, state, focus = _list_filters(request.GET)
     # Erst Rechte und Arbeitskontext, danach Filter, Kennzahlen und Sortierung.
     accessible=[d for d in Decision.objects.select_related('vote__meeting','vote__item','responsible').filter(
         vote__meeting__organization=context.organization
@@ -73,13 +94,20 @@ def index(request):
         obj.overdue=bool(obj.due_on and obj.due_on<today and obj.status not in ('closed','not_required'))
         if obj.status in counts:counts[obj.status]+=1
         obj.ui_status,obj.ui_tone=DECISION_LIST_STATES.get(obj.status,('Weiterer Bearbeitungsstand','neutral'))
-    overdue_count=sum(obj.overdue for obj in accessible)
-    mine_count=sum(obj.responsible_id==request.user.pk for obj in accessible)
-    rows=[obj for obj in accessible if
+    # Both shortcuts replace the current focus, but keep search and status.
+    # Derive their counts and the list from the same authorized base matches.
+    needle=query.casefold()
+    matches=[obj for obj in accessible if
         (not state or obj.status==state) and
-        (not focus or (focus=='overdue' and obj.overdue) or (focus=='mine' and obj.responsible_id==request.user.pk)) and
-        query.casefold() in (obj.wording+' '+obj.vote.item.title+' '+obj.vote.meeting.title).casefold()
+        needle in (obj.wording+' '+obj.vote.item.title+' '+obj.vote.meeting.title).casefold()
     ]
+    def matches_focus(obj,target):
+        return not target or (target=='overdue' and obj.overdue) or (
+            target=='mine' and obj.responsible_id==request.user.pk
+        )
+    overdue_count=sum(matches_focus(obj,'overdue') for obj in matches)
+    mine_count=sum(matches_focus(obj,'mine') for obj in matches)
+    rows=[obj for obj in matches if matches_focus(obj,focus)]
     rows.sort(key=lambda obj: (
         not obj.overdue,
         obj.status in ('closed','not_required'),
@@ -87,18 +115,33 @@ def index(request):
         str(obj.pk),
     ))
     state_filters=[{'value':key,'label':label,'count':counts[key]} for key,(label,_) in DECISION_LIST_STATES.items()]
-    # The dashboard shortcuts refine the current result instead of silently
-    # discarding the user's search and status selection.
+    page = Paginator(rows, 25).get_page(request.GET.get('page'))
+    route = reverse('decisions')
+    retained = {}
+    if query:
+        retained['q'] = query
+    if state:
+        retained['state'] = state
+
     def focus_url(target):
-        params={'focus':target}
-        if query:params['q']=query
-        if state:params['state']=state
-        return reverse('decisions')+'?'+urlencode(params)
+        # A new filter starts on the first page.
+        return route + '?' + urlencode({'focus': target, **retained})
+
+    def page_url(number):
+        params = {**retained, 'page': number}
+        if focus:
+            params['focus'] = focus
+        return route + '?' + urlencode(params)
+
+    detail_params = _navigation_params((query, state, focus), page.number if page.number > 1 else None)
     return render(request,'decisions.html',{
-        'context':context,'objects':rows,'query':query,'state':state,'focus':focus,
+        'context':context,'objects':page,'page':page,'query':query,'state':state,'focus':focus,
+        'detail_suffix': '?' + urlencode({'from_list': '1', **detail_params}) if detail_params else '',
         'state_filters':state_filters,'accessible_count':len(accessible),
         'overdue_count':overdue_count,'mine_count':mine_count,
         'overdue_focus_url':focus_url('overdue'),'mine_focus_url':focus_url('mine'),
+        'previous_page_url': page_url(page.previous_page_number()) if page.has_previous() else '',
+        'next_page_url': page_url(page.next_page_number()) if page.has_next() else '',
         'active_count':len(accessible)-counts['closed']-counts['not_required'],
     })
 
@@ -107,8 +150,14 @@ def index(request):
 def detail(request,decision_id):
     obj=get_object_or_404(Decision.objects.select_related('vote__meeting','responsible'),pk=decision_id);context=active_context(request)
     if not access(context,obj):raise PermissionDenied
-    error=None;pending=None
+    list_params = _detail_list_params(request.GET)
+    return_url = reverse('decisions')
+    if list_params:
+        return_url += '?' + urlencode(list_params) + '#decisions-title'
+    error=None;pending='';failed_action=None
     if request.method=='POST':
+        action=request.POST.get('action')
+        pending=request.POST.get('progress','')
         try:
             responsible=None
             if request.POST.get('responsible'):responsible=get_object_or_404(Membership,pk=request.POST['responsible'],organization=obj.vote.meeting.organization).user
@@ -116,21 +165,39 @@ def detail(request,decision_id):
             if request.POST.get('due_on'):
                 from datetime import date
                 due_on=date.fromisoformat(request.POST['due_on'])
-            pending=request.POST.get('progress','');update(context,obj.pk,int(request.POST.get('version',0)),request.POST.get('action'),pending,responsible,due_on)
-        except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Frist und Fassung prüfen.'
-        else:return redirect('decision',decision_id=obj.pk)
+            update(context,obj.pk,int(request.POST.get('version',0)),action,pending,responsible,due_on)
+        except (ValidationError,ValueError) as e:
+            error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Frist und Fassung prüfen.'
+            failed_action=action
+        else:
+            if list_params:
+                return redirect(reverse('decision', args=[obj.pk]) + '?' + urlencode({'from_list': '1', **list_params}))
+            return redirect('decision',decision_id=obj.pk)
     manager=meeting_access(context,'protocol',obj.vote.meeting)
     assigned=context.user_id==obj.responsible_id
     can_progress=bool((manager or assigned) and obj.status not in ('closed','not_required'))
+    can_close=manager and obj.status=='reported'
+    can_not_required=manager and obj.status not in ('closed','not_required')
+    can_reopen=manager and obj.status in ('closed','not_required')
+    editable_actions={
+        'progress':can_progress,'complete':can_progress,'close':can_close,
+        'not_required':can_not_required,'reopen':can_reopen,
+    }
+    # Keep a rejected note in the submitted action only. In particular a
+    # failed closure must never become the reason for an unrelated transition.
+    recovery_action=failed_action if editable_actions.get(failed_action) else None
+    note_actions=('progress','complete','close','not_required','reopen')
     obj.overdue=bool(obj.due_on and obj.due_on<timezone.localdate() and obj.status not in ('closed','not_required'))
     obj.ui_status,obj.ui_tone=DECISION_LIST_STATES.get(obj.status,('Weiterer Bearbeitungsstand','neutral'))
     return render(request,'decision.html',{
         'context':context,'obj':obj,'manager':manager,
-        'can_progress':can_progress,'can_close':manager and obj.status=='reported',
-        'can_not_required':manager and obj.status not in ('closed','not_required'),
-        'can_reopen':manager and obj.status in ('closed','not_required'),
+        'return_url':return_url,'return_with_filters':bool(list_params),
+        'can_progress':can_progress,'can_close':can_close,
+        'can_not_required':can_not_required,'can_reopen':can_reopen,
         'memberships':Membership.objects.filter(organization=obj.vote.meeting.organization,role__in=['author','reviewer','clerk']),
         'updates':obj.updates.select_related('actor').order_by('-created_at'),
-        'error':error,'progress':pending if error else obj.progress,
-        'reason_value':pending if error else '',
+        'error':error,'recovery_action':recovery_action,
+        'progress':pending if recovery_action in ('progress','complete') else obj.progress,
+        'reason_value':pending if recovery_action in ('close','not_required','reopen') else '',
+        'unavailable_draft':pending if failed_action in note_actions and not recovery_action else '',
     })

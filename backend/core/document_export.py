@@ -12,6 +12,7 @@ from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableSty
 from reportlab.lib.pagesizes import A4
 from docx import Document
 from .templates_service import render_markdown
+from .pdf_presentation import document_canvas
 
 class Blocks(HTMLParser):
     def __init__(self):super().__init__();self.blocks=[];self.text='';self.tag='p';self.rows=None;self.row=None;self.cell=None
@@ -36,12 +37,32 @@ class Blocks(HTMLParser):
 def blocks(markdown):
     parser=Blocks();parser.feed(render_markdown(markdown));parser.flush();return parser.blocks
 
-def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id=None):
+class _NavigationHeading(Paragraph):
+    """Expose the same destination as both inline link and PDF bookmark."""
+
+    navigation = None
+
+    def split(self, availWidth, availHeight):
+        fragments = super().split(availWidth, availHeight)
+        if fragments:
+            # The inline anchor and outline entry belong to the first fragment.
+            fragments[0].navigation = self.navigation
+        return fragments
+
+    def draw(self):
+        super().draw()
+        if self.navigation:
+            self.canv.addOutlineEntry(*self.navigation)
+
+
+def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id=None, *, pdf_parts=None, suppress_body_title=False, number_pages=True):
     from .models import PortalConfiguration
     brand=PortalConfiguration.objects.filter(organization_id=organization_id).first() if organization_id else None
     brand_name=brand.title if brand else 'Beschlussmanufaktur'
     brand_color=brand.color if brand and re.fullmatch(r'#[0-9a-fA-F]{6}',brand.color) else '#245846'
-    parts=blocks(markdown)
+    parts=blocks(markdown) if pdf_parts is None else pdf_parts
+    if suppress_body_title and parts and parts[0] == ('h1', title):
+        parts = parts[1:]
     if format=='docx':
         doc=Document()
         from docx.shared import RGBColor
@@ -96,7 +117,28 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
     if subtitle:elements.append(Paragraph(escape(subtitle),styles['BMSubtitle']))
     elements.append(Spacer(1,13))
     usable=A4[0]-100
+    navigation_labels = {text[0]: text[1] for tag, text in parts if tag == "internal_link"}
+    # Explicit packet destinations already own their outline. A standalone
+    # export reuses visible Markdown headings without inventing sections.
+    outline_levels = []
+    section_number = 0
     for tag,text in parts:
+        if tag in ("internal_link", "internal_heading", "internal_subheading"):
+            key, label = text
+            # This path accepts application-generated destinations only;
+            # imported Markdown still has all link markup stripped by Blocks.
+            if not re.fullmatch(r"bm-(?:agenda-1|(?:top|paper)-[1-9][0-9]*)", key):
+                raise ValueError("Ungültiges internes Sprungziel.")
+            if tag == "internal_link":
+                content = f'<link href="#{key}" color="#003762"><u>{escape(label)}</u></link>'
+                elements.append(Paragraph(content, styles["BMBody"]))
+            else:
+                content = f'<a name="{key}"/>{escape(label)}'
+                style = styles["BMH2" if tag == "internal_heading" else "BMH3"]
+                heading = _NavigationHeading(content, style)
+                heading.navigation = (navigation_labels.get(key, label), key)
+                elements.append(heading)
+            continue
         if tag=='table':
             if not text:continue
             cols=max(len(row) for row in text)
@@ -108,8 +150,12 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             rows=[]
             for index,row in enumerate(text):
                 style=styles['BMTableHead'] if index==0 else styles['BMTableCell']
-                rows.append([Paragraph(escape(cell),style) for cell in row]+['']*(cols-len(row)))
-            table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT')
+                # Preserve explicit cell line breaks without interpreting cell text as markup.
+                cells = [Paragraph(escape(cell).replace("\n", "<br/>"), style) for cell in row]
+                rows.append(cells + [''] * (cols - len(row)))
+            # Prefer whole rows, but allow a single oversized row to continue
+            # on later pages with the same column headings.
+            table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT',splitInRow=1)
             table.setStyle(TableStyle([
                 ('BACKGROUND',(0,0),(-1,0),pale),
                 ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,HexColor('#F8FAFB')]),
@@ -127,7 +173,20 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             else:
                 content=escape(text)
             content=content.replace('\n','<br/>')
-            elements.append(Paragraph(content,style))
+            if pdf_parts is None and tag in ("h1", "h2", "h3", "h4"):
+                heading_level = int(tag[1])
+                # PDF outlines cannot skip a nesting level. Follow the
+                # nearest preceding shallower heading, without blank parents.
+                while outline_levels and outline_levels[-1] >= heading_level:
+                    outline_levels.pop()
+                section_number += 1
+                key = f"bm-section-{section_number}"
+                heading = _NavigationHeading(f'<a name="{key}"/>{content}', style)
+                heading.navigation = (" ".join(text.split()), key, len(outline_levels))
+                outline_levels.append(heading_level)
+                elements.append(heading)
+            else:
+                elements.append(Paragraph(content,style))
     if metadata:
         elements.extend([Spacer(1,16),HRFlowable(width='100%',thickness=.6,color=rule,spaceAfter=12),
             Paragraph('Anlagen / Stand',styles['BMH2'])])
@@ -148,9 +207,10 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             footer_name=footer_name[:-1]
         if footer_name!=brand_name:footer_name=footer_name.rstrip()+'…'
         canvas.drawString(50,34,footer_name)
-        canvas.drawRightString(width-50,34,f'Seite {doc.page}')
+        if number_pages:
+            canvas.drawRightString(width-50,34,f'Seite {doc.page}')
         canvas.restoreState()
     SimpleDocTemplate(buffer,pagesize=A4,leftMargin=50,rightMargin=50,
         topMargin=54,bottomMargin=66,title=title,author=brand_name,
-        pageCompression=1).build(elements,onFirstPage=furniture,onLaterPages=furniture)
+        pageCompression=1).build(elements,onFirstPage=furniture,onLaterPages=furniture,canvasmaker=document_canvas)
     return buffer.getvalue(),'application/pdf'

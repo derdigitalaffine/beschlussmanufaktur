@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -7,15 +9,22 @@ from django.db import transaction
 from django.http import HttpResponse,Http404
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
+from django.utils.safestring import mark_safe
+from django.urls import reverse
+from django.db.models import Max
 from django.views.decorators.http import require_http_methods,require_POST
-from .models import Meeting,AgendaItem,MeetingInvitation,InvitationDelivery,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
+from . import meeting_focus
+from .agenda_numbering import agenda_numbers, grouped_agenda
+from .models import Meeting,AgendaItem,MeetingInvitation,MeetingAmendment,MeetingGuest,Membership,RegistryRecord,Template,AuditEvent,User
 from .permissions import active_context,available_contexts
-from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,paper_markdown
-from .templates_service import template_access
+from .meetings_service import meeting_access,lock_meeting,save_item,issue,approve_amendment,meeting_snapshot,invitation_letter,invitation_notice,agenda_item_snapshot,paper_markdown,personal_invitation_deliveries
+from .templates_service import template_access,render_markdown
 from .document_export import export
+from .invitation_letter import invitation_document
 
 class MeetingForm(forms.ModelForm):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
+    short_notice_min_hours=forms.IntegerField(label="Örtliche Mindestfrist bei Dringlichkeit (Stunden)", required=False, min_value=1, max_value=96, help_text="Nur bei örtlicher Vorgabe eintragen, z. B. 24 für den Verbandsgemeinderat Otterbach-Otterberg.")
     class Meta:
         model=Meeting
         fields=['committee','title','starts_at','ends_at','room','location','chair','scribe','statutory_count','invitation_days','proposal_deadline','release_deadline','public_notice','public_enabled']
@@ -30,13 +39,23 @@ class MeetingForm(forms.ModelForm):
         self.fields['scribe'].queryset=people.filter(memberships__organization=organization,memberships__role='clerk',memberships__revoked_at__isnull=True,is_active=True).distinct()
         self.fields['invitation_days'].max_value=60
         self.fields['statutory_count'].max_value=1000
+        self.initial.setdefault("short_notice_min_hours", self.instance.rules.get("short_notice_min_hours"))
+
+    def save(self, commit=True):
+        self.instance.rules = {**self.instance.rules}
+        minimum = self.cleaned_data["short_notice_min_hours"]
+        if minimum is None:
+            self.instance.rules.pop("short_notice_min_hours", None)
+        else:
+            self.instance.rules["short_notice_min_hours"] = minimum
+        return super().save(commit=commit)
 
 class AgendaForm(forms.ModelForm):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
     class Meta:
         model=AgendaItem
         fields=['position','parent','title','public_title','public','template','markdown','estimated_minutes','removed']
-        labels={'position':'Reihenfolge','parent':'Unterpunkt zu','title':'Interner / öffentlicher Betreff','public_title':'Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP','public':'Öffentlicher Teil','template':'Bereitgestellte Vorlage','markdown':'Weitere Sitzungsunterlage (Markdown)','estimated_minutes':'Geplante Minuten','removed':'Im Entwurf entfernen'}
+        labels={'position':'Reihenfolge innerhalb des Sitzungsteils','parent':'Unterpunkt zu','title':'Interner / öffentlicher Betreff','public_title':'Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP','public':'Öffentlicher Teil','template':'Bereitgestellte Vorlage','markdown':'Weitere Sitzungsunterlage (Markdown)','estimated_minutes':'Geplante Minuten','removed':'Im Entwurf entfernen'}
     def __init__(self,*args,meeting,context,**kwargs):
         super().__init__(*args,**kwargs);self.instance.meeting=meeting;self.instance.proposed_by=context.user
         self.fields['parent'].queryset=AgendaItem.objects.filter(meeting=meeting,removed=False).exclude(pk=self.instance.pk)
@@ -52,31 +71,50 @@ MEETING_LIST_STATES = {
 }
 
 
+def _meeting_list_filters(values):
+    query = values.get('q', '')[:100].strip()
+    state = values.get('state', '')[:30]
+    filters = {}
+    if query:
+        filters['q'] = query
+    if state in MEETING_LIST_STATES:
+        filters['state'] = state
+    return filters
+
+
 @login_required
 @require_http_methods(['GET'])
 def index(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    query=request.GET.get('q','')[:100].strip()
-    requested_state=request.GET.get('state','')[:30]
-    state=requested_state if requested_state in MEETING_LIST_STATES else ''
-    accessible=[m for m in Meeting.objects.filter(organization=context.organization).select_related('committee','chair','scribe') if meeting_access(context,'read',m)]
-    now=timezone.now()
+    list_filters = _meeting_list_filters(request.GET)
+    query, state = list_filters.get('q', ''), list_filters.get('state', '')
+    candidates = (Meeting.objects.filter(organization=context.organization)
+                  .select_related('committee', 'chair', 'scribe')
+                  .annotate(focus_priority=meeting_focus.priority()))
+    accessible = [m for m in candidates if meeting_access(context, 'read', m)]
     counts={key:0 for key in MEETING_LIST_STATES}
     for obj in accessible:
         if obj.state in counts:counts[obj.state]+=1
         obj.ui_status,obj.ui_tone=MEETING_LIST_STATES.get(obj.state,('Weiterer Stand','neutral'))
-    # Vergangene Termine bleiben auffindbar, künftige Sitzungen stehen zuerst.
-    accessible.sort(key=lambda obj: (0, obj.starts_at) if obj.starts_at >= now else (1, -obj.starts_at.timestamp()))
-    next_meeting=next((obj for obj in accessible if obj.starts_at>=now),None)
+        if obj.focus_priority == meeting_focus.LIVE and obj.paused:
+            obj.ui_status = "Sitzung läuft · pausiert"
+    # Same focus as Heute and Mein Arbeitsbereich; inactive rows stay searchable.
+    accessible.sort(key=lambda obj: (
+        obj.focus_priority,
+        -obj.starts_at.timestamp() if obj.focus_priority == meeting_focus.INACTIVE else obj.starts_at.timestamp(),
+    ))
+    next_meeting = next((obj for obj in accessible if obj.focus_priority < meeting_focus.INACTIVE), None)
     rows=[m for m in accessible if (not state or m.state==state) and
           query.casefold() in ' '.join((m.title or '', m.committee.name or '', m.location or '')).casefold()]
     return render(request,'meetings.html',{
         'context':context,'meetings':rows,'can_plan':settings.SERVER_ROLE=='internal' and context.role=='clerk',
+        'detail_filter_suffix': '?' + urlencode({'from_list': '1', **list_filters}) if list_filters else '',
         'query':query,'state':state,'state_filters':[
             {'value':key,'label':label,'count':counts[key]} for key,(label,_) in MEETING_LIST_STATES.items()
         ],'next_meeting':next_meeting,'accessible_count':len(accessible),
-        'upcoming_count':sum(obj.starts_at>=now for obj in accessible),
+        'next_meeting_is_live': bool(next_meeting and next_meeting.focus_priority == meeting_focus.LIVE),
+        'upcoming_count': sum(obj.focus_priority == meeting_focus.UPCOMING for obj in accessible),
     })
 
 @login_required
@@ -107,7 +145,10 @@ def detail(request,meeting_id):
     context=active_context(request);obj=get_object_or_404(Meeting,pk=meeting_id)
     if not meeting_access(context,'read',obj):raise PermissionDenied
     data=meeting_snapshot(obj,context)
-    deliveries=InvitationDelivery.objects.filter(invitation__meeting=obj,user=request.user).select_related('invitation').order_by('-invitation__revision')
+    groups=grouped_agenda(data['items'])
+    deliveries = personal_invitation_deliveries(context, request.user).filter(
+        invitation__meeting=obj,
+    ).select_related('invitation').order_by('-invitation__revision')
     from .member_views import remember
     remember(context,'meeting',obj.pk)
     obj.ui_status,obj.ui_tone=MEETING_LIST_STATES.get(obj.state,('Weiterer Sitzungsstand','neutral'))
@@ -115,11 +156,67 @@ def detail(request,meeting_id):
     can_invite=settings.SERVER_ROLE=='internal' and meeting_access(context,'invite',obj)
     can_chair=settings.SERVER_ROLE=='internal' and meeting_access(context,'chair',obj)
     amendments=MeetingAmendment.objects.filter(meeting=obj) if meeting_access(context,'plan',obj) or meeting_access(context,'chair',obj) else []
+    list_filters = _meeting_list_filters(request.GET) if request.GET.get('from_list') == '1' else {}
+    calendar_url = reverse('meetings')
+    if list_filters:
+        calendar_url += '?' + urlencode(list_filters) + '#meetings-title'
     return render(request,'meeting_detail.html',{
-        'context':context,'obj':obj,'data':data,
+        'calendar_url':calendar_url,'calendar_filtered':bool(list_filters),
+        'context':context,'obj':obj,'data':data,'agenda_groups':groups,
         'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
+        'participants':obj.roster.select_related('substitutes_for').order_by('name', 'id')
+            if meeting_access(context, 'private', obj) else (),
         'memberships':Membership.objects.filter(organization=obj.organization).select_related('user'),
+    })
+
+@login_required
+@require_http_methods(["GET"])
+def agenda_read(request, meeting_id, item_id):
+    context = active_context(request)
+    obj = get_object_or_404(Meeting, pk=meeting_id)
+    if not meeting_access(context, "read", obj):
+        raise PermissionDenied
+    items = obj.items.filter(removed=False).select_related("template")
+    if not meeting_access(context, "private", obj):
+        items = items.filter(public=True)
+    item = get_object_or_404(items, pk=item_id)
+    data = agenda_item_snapshot(item, context)
+    numbering=agenda_numbers(items.values("id", "public", "position")).get(str(item.pk))
+    if numbering is None:
+        raise Http404
+    data.update(numbering)
+    template = data["template"]
+    can_export = bool(settings.SERVER_ROLE == "internal" and template and item.template_id
+                      and template["id"] == str(item.template_id)
+                      and template_access(context, "export", item.template))
+    attachments = []
+    if template:
+        if can_export:
+            available = {str(pk): digest for pk, digest in item.template.attachments
+                         .filter(removed_at__isnull=True, checked=True).values_list("pk", "digest")}
+            for asset in template["attachments"]:
+                href = (reverse("attachment_download", args=[asset["id"]])
+                        if available.get(asset["id"]) == asset["digest"] else "")
+                attachments.append({"name": asset["name"], "url": href})
+        elif settings.SERVER_ROLE == "protected":
+            from .models import ExternalDocument
+            from .replica_views import document_access
+            replica = ExternalDocument.objects.filter(pk=template["id"]).first()
+            available = ({asset["id"]: asset["digest"] for asset in replica.attachments if asset["checked"]}
+                         if replica and document_access(request, replica, "export") else {})
+            for asset in template["attachments"]:
+                href = (reverse("replica_asset", args=[template["id"], asset["id"]])
+                        if available.get(asset["id"]) == asset["digest"] else "")
+                attachments.append({"name": asset["name"], "url": href})
+        else:
+            attachments = [{"name": asset["name"], "url": ""} for asset in template["attachments"]]
+    return render(request, "meeting_agenda_read.html", {
+        "context": context, "obj": obj, "item": item, "data": data,
+        "body": mark_safe(render_markdown(data["markdown"])),
+        "template_body": mark_safe(render_markdown(template["markdown"])) if template else "",
+        "can_plan": settings.SERVER_ROLE == "internal" and meeting_access(context, "plan", obj),
+        "can_export_template": can_export, "attachments": attachments,
     })
 
 @login_required
@@ -137,9 +234,9 @@ def agenda(request,meeting_id,item_id=None):
 
 class IssueForm(forms.Form):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
-    reason=forms.CharField(label='Begründung / Nachtrag / Fristausnahme',max_length=1000,required=False,widget=forms.Textarea)
-    exception_confirmed=forms.BooleanField(label='Verkürzte Frist ist fachlich geprüft und durch die zuständige Stelle bestätigt',required=False)
-    confirm=forms.BooleanField(label='Tagesordnung, Fassungen, Empfängerkreis und Bekanntmachung sind geprüft')
+    reason=forms.CharField(label='Interne Begründung für Nachtrag oder Dringlichkeit',max_length=1000,required=False,widget=forms.Textarea,help_text='Wird dokumentiert, aber nicht in das Anschreiben übernommen.')
+    exception_confirmed=forms.BooleanField(label='Dringlichkeit und örtliche Mindestfrist sind geprüft und bestätigt',required=False)
+    confirm=forms.BooleanField(label='Vorsitz, Tagesordnung, Fassungen, Empfängerkreis, Bekanntmachung und fristgerechter Zugang sind geprüft')
 
 @login_required
 @require_http_methods(['GET','POST'])
@@ -151,7 +248,26 @@ def invite(request,meeting_id):
         try:issue(context,obj.pk,form.cleaned_data['expected_version'],form.cleaned_data['reason'],form.cleaned_data['exception_confirmed'])
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:messages.success(request,'Einladungsstand fixiert; Versand wird im Hintergrund ausgeführt.');return redirect('meeting_detail',meeting_id=obj.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Einladung / Nachtrag ausgeben'})
+    now = timezone.now()
+    days, required = invitation_notice(obj, now)
+    revision = (obj.invitations.aggregate(n=Max("revision"))["n"] or 0) + 1
+    items = list(obj.items.filter(removed=False).only("public", "position", "title"))
+    labels = agenda_numbers(items)
+    for item in items:
+        item.display_label = labels[str(item.pk)]["display_label"]
+    letter = invitation_letter(obj, now, revision, days < required)
+    brief = invitation_document({
+        "title": obj.title, "organization": obj.organization.name, "committee": obj.committee.name,
+        "location": obj.location or "Fehlt noch", "letter": letter,
+        "starts_at": obj.starts_at.isoformat(), "ends_at": obj.ends_at.isoformat(),
+    })
+    return render(request, "meeting_invite.html", {
+        "context": context, "form": form, "obj": obj,
+        "public_items": [item for item in items if item.public],
+        "private_items": [item for item in items if not item.public],
+        "revision": revision, "days": max(days, 0), "required": required,
+        "letter": letter, "brief": brief,
+    })
 
 class AmendmentForm(forms.Form):
     kind=forms.ChoiceField(label='Art der Änderung',choices=MeetingAmendment._meta.get_field('kind').choices)
@@ -159,7 +275,7 @@ class AmendmentForm(forms.Form):
     title=forms.CharField(label='Neuer / berichtigter Titel',max_length=300,required=False)
     public_title=forms.CharField(label='Unverfänglicher Bekanntmachungstitel',max_length=300,required=False)
     public=forms.BooleanField(label='Öffentlicher Gegenstand',required=False)
-    position=forms.IntegerField(label='Reihenfolge neuer TOP',min_value=1,required=False)
+    position=forms.IntegerField(label='Reihenfolge des neuen TOPs im Sitzungsteil',min_value=1,required=False)
     markdown=forms.CharField(label='Unterlage zu neuem Gegenstand',max_length=100000,required=False,widget=forms.Textarea)
     item=forms.ModelChoiceField(label='Betroffener TOP',queryset=AgendaItem.objects.none(),required=False)
     template=forms.ModelChoiceField(label='Zusätzliche Vorlagenfassung',queryset=Template.objects.none(),required=False)

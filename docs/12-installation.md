@@ -6,6 +6,14 @@ Voraussetzungen: Linux, Docker Engine mit Compose v2, DNS/Hostauflösung für di
 
 Das Repository bietet für den **Entwicklungsstand** einen interaktiven, wiederholbar prüfbaren Einstieg. Beide Compose-Zonen werden auf **getrennten Linux-Hosts** eingerichtet; der interne Host darf nicht versehentlich das öffentliche Frontend beherbergen. Docker Engine, Docker Compose v2 und Python 3 müssen auf dem Linux-Host bereits installiert sein. Das Skript installiert keine Systempakete, verändert keine Firewall und löscht keine Volumes.
 
+| Auswahl | Was wird eingerichtet? | Wo ausführen? |
+| --- | --- | --- |
+| `internal` | Nur das Fachsystem einschließlich einmaliger Anlage des ersten Verwaltungskontos | Auf dem internen Host |
+| `external` | Geschütztes Mandatsträgerportal und öffentliche Bürgerinformation; kein lokales Einrichtungskonto | Auf einem separaten externen Host |
+| `single` | Geplantes Komplettprofil für alle drei Rollen | [Noch nicht verfügbar](#einzelserver-stand-und-abnahme) |
+
+**Nur ein Host vorhanden?** Für ein internes Fachsystem kann `internal` allein eingesetzt werden. Für alle drei Rollen ist das kein Ersatz für das ausstehende Einzelserver-Profil. Beide aktuellen Stacks nicht auf demselben Docker-Host starten.
+
 ```bash
 # Auf dem internen Host, aus dem Wurzelverzeichnis des Repositorys:
 bash setup.sh --stack internal
@@ -24,11 +32,29 @@ bash setup.sh --stack internal --initial-user-only
 # Bei Bedarf: --env-file /absoluter/pfad/zur/privaten/datei.env
 ```
 
-Der Assistent fragt die für den jeweiligen Host nötigen Domains, den SMTP-Transport und optional IMAP, Datenaustausch sowie ein separates verschlüsseltes Backupziel ab. Er erzeugt mit Python kryptografisch zufällige, verschiedene Django-, Datenbank-, TLS-Agent- und Fernet-Schlüssel und legt die lokale `.env` ausschließlich für den Eigentümer lesbar an (`0600`). **Ein bereits vorhandenes `.env` wird nicht überschrieben**. Die Zugehörigkeit zur Betriebszone und wesentliche Eingaben werden vor dem Start überprüft. `--check` gibt **keine** Geheimnisse aus. Bewahren Sie `.env` und Backup-Schlüssel getrennt, verschlüsselt und zugriffsbeschränkt auf; nie in Git, Screenshots oder Supporttickets posten. Der Assistent deaktiviert bei fehlender SMTP-Konfiguration den realen Deploy, weil ansonsten Anmeldecodes nicht sicher versendet werden können.
+Der Assistent fragt die für den jeweiligen Host nötigen Domains, den SMTP-Transport und optional IMAP, Datenaustausch sowie ein separates verschlüsseltes Backupziel ab. Er erzeugt mit Python kryptografisch zufällige, verschiedene Django-, Datenbank-, TLS-Agent- und Fernet-Schlüssel und legt die lokale `.env` ausschließlich für den Eigentümer lesbar an (`0600`). **Ein bereits vorhandenes `.env` wird nicht überschrieben**. Im internen Dialog wählen Sie den HTTPS-Port für den Browserzugriff; HTTPS kann nicht den bereits für HTTP vorgesehenen Port 80 verwenden. Bei älteren Dateien mit doppeltem `HTTPS_PORT` behalten Sie den gewünschten Eintrag genau einmal und passen `APPLICATION_URL` und `CSRF_TRUSTED_ORIGINS` dazu an. Die vorhandenen Schlüssel bleiben unverändert. Die Zugehörigkeit zur Betriebszone und wesentliche Eingaben werden vor dem Start überprüft. In beiden Split-Profilen müssen `HTTP_PORT` und `HTTPS_PORT` unterschiedliche dezimale Einzelports zwischen 1 und 65535 sein (Standard: 80 und 443). `--check` erkennt ungültige oder kollidierende Werte in der Datei und in wirksamen Shell-Overrides auch ohne Docker. Ob der Host die Ports tatsächlich frei hat, prüft das nicht. `--check` gibt **keine** Geheimnisse aus. Bewahren Sie `.env` und Backup-Schlüssel getrennt, verschlüsselt und zugriffsbeschränkt auf; nie in Git, Screenshots oder Supporttickets posten. Der Assistent deaktiviert bei fehlender SMTP-Konfiguration den realen Deploy, weil ansonsten Anmeldecodes nicht sicher versendet werden können.
 
-Nach Bestätigung baut der Assistent die vorhandenen Compose-Images, startet die getrennten Datenbanken und führt die Django-Migrationen aus. **Das erste persönliche Verwaltungskonto und der zugehörige Verwaltungsverbund werden direkt im geführten Setup angelegt (nur im internen Modus).** Hierfür fragt das vorhandene Django-Bootstrap E-Mail-Adresse, Namen des Verwaltungsverbunds, ein selbst gewähltes Passwort und die Passwortbestätigung ab. Die Passworteingabe erfolgt verdeckt am interaktiven Terminal direkt im Docker-Container. Das Setup übergibt **kein** Passwort als Prozessargument, speichert es nicht in `.env` und legt keine Standardzugangsdaten an. Django prüft das Passwort gemäß seinen Passwortvalidierungsregeln und erstellt die Organisationsverwaltungsrolle mit geprüftem Anfangskontext.
+Nach `--config-only` zeigt das Skript einen kopierbaren `--check`-Befehl mit derselben Konfigurationsdatei, auch wenn sie in einem anderen Verzeichnis liegt oder ihr Pfad Leerzeichen enthält. Führen Sie den Befehl aus dem Repository aus; er startet keine Container.
 
-Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden: `bash setup.sh --stack internal --initial-user-only`. Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Anschließend werden Web-, Hintergrund- und Caddy-Dienste gestartet und die internen Readiness-Endpunkte geprüft. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
+**Externe Portal-Hostnamen prüfen:** `PROTECTED_HOST` und `PUBLIC_HOST` müssen zwei verschiedene DNS-Namen sein. Groß- und Kleinschreibung macht DNS-Namen nicht verschieden. `--check` prüft die Datei und gegebenenfalls wirksame Shell-Overrides vor Docker. `--config-only` prüft nur die Datei. Die Prüfung löst die Namen nicht auf und prüft keine Zertifikate.
+
+**Externer HTTPS-Port und Browseradresse sind nicht dasselbe:** Für einen
+direkt erreichbaren externen Split-Host verwenden Sie HTTPS-Port **443**.
+`HTTPS_PORT` ändert die Portweiterleitung zu Caddy, aber nicht die in der
+Anwendung hinterlegte Adresse des geschützten Portals. Ein grüner
+`--check` bei z. B. `HTTPS_PORT=8445` bestätigt nur die Konfiguration,
+nicht den direkten Zugriff über `https://<geschützter-host>:8445`.
+Passkeys erwarten die hinterlegte Adresse einschließlich ihres Ports.
+Für den internen Stack setzt der Assistent bei der Ersterstellung hingegen
+einen gewählten HTTPS-Port auch in der Browseradresse und beim CSRF-Schutz.
+Vorgeschaltete Weiterleitungen und echtes Browser-/TLS-Verhalten sind
+gesondert abzunehmen.
+
+**SMTP prüfen:** `--check` prüft den SMTP-Port (1–65535) und die TLS-Schalter mit den tatsächlichen Standardwerten und Shell-Overrides. STARTTLS ist standardmäßig aktiv (`SMTP_STARTTLS=true`, `SMTP_SSL=false`, Port 587). Für direktes TLS, etwa Port 465, setze `SMTP_STARTTLS=false` und `SMTP_SSL=true`. Der Check baut keine SMTP-Verbindung auf und versendet keine E-Mail. Vor einer echten Installation müssen `SMTP_HOST` und `SMTP_FROM` wirksam gesetzt sein. Eine leere Variable in der Shell überschreibt auch einen gefüllten Wert aus der `.env`; vor dem Aufruf aus der Shell entfernen (z. B. `unset SMTP_HOST SMTP_FROM`) oder korrekt setzen. Der Testmodus bleibt auch ohne Mailserver nutzbar.
+
+Nach Bestätigung baut der Assistent zuerst die Images aller aktiven Dienste, einschließlich Caddy mit der Weboberfläche und der Hintergrunddienste. Schlägt dieser Build fehl, startet das Setup keine Datenbank, führt keine Migration aus und legt kein Konto an. Erst nach erfolgreichem Build folgen Datenbankstart und Migration; beim anschließenden Dienststart wird nicht erneut gebaut. **Das erste persönliche Verwaltungskonto und der zugehörige Verwaltungsverbund werden direkt im geführten Setup angelegt (nur im internen Modus).** Hierfür fragt das vorhandene Django-Bootstrap E-Mail-Adresse, Namen des Verwaltungsverbunds, ein selbst gewähltes Passwort und die Passwortbestätigung ab. Die Passworteingabe erfolgt verdeckt am interaktiven Terminal direkt im Docker-Container. Das Setup übergibt **kein** Passwort als Prozessargument, speichert es nicht in `.env` und legt keine Standardzugangsdaten an. Django prüft das Passwort gemäß seinen Passwortvalidierungsregeln und erstellt die Organisationsverwaltungsrolle mit geprüftem Anfangskontext.
+
+Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden: `bash setup.sh --stack internal --initial-user-only`. Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Der Konto-Nachholmodus startet keine Web-, Hintergrund- oder Caddy-Dienste. Wenn nach abgebrochenem Setup bisher nur die interne Datenbank läuft, setzen Sie die Erstinstallation mit dem regulären `--stack internal` fort. Dieser erkennt das vorhandene Konto, legt kein zweites an und startet die übrigen Dienste. Sind Anwendungskontainer bereits vorhanden, verwenden Sie stattdessen die Betriebsdiagnose unten. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
 
 **Datenaustausch:** Es genügt nicht, auf beiden Hosts unabhängig zufällige Werte zu erzeugen. `EXCHANGE_SOURCE` (UUID), `EXCHANGE_PROTECTED_KEY` und `EXCHANGE_PUBLIC_KEY` müssen zwischen dem internen und dem externen Host übereinstimmen. Konfigurieren Sie zunächst die interne Seite; übertragen Sie UUID und Schlüssel ausschließlich über einen gesicherten Administrationskanal und geben Sie sie beim externen Setup verdeckt ein. Der interne Host benötigt die zwei HTTPS-Portal-Origins; bei lokaler Caddy-CA muss das **öffentliche** Root-PEM sicher auf den internen Host übertragen und für die Transfer-TLS-Prüfung im Dateienvolume bereitgestellt werden. `EXCHANGE_CA_FILE` muss auf den Containerpfad zeigen. **Keine** TLS-Prüfung deaktivieren, kein privates CA-Schlüsselmaterial übermitteln. Vor den ersten echten Transfers müssen Körperschaft, Rollen, Bereitstellungsfreigaben und die erforderliche Rückrichtung im Fachsystem kontrolliert werden. Ohne aktivierten Datenaustausch funktionieren die externen Portale nicht als vollständiges Gremiensystem.
 
@@ -36,7 +62,7 @@ Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen
 
 **Backup:** Optional wird ein absoluter Backup-Zielpfad außerhalb des Repositorys und ein **separater**, privat gespeicherter 256-Bit-Schlüssel vorbereitet. Wenn das Host-Python-Modul `cryptography` vorhanden ist und `.env` den normalen Repo-Pfad nutzt, kann ein Erstbackup mit dem **vorhandenen** `ops/backup.py` ausgelöst werden. Es verwendet den bestehenden authentisierten AES-256-GCM-Betriebsmechanismus; Ziel und Schlüssel sollen sich auf getrennten, gesichert betriebenen Medien befinden. Ein übersprungenes Backup ist **kein** positives Backup- oder Restore-Ergebnis. Die Produktionsvorgaben aus [Betrieb](07-betrieb.md) (Zeitplan, 14/8/12 Aufbewahrung, Benachrichtigungen, getrennter Aufbewahrungsort, vollständiger isolierter Restore mit Event-/Replay-Zuständen) sind damit **nicht** automatisch erfüllt. Backup und Restore nur nach dokumentiertem Betriebsverfahren; nie `docker compose down -v` zur Fehlerbehebung benutzen.
 
-**Abnahmegrenze:** Das Skript ist ein Hilfsmittel für einen konservativen First Install, **keine** unbeaufsichtigte Update-, Restore-, Firewall-, ACME-, Secret-Rotation- oder Produktivfreigabeautomatik. Nach der Installation sind SMTP-Testzustellung, Browser-Login einschließlich E-Mail-Code, realer HTTPS-Zugriff und Clientvertrauen, Rollen-/Datentrennung, Einladungen, Datenaustausch, regelmäßige Sicherung und isolierter Restore sowie die fachlichen und barrierefreien Bedienwege einzeln nachzuweisen. Bei Abbruch bleiben bestehende Volumes erhalten; Ursache beseitigen und den Lauf kontrolliert fortsetzen. Einzelne Fehlversuche werden nicht durch das Löschen von Datenbanken korrigiert.
+**Abnahmegrenze:** Das Skript ist ein Hilfsmittel für einen konservativen First Install, **keine** unbeaufsichtigte Update-, Restore-, Firewall-, ACME-, Secret-Rotation- oder Produktivfreigabeautomatik. Nach der Installation sind SMTP-Testzustellung, Browser-Login einschließlich E-Mail-Code, realer HTTPS-Zugriff und Clientvertrauen, Rollen-/Datentrennung, Einladungen, Datenaustausch, regelmäßige Sicherung und isolierter Restore sowie die fachlichen und barrierefreien Bedienwege einzeln nachzuweisen. Bei Abbruch bleiben bestehende Volumes erhalten; Ursache beseitigen und den Lauf kontrolliert fortsetzen. Einzelne Fehlversuche werden nicht durch das Löschen von Datenbanken korrigiert. Nach einem Fehler beim Datenbankstart, bei der Migration, beim Dienststart oder bei der Bereitschaftsprüfung zeigt das Setup einen kopierbaren `docker compose … ps --all`-Befehl mit derselben Konfigurationsdatei und derselben Compose-Datei. Der Befehl liest nur den Containerstatus, auch gestoppter Container; das Setup führt ihn nicht aus. Sind Anwendungskontainer vorhanden, zunächst die Betriebsdiagnose verwenden statt die Erstinstallation zu wiederholen.
 
 ### Fehlerdiagnose und erneuter Aufruf
 
@@ -50,7 +76,33 @@ docker compose --env-file .env -f compose.external.yaml ps
 
 Fehlgeschlagene Anmeldungen nicht durch Loggen von SMTP-Passwörtern, Einmalcodes oder `.env` untersuchen. Für einen kontrollierten Rückweg vor Änderungen eine bestätigte und isoliert wiederhergestellte Sicherung anfertigen; ein Downgrade eines Containerimages allein setzt migrierte Daten nicht zurück.
 
-## Intern / Einzelserver
+## Einzelserver: Stand und Abnahme
+
+Das Komplettprofil auf einem physischen Linux-Host ist entschieden, aber nicht Teil des heutigen Installers ([#109 Umsetzung](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/109), [#110 Gesamtabnahme](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/110)). Drei logisch getrennte Dienste auf einem Host sind keine physische Trennung. Die verbindliche Freigabe und das Wiederherstellungskonzept bleiben in [#48](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/48) offen.
+
+Für den späteren Nachweis einen **wegwerfbaren Linux-Testhost**, fiktive Daten, Testpostfach und eigene Test-Origins verwenden. Kein Produktionssystem, keine dauerhafte Testinstallation und keine vorhandenen Volumes für Experimente verwenden. Pro Lauf Commit, Compose-Version und bereinigte Testergebnisse dokumentieren; keine Zugangsdaten, Einmalcodes oder privaten Schlüssel in Ausgaben aufnehmen.
+
+| Prüfschritt | Erfolgskriterium |
+| --- | --- |
+| Vorbereitung und Wiederanlauf | Konfiguration im Prüfmodus anlegen und prüfen, ohne Dienste zu starten. Nach Abbruch ist ein kontrollierter Wiederanlauf möglich, ohne Schlüssel zu überschreiben oder ein zweites Konto anzulegen. |
+| Rollen und HTTPS | Drei getrennte Origins, Datenbanken, Dateien und Anmeldekontexte; nur der vorgesehene interne Netzzugang darf das Fachsystem erreichen. Vertrauenswürdige HTTPS-Verbindungen und echte Anmeldung mit E-Mail-Code nachweisen. |
+| Fachablauf | Fiktive Schulweg-Vorlage intern erstellen, geschützt bereitstellen und nur den ausdrücklich freigegebenen Text öffentlich lesen. Interne Anlagen bleiben nichtöffentlich. Ausstehende Rückgabe erfassen. |
+| Wiederherstellung | Isoliert und auf frischem Ziel alle drei Datenbanken, freigegebene und geschützte Dateien, TLS-Zustand und ausstehende Austauschereignisse wiederherstellen und prüfen. Erst danach kontrolliert freigeben. |
+
+Compose-Validierung und Container-Readiness allein bestehen diese Abnahme nicht. Bis sie vorliegt, keine Produktiv- oder Restore-Freigabe behaupten.
+
+### Welche Wiederherstellung ist bereits geprüft?
+
+Die Foundation-CI prüft die vorhandenen Betriebsprofile in **getrennten** Testläufen. Die Ergebnisse sind eine Ausgangsbasis, kein Nachweis für das Einzelserver-Profil.
+
+| CI-Probe | Geprüft | Daraus nicht ableiten |
+| --- | --- | --- |
+| [Internes Fachsystem](../tests/backup_restore_smoke.sh) | Verschlüsseltes Backup von PostgreSQL und Fachdateien auf leeres Ziel umgezogen. Testkonto und Testdatei sind vorhanden, Wartungsmodus bleibt aktiv. Wiederholter Restore in ein belegtes Ziel wird abgewiesen. | Kein Restore der beiden Portale und kein Browser-Login. |
+| [Geschütztes und öffentliches Portal](../tests/backup_external_restore_smoke.sh) | Beide Datenbanken getrennt auf einem frischen Testziel wiederhergestellt. Eine ausstehende Rückgabe bleibt mit Sitzungs- und Protokollstand geschützt; in der öffentlichen Rolle existieren weder Rückgabe noch geschützte Datei. Testmarker in Caddy- und TLS-Speichern kommen zurück. | Marker belegen das Wiederherstellen der Speicher, nicht das Vertrauen eines Browsers in ein Zertifikat. Die Rückgabe wird hier nicht bis zur internen Freigabe und erneuten Veröffentlichung durchgespielt. |
+
+Für [#110](https://github.com/derdigitalaffine/beschlussmanufaktur/issues/110) die **gemeinsame** Probe nachholen: alle drei Rollen aus zusammengehörigen Sicherungen isoliert wiederanlaufen lassen, Erreichbarkeit und Rollen im Browser prüfen und eine vor der Sicherung begonnene Rückgabe nach der Wiederherstellung bis zum genehmigten internen Abschluss nachweisen. Öffentliche Inhalte mit der ausdrücklich freigegebenen Projektion vergleichen. Bis zum Abschluss dieser Prüfungen keine Dienste für Nutzer freigeben. Getrennte Hosts begrenzen den Zugriff auf eine kompromittierte Maschine anders als ein gemeinsamer Host: Ein Ausfall oder administrativer Zugriff auf den Einzelhost betrifft potenziell alle drei Rollen.
+
+## Internes Fachsystem (kein Komplettprofil)
 
 1. Repository klonen und `.env.example` nach `.env` kopieren.
 2. `DJANGO_SECRET_KEY` mit mindestens 50 zufälligen Zeichen und `POSTGRES_PASSWORD` setzen. Zum Generieren separat `python -c "import secrets; print(secrets.token_urlsafe(64))"` verwenden. Werte nicht committen.
@@ -74,6 +126,40 @@ Weitere Nutzer werden unter „Menschen und Rollen“ des ausgewählten Organisa
 ## TLS-Vertrauen
 
 Caddy erstellt eine lokale CA. Deren öffentliches Wurzelzertifikat liegt im Caddy-Datenvolume unter `caddy/pki/authorities/local/root.crt`. Über die Hostadministration auslesen und auf den vorgesehenen Endgeräten vertrauenswürdig installieren. Den privaten CA-Schlüssel niemals verteilen. Browserwarnungen nicht als dauerhaften Betriebsweg übergehen. Die spätere Umstellung auf Let's Encrypt im Adminbereich ist noch nicht implementiert.
+
+### HTTPS auf einer Test-VM prüfen
+
+Bei einem TLS-Fehler ohne HTTP-Status zuerst **Name und Port**, danach **Zertifikatsvertrauen und App** prüfen. Die folgenden Beispiele ändern keine Container oder Einstellungen. Führen Sie die Compose-Befehle mit demselben Projekt, derselben Compose-Datei und derselben `.env` wie beim Start aus (bei Bedarf auch mit Ihrem `--project-name`).
+
+```bash
+# Auf dem Testserver: Nur veröffentlichte Portbindung und den Hostnamen auslesen.
+docker compose --env-file .env -f compose.yaml port caddy 443
+docker compose --env-file .env -f compose.yaml exec -T caddy printenv SITE_ADDRESS
+```
+
+Für die externe Installation `compose.external.yaml` verwenden und `PROTECTED_HOST` bzw. `PUBLIC_HOST` einzeln abfragen und prüfen. Ein Mapping wie `0.0.0.0:8444` bedeutet: Von außen lautet der Port `8444`, nicht `443`. Verwenden Sie in der URL den konfigurierten DNS-Namen, **nicht** die VM-IP. Steht dort `localhost`, ist das zunächst eine Adresse für den lokalen Test auf dem Server. Für einen anderen Rechner einen internen DNS-Namen auf die VM zeigen lassen und `SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` und `APPLICATION_URL` wie oben aufeinander abstimmen. `SITE_ADDRESS` und `DJANGO_ALLOWED_HOSTS` enthalten dabei keinen veröffentlichten Port, die beiden Origins bei abweichendem HTTPS-Port schon. Der Aufruf per IP prüft einen anderen TLS-Namen; auch übersprungene Zertifikatsprüfung würde den falschen Namen beim Verbindungsaufbau nicht korrigieren.
+
+Fordern Sie für den ausgelieferten `tls internal`-Modus nur das **öffentliche** Zertifikat der Caddy-CA über einen vertrauenswürdigen Administrationsweg an (`root.crt`, nie `root.key`). Beispiel für einen Client im zugelassenen Netz, mit ersetztem Hostnamen, Port und Zertifikatspfad:
+
+```bash
+host=ris.intern.example
+port=8444
+ca=./caddy-local-root.crt
+curl --silent --show-error --output /dev/null --write-out 'HTTP %{http_code}\n' \
+  --connect-timeout 5 --max-time 10 --cacert "$ca" \
+  "https://$host:$port/health/ready/"
+```
+
+Falls der DNS-Eintrag noch fehlt, lässt sich auf einem Client mit direkter Verbindung für **diesen einen `curl`-Aufruf** die Auflösung mit `--resolve "$host:$port:192.0.2.10"` auf die tatsächliche, erlaubte VM-Adresse lenken. Dabei bleiben der Name in der URL und die Zertifikatsprüfung erhalten. Funktioniert der gezielte Aufruf, der normale Aufruf aber nicht, prüfen Sie DNS, Netzroute oder Proxy des Clients. Für regulären Browserzugriff müssen DNS und Zertifikatsvertrauen auf dem Endgerät korrekt eingerichtet sein.
+
+| Beobachtung | Nächster Schritt |
+| --- | --- |
+| Kein HTTP-Status, Verbindungsfehler | Veröffentlichte Portbindung, Firewall, DNS und Erreichbarkeit vom Client prüfen. |
+| TLS-Handshake bricht ab | URL-Host, Caddy-Site, Port und gegebenenfalls das ausgewählte Zertifikat prüfen. |
+| Zertifikat wird nicht vertraut oder der Name passt nicht | Richtige öffentliche CA-Datei verwenden und den angesprochenen DNS-Namen mit dem Zertifikat abgleichen. Zertifikatsprüfung nicht abschalten. |
+| `HTTP 502` | Caddy ist erreichbar, der Anwendungsdienst antwortet aber nicht korrekt. Status und Logs des zuständigen Dienstes prüfen. |
+| `HTTP 503` auf `/health/ready/` | Anwendungs- und Datenbankstatus prüfen. Kein Grund, die Datenbank zu löschen oder neu anzulegen. |
+| `HTTP 200` auf `/health/ready/` | HTTPS und Datenbank-Bereitschaft sind für diesen Aufruf bestätigt; Anmeldung, Mail, Rechte und Datenaustausch separat testen. |
 
 ## Externer Server
 

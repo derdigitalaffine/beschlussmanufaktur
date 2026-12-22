@@ -1,0 +1,4 @@
+<div>
+  <dt>{% include 'partials/reading_icon.html' with icon=icon only %}{{ label }}</dt>
+  <dd>{% if datetime %}<time datetime="{{ datetime }}">{{ value }}{{ suffix }}</time>{% else %}{{ value }}{% endif %}</dd>
+</div>

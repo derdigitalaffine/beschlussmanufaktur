@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Local operator only. Never mount Docker's socket into the application."""
 import argparse,fcntl,hashlib,json,os,subprocess,sys,tarfile,tempfile
-from datetime import datetime,UTC
+from datetime import datetime,timezone
+UTC=timezone.utc
 from pathlib import Path,PurePosixPath
 from backup_crypto import read_key,encrypt,decrypt
 ROOT=Path(__file__).resolve().parents[1]
@@ -30,16 +31,28 @@ def backup(args):
  if target==ROOT or ROOT in target.parents or target==keyfile.parent or target in keyfile.parents:raise ValueError('Separates Sicherungsziel und getrennten Schlüsselpfad wählen.')
  target.mkdir(parents=True,exist_ok=True);target.chmod(0o700);key=read_key(keyfile)
  lock=open(target/'.backup.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
- running=set(c.run('ps','--status','running','--services').splitlines());apps=c.config['apps'];previous={}
+ running=set(c.run('ps','--status','running','--services').splitlines());apps=c.config['apps']
  if not set(apps)<=running:raise ValueError('Fach-/Portaldienste müssen vor der Sicherung laufen.')
  pause=[s for s in c.config['workers'] if s in running]
  # Work directory is private local temporary storage, never the remote backup target.
  with tempfile.TemporaryDirectory(prefix='bm-backup-') as tmp:
     work=Path(tmp);work.chmod(0o700)
+    failure=None
+    resumed=True
+    paused_requested=False
+    enabled_by_backup=[]
     try:
-        if pause:c.run('stop',*pause)
-        for app in apps:
-            previous[app]=c.manage(app,'maintenance','status');c.manage(app,'maintenance','on','--reason','Konsistente Betriebssicherung')
+        previous={app:c.manage(app,'maintenance','status') for app in apps}
+        if any(state not in {'on','off'} for state in previous.values()):
+            raise ValueError('Wartungsstatus unklar; keine Sicherung gestartet.')
+        if pause:
+            paused_requested=True
+            c.run('stop',*pause)
+        for app,state in previous.items():
+            if state=='off':
+                enabled_by_backup.append(app)
+                if c.manage(app,'maintenance','on','--reason','Konsistente Betriebssicherung')!='on':
+                    raise RuntimeError('Wartungsmodus nicht bestätigt; keine Sicherung erstellt.')
         manifest={'schema':1,'stack':args.stack,'created_at':datetime.now(UTC).isoformat(),'apps':{app:json.loads(c.manage(app,'backup_manifest')) for app in apps},'files':{}}
         for service,user,db in c.config['databases']:
             path=work/(service+'.dump')
@@ -52,23 +65,46 @@ def backup(args):
         archive=work/'archive.tar'
         with tarfile.open(archive,'w') as tar:
             for name in ['manifest.json',*manifest['files']]:tar.add(work/name,arcname=name,recursive=False)
-        name='bm-'+args.stack+'-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')+'.bmbak';partial=target/(name+'.partial');final=target/name
-        encrypt(archive,partial,key,{'schema':1,'stack':args.stack,'created_at':manifest['created_at']});partial.replace(final)
-        # Immediate authenticated readback and full manifest integrity check.
-        validate(final,key,work/'verified')
-        status={'ok':True,'created_at':manifest['created_at'],'stack':args.stack,'archive':name,'sha256':sha(final)}
-        write_status(target,status)
-        if args.status_file:write_summary(args.status_file,status)
-        print(str(final))
-    except Exception:
+        name='bm-'+args.stack+'-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')+'.bmbak'
+        final=target/name
+        # Write and read back on the destination filesystem, but keep the
+        # final name out of rotation until authentication and checksums pass.
+        with tempfile.TemporaryDirectory(prefix='.bm-archive-',dir=target) as staging:
+            partial=Path(staging)/(name+'.partial')
+            encrypt(archive,partial,key,{'schema':1,'stack':args.stack,'created_at':manifest['created_at']})
+            validate(partial,key,work/'verified')
+            digest=sha(partial)
+            # All backup runs for this target share the lock above.
+            if final.exists() or final.is_symlink():
+                raise FileExistsError('Für diesen Sicherungszeitpunkt existiert bereits ein Archiv; es wurde nicht überschrieben.')
+            partial.replace(final)
+        status={'ok':True,'created_at':manifest['created_at'],'stack':args.stack,'archive':name,'sha256':digest}
+    except Exception as exc:
+        failure=exc
         status={'ok':False,'created_at':datetime.now(UTC).isoformat(),'stack':args.stack,'error':'Sicherung fehlgeschlagen; lokalen Betriebszustand prüfen.'}
-        write_status(target,status)
-        if args.status_file:write_summary(args.status_file,status)
-        raise
     finally:
-        for app,state in previous.items():
-            if state=='off':c.manage(app,'maintenance','off')
-        if pause:c.run('start',*pause)
+        # Try every affected app, but do not start paused workers or proxies
+        # while the original maintenance state cannot be restored.
+        for app in enabled_by_backup:
+            try:
+                if c.manage(app,'maintenance','off')!='off':resumed=False
+            except Exception:resumed=False
+        if resumed:
+            try:
+                if paused_requested:c.run('start',*pause)
+                # A successful start request is not proof that a process stayed up.
+                running_after=set(c.run('ps','--status','running','--services').splitlines())
+                resumed=set(apps+pause)<=running_after
+            except Exception:resumed=False
+    if not resumed:
+        status.update(ok=False,error='Wiederanlauf nicht bestätigt; Wartungsstatus und Dienste lokal prüfen.')
+    write_status(target,status)
+    if args.status_file:write_summary(args.status_file,status)
+    if not resumed:
+        raise RuntimeError(status['error']) from failure
+    if failure:
+        raise failure
+    print(str(final))
 
 def write_summary(filename,status):
  path=Path(filename);path.parent.mkdir(parents=True,exist_ok=True);path.parent.chmod(0o755)
@@ -98,14 +134,55 @@ def validate(archive,key,destination):
     if path.stat().st_size!=value['size'] or sha(path)!=value['sha256']:raise ValueError('Prüfsumme einer Sicherung stimmt nicht.')
  plain.unlink();return manifest
 
+def validate_restore_inventory(manifest, stack):
+ config=STACKS[stack]
+ expected_files={service+'.dump' for service,_,_ in config['databases']}
+ expected_files.update(volume+'.tar' for volume in config['volumes'])
+ for key,expected in (('apps',set(config['apps'])),('files',expected_files)):
+    actual=manifest.get(key)
+    if not isinstance(actual,dict):
+        raise ValueError(f'Sicherungsmanifest: ungültiges Inventar für {key}.')
+    missing=expected-actual.keys()
+    unexpected=actual.keys()-expected
+    if missing or unexpected:
+        details=[]
+        if missing:details.append('fehlt: '+', '.join(sorted(missing)))
+        if unexpected:details.append('unerwartete Einträge: '+str(len(unexpected)))
+        raise ValueError(f'Sicherungsmanifest passt nicht zum Profil {stack} ({key}; '+'; '.join(details)+').')
+
+def prepare_restore(archive, key, destination, stack):
+ # Validate privately on the destination filesystem, without occupying the requested path.
+ if destination.exists() or destination.is_symlink():raise ValueError('Prüfziel muss neu und leer sein.')
+ destination.parent.mkdir(parents=True,exist_ok=True)
+ with tempfile.TemporaryDirectory(prefix='.bm-restore-',dir=destination.parent) as tmp:
+    work=Path(tmp)/'verified'
+    manifest=validate(archive,key,work)
+    if manifest['stack']!=stack:raise ValueError('Sicherung gehört zum anderen Stack.')
+    validate_restore_inventory(manifest,stack)
+    try:destination.mkdir(mode=0o700,exist_ok=False)
+    except FileExistsError:raise ValueError('Prüfziel muss neu und leer sein.') from None
+    # Link only checked 0600 files. The directory handle prevents following a replaced
+    # leaf, and link never overwrites an entry even if another tool occupies a name.
+    fd=os.open(destination,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        for name in ('manifest.json',*manifest['files']):
+            os.link(work/name,name,dst_dir_fd=fd)
+    finally:os.close(fd)
+ return manifest
+
+def require_restore_databases(c):
+ running=set(c.run('ps','--status','running','--services').splitlines())
+ expected={service for service,_,_ in c.config['databases']}
+ if running-expected:raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')
+ if missing:=expected-running:
+    raise ValueError('Fehlende Datenbankdienste: '+', '.join(sorted(missing))+'. Nur die Datenbanken des isolierten Ziels starten.')
+
 def restore(args):
- key=read_key(args.key_file);destination=Path(args.destination).resolve()
- if destination.exists():raise ValueError('Prüfziel muss neu und leer sein.')
- manifest=validate(args.archive,key,destination)
- if manifest['stack']!=args.stack:raise ValueError('Sicherung gehört zum anderen Stack.')
+ key=read_key(args.key_file);requested=Path(args.destination)
+ destination=requested.parent.resolve()/requested.name
+ manifest=prepare_restore(args.archive,key,destination,args.stack)
  if not args.apply:print('Authentifizierte Sicherung vollständig geprüft: '+str(destination));return
- c=Compose(args.stack);running=set(c.run('ps','--status','running','--services').splitlines())
- if running-set(x[0] for x in c.config['databases']):raise ValueError('Restore nur auf neuem Ziel mit ausschließlich laufenden Datenbanken.')
+ c=Compose(args.stack);require_restore_databases(c)
  # Build missing target images separately: BuildKit progress is not manifest JSON.
  c.run('build',*c.config['apps'],'restore-tools')
  for app,code in manifest['apps'].items():
@@ -116,10 +193,18 @@ def restore(args):
     if count!='0':raise ValueError('Zieldatenbank nicht leer; kein Überschreiben bestehender Installation.')
  for volume in c.config['volumes']:
     c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','check-empty','/backup/'+volume)
- for service,user,db in c.config['databases']:
-    with (destination/(service+'.dump')).open('rb') as inp:c.run('exec','-T',service,'pg_restore','-U',user,'-d',db,'--no-owner','--exit-on-error',input=inp)
- for volume in c.config['volumes']:
-    with (destination/(volume+'.tar')).open('rb') as inp:c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','restore','/backup/'+volume,input=inp)
+ # Recheck after the build and empty-target checks. This is not a host lock.
+ require_restore_databases(c)
+ try:
+  for service,user,db in c.config['databases']:
+     phase='Datenbank '+service
+     with (destination/(service+'.dump')).open('rb') as inp:c.run('exec','-T',service,'pg_restore','-U',user,'-d',db,'--no-owner','--exit-on-error',input=inp)
+  for volume in c.config['volumes']:
+     phase='Volume '+volume
+     with (destination/(volume+'.tar')).open('rb') as inp:c.run('run','-T','--rm','--no-deps','restore-tools','python','volume_stream.py','restore','/backup/'+volume,input=inp)
+ except (OSError, RuntimeError) as exc:
+    raise RuntimeError(f'Restore fehlgeschlagen ({phase}). Das Ziel kann teilweise befüllt sein. '
+                       'Keine Dienste starten. Restore auf einem neuen, isolierten Ziel wiederholen.') from exc
  # Backup maintenance flags deliberately remain active; never auto-publish after restore.
  print('Restore auf leerem Ziel abgeschlossen. Vor Start Rechte, Journale, Veröffentlichungen und Laufzeitschlüssel prüfen; Wartung bleibt aktiv.')
 

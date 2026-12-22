@@ -135,7 +135,8 @@ if bash setup.sh --stack internal --env-file "$workspace/internal.env" --check >
 fi
 
 # Duplicate keys are ambiguous to Compose and must be rejected even when values match.
-printf "SMTP_STARTTLS='false'\\n" >> "$workspace/internal.env"
+grep "^DJANGO_SECRET_KEY=" "$workspace/internal.env" > "$workspace/repeated-key"
+cat "$workspace/repeated-key" >> "$workspace/internal.env"
 if bash setup.sh --stack internal --env-file "$workspace/internal.env" --check > "$workspace/duplicate.log" 2>&1; then
   echo "Fehler: doppelte Umgebungsvariable akzeptiert." >&2; exit 1
 fi

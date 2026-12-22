@@ -84,10 +84,10 @@
   </div>
   <div class="today-work-grid">
     <section class="card today-work-panel" aria-labelledby="today-meeting-title">
-      <span class="eyebrow">Sitzungsvorbereitung</span>
-      <h3 id="today-meeting-title">Nächste Sitzung</h3>
+      <span class="eyebrow">{% if today_next_meeting.state == 'live' %}Sitzungsstand{% else %}Sitzungsvorbereitung{% endif %}</span>
+      <h3 id="today-meeting-title">{% if today_next_meeting.state == 'live' %}{% if today_next_meeting.paused %}Sitzung unterbrochen{% else %}Laufende Sitzung{% endif %}{% else %}Nächste Sitzung{% endif %}</h3>
       {% if today_next_meeting %}
-        <p class="today-work-date"><time datetime="{{ today_next_meeting.starts_at|date:'c' }}">{{ today_next_meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time></p>
+        <p class="today-work-date">{% if today_next_meeting.state == 'live' %}Geplanter Beginn: {% endif %}<time datetime="{{ today_next_meeting.starts_at|date:'c' }}">{{ today_next_meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time></p>
         <h4><a href="{% url 'meeting_detail' today_next_meeting.pk %}">{{ today_next_meeting.title }}</a></h4>
         <p class="muted">{{ today_next_meeting.committee.name }}{% if today_next_meeting.location %} · {{ today_next_meeting.location }}{% endif %}</p>
         <a class="today-work-action" href="{% url 'meeting_detail' today_next_meeting.pk %}">Sitzung und Unterlagen öffnen</a>

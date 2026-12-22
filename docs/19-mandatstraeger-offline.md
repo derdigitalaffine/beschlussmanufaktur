@@ -4,6 +4,8 @@ Der Arbeitsbereich zeigt nur im ausdrücklich gewählten Kontext freigegebene Si
 
 Offline-Mappen und Offline-Schriftführung verwenden den nachstehenden Vorbereitungs- und Abgleichvertrag.
 
+Im Arbeitsbereich stehen bei Sitzungen Datum und Uhrzeit in der eingestellten Ortszeit sowie Gremium und Sitzungsort (falls angegeben). Bei freigegebenen Vorlagen zeigt die Trefferliste die Fassung, die im aktuellen Kontext zum Lesen bereitsteht.
+
 ## Abgleichvertrag für Offline-Schriftführung
 
 Die Vorbereitung wird ausdrücklich online angefordert und erhält eine signierte, konto-/kontext-/sitzungs-/gerätegebundene Freigabe für maximal sieben Tage, begrenzt durch das Rollenende. Offline kann die Oberfläche bereits gespeicherte Unterlagen anzeigen und Ereignisse vorbereiten; sie verlängert keine Serverrechte. Abgleich ist eine ausdrückliche Aktion nach erneutem Anmelden im passenden Kontext. Aktuelle Fachrechte, führender Dienst, Zentralversion und ursprüngliche Sitzungsepoche müssen passen. Eine abgelaufene Sitzungshoheit darf nur bei unverändertem Stand/gleicher Epoche erneut übernommen werden. Übernahme durch Vorsitz oder andere Änderungen führen zu einem sichtbaren Konflikt. Kein automatisches Zusammenführen.

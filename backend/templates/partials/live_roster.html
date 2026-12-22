@@ -1,0 +1,23 @@
+<table class="live-roster">
+  <caption>Teilnehmende der Sitzung</caption>
+  <thead><tr><th scope="col">Person / Funktion</th><th scope="col">Anwesenheit / Stimmrecht</th></tr></thead>
+  {% for person in people %}
+  <tbody>
+    <tr>
+      <th scope="row"><strong>{{ person.name }}</strong>
+        {% if person.function %}<span>{{ person.function }}</span>{% endif %}
+        {% if person.substitutes_for %}<span>Vertretung für {{ person.substitutes_for.name }}</span>{% endif %}
+      </th>
+      <td><strong>{% if person.present %}Anwesend{% else %}Abwesend{% endif %}</strong>
+        <span>{% if person.voting %}Stimmberechtigt{% else %}Kein Stimmrecht{% endif %}</span>
+        {% if person.conflicted %}<span>Befangen für aktuellen TOP</span>{% endif %}
+      </td>
+    </tr>
+    {% if writer %}
+    <tr class="live-roster-actions"><td colspan="2">
+      {% include 'partials/live_roster_actions.html' %}
+    </td></tr>
+    {% endif %}
+  </tbody>
+  {% endfor %}
+</table>

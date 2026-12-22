@@ -1,4 +1,5 @@
 @charset "UTF-8";
+.template-editor{overflow-wrap:anywhere}
 .template-editor .ui-header{margin-bottom:1.35rem}
 .template-editor .template-kind-choice{margin:0 0 1rem}
 .template-editor .template-kind-choice summary,.template-editor .template-optional-section summary{cursor:pointer;font-weight:730}
@@ -12,7 +13,7 @@
 .template-editor .template-editor-form{display:grid;gap:1rem}
 .template-editor .template-edit-section,.template-editor .template-optional-section{margin:0}
 .template-editor .template-section-head{display:flex;align-items:flex-start;gap:1rem;margin:0 0 1.5rem}
-.template-editor .template-section-num{width:39px;min-width:39px;height:39px;display:grid;place-items:center;border-radius:10px;border:1px solid #b3cabb;color:var(--ui-brand);font-weight:760;background:#ecf5ef}
+.template-editor .template-section-num{flex:0 0 39px;width:39px;min-width:39px;height:39px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--bm-reading-divider);color:var(--bm-reading-ink);font-weight:760;background:var(--bm-reading-tint)}
 .template-editor .template-section-head h2{font-size:1.3rem;margin:0 0 .3rem}
 .template-editor .template-section-head p{font-size:.88rem;color:var(--ui-muted);margin:0}
 .template-editor .template-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}
@@ -27,7 +28,18 @@
 .template-editor .template-field-error{margin:.1rem 0 0;color:#8a3029;font-size:.82rem;font-weight:700}
 .template-editor .has-error :where(input,select,textarea){border:2px solid #ad4b3b}
 .template-editor .template-editor-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.4rem;padding-top:1rem;border-top:1px solid var(--ui-border)}
-.template-editor .template-optional-section summary{font-size:1.1rem}
+.bm-private-ui .template-editor #public-draft-editor summary{
+  min-block-size:44px;padding:.65rem .55rem;font-size:1rem;overflow-wrap:anywhere;
+  border:1px solid var(--bm-reading-divider);border-radius:8px;
+  color:var(--bm-reading-ink);background:var(--bm-reading-tint);
+}
+.bm-private-ui .template-editor #public-draft-editor :is(summary,textarea):focus-visible{
+  outline:3px solid var(--bm-reading-ink);outline-offset:3px;
+}
+.template-editor .template-draft-status{
+  display:block;margin-block-start:.2rem;
+  font-size:.8rem;font-weight:650;
+}
 .template-editor .template-optional-section .ui-note{margin:1rem 0}
 .template-editor .template-optional-section .template-field{margin:1rem 0 0}
 .template-editor .editor-tools{gap:.45rem}
@@ -35,7 +47,7 @@
 .template-editor .editor-tools button{min-height:40px;padding:.5rem .75rem;background:var(--ui-surface-alt);border:1px solid #bdd0c2;color:var(--ui-text)}
 .template-editor .editor-tools button:hover{background:#e4f0e7}
 @media(max-width:660px){
-.template-editor .template-fields-grid{grid-template-columns:1fr}
+.template-editor .template-fields-grid{grid-template-columns:minmax(0,1fr)}
 .template-editor .template-editor-actions{flex-direction:column}
 .template-editor .template-editor-actions .ui-button{width:100%}
 .template-editor .template-edit-section,.template-editor .template-optional-section{padding:1.1rem}

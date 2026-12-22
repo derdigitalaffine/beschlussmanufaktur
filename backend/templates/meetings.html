@@ -18,22 +18,19 @@
 
   {% if next_meeting %}
   <section class="ui-panel upcoming-meeting" aria-labelledby="upcoming-heading">
-    <div class="upcoming-date" aria-hidden="true">
+    <time class="upcoming-date" datetime="{{ next_meeting.starts_at|date:'Y-m-d' }}">
       <strong>{{ next_meeting.starts_at|date:"d" }}</strong>
       <span>{{ next_meeting.starts_at|date:"M Y" }}</span>
-    </div>
+    </time>
     <div class="upcoming-main">
-      <span class="ui-kicker">Ihr nächster zugänglicher Termin</span>
-      <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}">{{ next_meeting.title }}</a></h2>
+      <span class="ui-kicker">{% if next_meeting_is_live %}Laufende Sitzung{% else %}Ihr nächster zugänglicher Termin{% endif %}</span>
+      <h2 id="upcoming-heading"><a href="{% url 'meeting_detail' next_meeting.pk %}{{ detail_filter_suffix }}">{{ next_meeting.title }}<span class="meeting-open-cue">Sitzung öffnen <span aria-hidden="true">↗</span></span></a></h2>
       <p>{{ next_meeting.committee.name }} · <time datetime="{{ next_meeting.starts_at|date:'c' }}">{{ next_meeting.starts_at|date:"H:i" }} Uhr</time>{% if next_meeting.location %} · {{ next_meeting.location }}{% endif %}</p>
     </div>
-    <div class="upcoming-actions">
-      <span class="ui-tag" data-tone="{{ next_meeting.ui_tone }}">{{ next_meeting.ui_status }}</span>
-      <a class="ui-button" href="{% url 'meeting_detail' next_meeting.pk %}">Sitzung öffnen</a>
-    </div>
+    <span class="ui-tag upcoming-status" data-tone="{{ next_meeting.ui_tone }}">{{ next_meeting.ui_status }}</span>
   </section>
   {% else %}
-  <div class="ui-note">Für diesen Arbeitskontext ist aktuell keine zukünftige, für Sie zugängliche Sitzung vorhanden. Vergangene Sitzungen bleiben über die Suche erreichbar.</div>
+  <div class="ui-note">Für diesen Arbeitskontext ist aktuell keine laufende oder kommende Sitzung zugänglich. Andere Sitzungen bleiben über die Suche erreichbar.</div>
   {% endif %}
 
   <section class="ui-summary" aria-label="Überblick über zugängliche Sitzungen">
@@ -46,7 +43,7 @@
     {% endfor %}
   </section>
 
-  <form class="ui-filter" role="search" aria-label="Sitzungen suchen und filtern" method="get" action="{% url 'meetings' %}">
+  <form class="ui-filter" role="search" aria-label="Sitzungen suchen und filtern" method="get" action="{% url 'meetings' %}#meetings-title">
     <div class="ui-filter-field">
       <label for="meeting-search">Sitzung, Gremium oder Ort</label>
       <input type="search" id="meeting-search" name="q" maxlength="100" value="{{ query }}" placeholder="Zum Beispiel Bauausschuss">
@@ -62,26 +59,26 @@
     </div>
     <div class="ui-filter-actions">
       <button class="ui-button" type="submit">Ergebnisse anzeigen</button>
-      {% if query or state %}<a class="ui-button ui-button--subtle" href="{% url 'meetings' %}">Filter zurücksetzen</a>{% endif %}
+      {% if query or state %}<a class="ui-button ui-button--subtle" href="{% url 'meetings' %}#meetings-title">Filter zurücksetzen</a>{% endif %}
     </div>
   </form>
 
   <section aria-labelledby="meetings-title">
     <div class="ui-section-heading">
-      <h2 id="meetings-title">Sitzungen im Überblick</h2>
-      <p aria-live="polite">{{ meetings|length }} Termine angezeigt{% if state or query %} · Filter aktiv{% endif %}</p>
+      <h2 id="meetings-title" tabindex="-1">Sitzungen im Überblick</h2>
+      <p aria-live="polite">{{ meetings|length }} Termin{{ meetings|length|pluralize:"e" }} angezeigt{% if state or query %} · Filter aktiv{% endif %}</p>
     </div>
     {% if meetings %}
     <ul class="ui-list">
       {% for meeting in meetings %}
       <li class="ui-item">
-        <div class="meeting-date" aria-label="{{ meeting.starts_at|date:'d.m.Y' }}">
+        <time class="meeting-date" datetime="{{ meeting.starts_at|date:'Y-m-d' }}">
           <strong>{{ meeting.starts_at|date:"d" }}</strong>
           <span>{{ meeting.starts_at|date:"M Y" }}</span>
-        </div>
+        </time>
         <div class="ui-item-main">
           <span class="ui-kicker">{{ meeting.committee.name }}</span>
-          <h3 class="ui-item-title"><a href="{% url 'meeting_detail' meeting.pk %}">{{ meeting.title }}</a></h3>
+          <h3 class="ui-item-title"><a href="{% url 'meeting_detail' meeting.pk %}{{ detail_filter_suffix }}">{{ meeting.title }}<span class="meeting-open-cue">Sitzung öffnen <span aria-hidden="true">↗</span></span></a></h3>
           <div class="ui-item-meta">
             <span><time datetime="{{ meeting.starts_at|date:'c' }}">{{ meeting.starts_at|date:"H:i" }} Uhr</time></span>
             {% if meeting.location %}<span>{{ meeting.location }}</span>{% endif %}
@@ -90,7 +87,6 @@
         </div>
         <div class="ui-item-aside">
           <span class="ui-tag" data-tone="{{ meeting.ui_tone }}">{{ meeting.ui_status }}</span>
-          <a class="meeting-open" href="{% url 'meeting_detail' meeting.pk %}">Sitzung öffnen <span aria-hidden="true">↗</span></a>
         </div>
       </li>
       {% endfor %}
@@ -100,10 +96,9 @@
       <h3>Keine passenden Sitzungen</h3>
       {% if query or state %}
       <p>Ihre Suche bzw. der Bearbeitungsstand hat keine für diesen Kontext freigegebenen Treffer ergeben.</p>
-      <a class="ui-button" href="{% url 'meetings' %}">Alle zugänglichen Sitzungen anzeigen</a>
+      <a class="ui-button" href="{% url 'meetings' %}#meetings-title">Alle zugänglichen Sitzungen anzeigen</a>
       {% else %}
       <p>Noch keine zugängliche Sitzung für diesen Arbeitskontext. Der Sitzungsdienst plant Sitzungen für das zuständige Gremium.</p>
-      {% if can_plan %}<a class="ui-button ui-button--primary" href="{% url 'meeting_new' %}">Sitzung planen</a>{% endif %}
       {% endif %}
     </div>
     {% endif %}

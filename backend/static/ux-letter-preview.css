@@ -1,0 +1,18 @@
+.bm-letter-preview{
+  background:#fff;border:1px solid var(--bm-reading-divider);border-radius:8px;
+  color:#192b3a;padding:clamp(1rem,3vw,2rem);margin-block:1rem;
+  overflow-wrap:anywhere;line-height:1.55;
+}
+.bm-letter-preview p{margin-block:0 .7rem}
+.bm-letter-preview .bm-letter-sender{font-size:1.15rem;font-weight:800;color:var(--bm-reading-ink);margin-bottom:1.4rem}
+.bm-letter-preview .bm-letter-header{display:grid;grid-template-columns:3fr 2fr;gap:1rem;margin-bottom:1.15rem}
+.bm-letter-preview .bm-letter-header dl{margin:0;font-size:.875rem}
+.bm-letter-preview .bm-letter-header dt{color:var(--bm-reading-ink);font-weight:750}
+.bm-letter-preview .bm-letter-header dd{margin:0 0 .45rem}
+.bm-letter-preview .bm-letter-address,.bm-letter-preview .bm-letter-context{font-weight:700}
+.bm-letter-preview h3{margin:0 0 .3rem;color:var(--bm-reading-ink)}
+.bm-letter-preview .bm-letter-context{margin-bottom:1.15rem}
+.bm-letter-preview .bm-letter-enclosures{margin-block:.9rem 0;font-size:.9rem}
+@media(max-width:600px){
+  .bm-letter-preview .bm-letter-header{grid-template-columns:minmax(0,1fr)}
+}

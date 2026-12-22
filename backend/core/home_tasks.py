@@ -8,21 +8,24 @@ from datetime import date
 from django.conf import settings
 from django.utils import timezone
 
+from . import meeting_focus
 from .meetings_service import meeting_access
 from .models import Decision, Meeting
 
 
 def today_tasks(context, user):
-    """Nächsten zugänglichen Termin und höchstens vier eigene offene Beschlüsse liefern."""
+    """Laufende oder nächste zugängliche Sitzung und bis zu vier eigene Beschlüsse liefern."""
     result = {"today_next_meeting": None, "today_decisions": [], "today_open_count": 0}
     if context is None or settings.SERVER_ROLE == "public":
         return result
 
-    # Sitzung nur anzeigen, wenn die gegenwärtige Fachberechtigung das Lesen erlaubt.
+    # Leserechte gelten unverändert für jede einzelne Sitzung.
     meetings = (
-        Meeting.objects.filter(organization=context.organization, starts_at__gte=timezone.now())
+        Meeting.objects.filter(organization=context.organization)
         .select_related("committee")
-        .order_by("starts_at")
+        .annotate(focus_priority=meeting_focus.priority())
+        .filter(focus_priority__lt=meeting_focus.INACTIVE)
+        .order_by("focus_priority", "starts_at", "pk")
     )
     for meeting in meetings.iterator(chunk_size=100):
         if meeting_access(context, "read", meeting):

@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods,require_POST
 from .models import Meeting,MeetingLease,MeetingEvent,AgendaItem,MeetingParticipant,ConflictOfInterest,ItemNote,Motion
 from .permissions import active_context
 from .meetings_service import meeting_access
+from .agenda_numbering import agenda_numbers, display_label, grouped_agenda
 from .live_service import activate,claim,renew,roster,write,quorum
 
 class ActivationForm(forms.Form):
@@ -72,10 +73,15 @@ def workspace(request,meeting_id):
     for person in people:person.conflicted=person.pk in conflicts
     note=ItemNote.objects.filter(item=obj.active_item).first() if private and obj.active_item_id else None
     items=obj.items.filter(removed=False)
-    if not meeting_access(context,'private',obj):items=items.filter(public=True)
+    if not private:items=items.filter(public=True)
+    items=list(items)
+    labels=agenda_numbers(items)
+    for item in items:
+        item.display_label=labels[str(item.pk)]['display_label']
+    active_label=labels.get(str(obj.active_item_id), {}).get('display_label') or (display_label(obj.active_item) if obj.active_item_id else '')
     events=obj.events.order_by('-version')
-    if not meeting_access(context,'private',obj):events=events.none()
-    return render(request,'live_workspace.html',{'context':context,'obj':obj,'items':items,'people':people,'writer':writer,'epoch':lease.epoch if lease else 0,'can_claim':obj.leading_server==settings.SERVER_ROLE and request.user.pk in (obj.chair_id,obj.scribe_id),'quorum':quorum(obj,obj.active_item) if private else {'present':'nicht freigegeben','required':None,'calculated':None},'note':pending_text if error and pending_text is not None else note.markdown if note else '', 'events':events[:100],'motions':Motion.objects.filter(item=obj.active_item).order_by('position') if private and obj.active_item_id else [],'error':error,'event_id':uuid.uuid4()})
+    if not private:events=events.none()
+    return render(request,'live_workspace.html',{'context':context,'obj':obj,'agenda_groups':grouped_agenda(items),'active_label':active_label,'people':people,'writer':writer,'epoch':lease.epoch if lease else 0,'can_claim':obj.leading_server==settings.SERVER_ROLE and request.user.pk in (obj.chair_id,obj.scribe_id),'quorum':quorum(obj,obj.active_item) if private else {'present':'nicht freigegeben','required':None,'calculated':None},'note':pending_text if error and pending_text is not None else note.markdown if note else '', 'events':events[:100],'motions':Motion.objects.filter(item=obj.active_item).order_by('position') if private and obj.active_item_id else [],'error':error,'event_id':uuid.uuid4()})
 
 @login_required
 @require_POST
