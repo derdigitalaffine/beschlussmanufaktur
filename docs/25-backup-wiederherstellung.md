@@ -25,7 +25,27 @@ Laufzeitgeheimnisse aus `.env`, Datenverschlüsselungs-/Sicherungsschlüssel und
 
 ## Täglich und vor Updates
 
-Die Vorlagen `ops/beschlussmanufaktur-backup@.service`/`.timer` nach `/etc/systemd/system/` installieren. Arbeitsverzeichnis `/srv/beschlussmanufaktur` und Pythonumgebung anpassen; `/etc/beschlussmanufaktur/backup-internal.env` beziehungsweise `backup-external.env` enthält `BACKUP_TARGET` und `BACKUP_KEY_FILE`. Timer bewusst mit `systemctl enable --now beschlussmanufaktur-backup@internal.timer` beziehungsweise `external.timer` aktivieren. Standard 02:30 mit kleiner Zufallsverschiebung. Für ein Vorupdate-Backup denselben Befehl vor jeder Migration ausführen und erfolgreichen Status kontrollieren; Update bei fehlgeschlagener Sicherung abbrechen.
+Die Vorlagen `ops/beschlussmanufaktur-backup@.service`/`.timer` nach `/etc/systemd/system/` installieren. Arbeitsverzeichnis `/srv/beschlussmanufaktur` und Pythonumgebung anpassen; `/etc/beschlussmanufaktur/backup-internal.env` beziehungsweise `backup-external.env` enthält `BACKUP_TARGET` und `BACKUP_KEY_FILE`.
+
+**Vor der ersten Timer-Aktivierung:** Den in `ExecStart` hinterlegten Python-Interpreter mit dem Dienstkonto und im vorgesehenen Arbeitsverzeichnis prüfen. Bei unveränderter Vorlage ist das dort `/usr/bin/python3 ops/backup.py backup --help`. Bei angepasster Installation den tatsächlich konfigurierten Interpreter verwenden. Der Aufruf lädt die Python-Abhängigkeiten, liest aber keinen Sicherungsschlüssel, startet keinen Dienst und erzeugt kein Archiv. Scheitert er, den Timer noch nicht aktivieren. Ein erfolgreicher Hilfeaufruf ersetzt keinen belegten Lauf des geplanten Dienstes.
+
+Erst danach den passenden Timer bewusst mit `systemctl enable --now beschlussmanufaktur-backup@internal.timer` beziehungsweise `external.timer` aktivieren. Standard 02:30 mit kleiner Zufallsverschiebung. Vor jeder Migration eine Sicherung ausführen und den erfolgreichen Lauf belegen; bei fehlgeschlagener Sicherung nicht aktualisieren.
+
+### Den letzten Lauf und die letzte gute Sicherung getrennt prüfen
+
+Der Timer zeigt den Zeitplan, nicht das Ergebnis der Sicherung. Prüfe für jede installierte Profilinstanz den Dienst und sein Journal. Die folgenden Befehle lesen nur, sie starten oder aktivieren nichts. Für eine separate externe Installation `internal` durch `external` ersetzen.
+
+```bash
+systemctl list-timers --all beschlussmanufaktur-backup@internal.timer
+systemctl show beschlussmanufaktur-backup@internal.service \
+  --property=Result --property=ExecMainCode --property=ExecMainStatus
+journalctl -u beschlussmanufaktur-backup@internal.service -n 40 --no-pager
+```
+
+- **Letzter Versuch:** Ergebnis und Uhrzeit des erwarteten Laufs im Dienstjournal prüfen. Ein abgeschlossener `oneshot`-Dienst muss nicht dauerhaft aktiv sein. Fehlender oder nicht zuordenbarer Journaleintrag ist kein Erfolgsnachweis.
+- **Letzter gültiger Sicherungspunkt:** Zeitstempel im privaten `last-backup.json`, Archivdatei und Prüfsumme getrennt prüfen. Ein früher Fehler, etwa eine fehlende Schlüsseldatei oder ein nicht laufendes Backend, kann die Statusdatei der letzten erfolgreichen Sicherung unverändert lassen. Ein altes `ok: true` bestätigt dann nur den früheren Lauf, nicht diesen Versuch.
+  Für `internal` und `external` getrennte Zielverzeichnisse verwenden. `last-backup.json` gehört zum Zielordner und enthält bei einem gemeinsam genutzten Ziel nur den zuletzt dort geschriebenen Status. Vor dem Restore daher `stack`, Profilpräfix im Archivnamen und Prüfsumme gemeinsam abgleichen.
+- **Entscheidung vor Updates:** Bei einem fehlgeschlagenen oder nicht nachgewiesenen aktuellen Lauf nicht aktualisieren. Ursache beheben, Sicherung erneut bewusst ausführen und die Wiederherstellbarkeit des gewählten Archivs unabhängig prüfen. Alte geprüfte Archive dabei behalten.
 
 ## Restore und Rückweg
 
