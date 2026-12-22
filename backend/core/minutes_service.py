@@ -49,6 +49,25 @@ def renderable_minutes(markdown, *, compact_roster=False):
     return re.sub(pattern, as_table, markdown, count=1, flags=re.MULTILINE | re.DOTALL)
 
 
+def _result_text(vote, result):
+    """Render the stored count, never recalculate a decision or alter an archive."""
+    if not isinstance(result.get("counts"), dict):
+        return str(result)
+    counts = result["counts"]
+    lines = [f"{roster_cell(option)}: {counts.get(option, 0)}"
+             for option in dict.fromkeys([*vote.options, *counts])]
+    for key, label in (("invalid", "Ungültig"), ("missing", "Nicht abgegeben"),
+                       ("eligible", "Stimmberechtigt"), ("required", "Erforderliche Ja-Stimmen")):
+        if key in result:
+            lines.append(f"{label}: {result[key]}")
+    if result.get("leaders"):
+        lines.append("Meiste Stimmen: " + ", ".join(roster_cell(name) for name in result["leaders"]))
+    outcome = {"accepted": "Mehrheit erreicht", "rejected": "Mehrheit nicht erreicht",
+               "chair_determination_required": "Feststellung durch den Vorsitz maßgeblich"}
+    lines.append(outcome.get(result.get("outcome"), "Ausgang offen"))
+    return " · ".join(lines)
+
+
 def generated(meeting):
     text=f'# Niederschrift · {meeting.title}\n\n{timezone.localtime(meeting.starts_at):%d.%m.%Y, %H:%M} Uhr · {meeting.location}\n\n## Besetzung\n\n'
     roster = list(meeting.roster.order_by("name", "id"))
@@ -77,8 +96,8 @@ def generated(meeting):
         note=ItemNote.objects.filter(item=item).first()
         if note:text+=note.markdown+'\n\n'
         for motion in item.motions.all():text+=f'### Antrag · {motion.applicant}\n\n{motion.wording}\n\n'
-        for d in Decision.objects.filter(vote__item=item):
-            text+=f'### Beschluss {d.pk}\n\n{d.wording}\n\nErgebnis: {d.result}\n\nFeststellung: {d.chair_confirmation}\n\n'
+        for d in Decision.objects.filter(vote__item=item).select_related("vote"):
+            text+=f'### Beschluss {d.pk}\n\n{d.wording}\n\nErgebnis: {_result_text(d.vote, d.result)}\n\nFeststellung: {d.chair_confirmation}\n\n'
             if d.vote.mode=='named':
                 for ballot in d.vote.ballots.select_related('participant'):text+=f'- {ballot.participant.name}: {ballot.choice}\n'
     if len(text)>200000:raise ValidationError('Journal überschreitet die Niederschriftsgrenze. Vor Erstellung fachlich aufteilen; es wurde nichts gekürzt.')

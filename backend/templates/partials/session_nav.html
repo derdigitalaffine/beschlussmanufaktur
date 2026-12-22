@@ -1,0 +1,8 @@
+<nav class="session-nav" aria-label="Sitzungsablauf">
+  <a href="{% url 'meeting_detail' obj.pk %}#tagesordnung"><span data-fa-icon="meetings" aria-hidden="true"></span>Tagesordnung</a>
+  <a href="{% url 'live_workspace' obj.pk %}" {% if step == 'live' %}aria-current="page"{% endif %}><span data-fa-icon="users" aria-hidden="true"></span>Sitzungsführung</a>
+  {% if private %}
+  <a href="{% url 'votes' obj.pk %}" {% if step == 'votes' %}aria-current="page"{% endif %}><span data-fa-icon="decisions" aria-hidden="true"></span>Abstimmungen</a>
+  <a href="{% url 'minutes' obj.pk %}" {% if step == 'minutes' %}aria-current="page"{% endif %}><span data-fa-icon="documents" aria-hidden="true"></span>Niederschrift</a>
+  {% endif %}
+</nav>

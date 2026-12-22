@@ -1,7 +1,7 @@
 'use strict';
 const heartbeat=document.querySelector('#live-heartbeat');
 const connection=document.querySelector('#live-connection');
-let originalVersion=null;
+let originalVersion=connection?.dataset.version ? Number(connection.dataset.version) : null;
 async function pulse(){
   try{
     if(heartbeat){const res=await fetch(heartbeat.dataset.url,{method:'POST',headers:{'X-CSRFToken':heartbeat.querySelector('[name=csrfmiddlewaretoken]').value},body:new FormData(heartbeat)});if(!res.ok)throw Error('Schriftführung ist abgelaufen oder übernommen. Neu laden und prüfen.');}
@@ -18,11 +18,26 @@ for(const form of document.querySelectorAll('form[method=post]'))form.addEventLi
 for(const form of document.querySelectorAll('form[method=post]')){
   form.addEventListener('submit',event=>{
     const submitter=event.submitter;
+    if(submitter?.dataset.confirmAbort==="true" && !window.confirm("Abstimmung wirklich abbrechen? Dieser Versuch wird nicht gewertet.")){event.preventDefault();return;}
     if(submitter?.dataset.confirmLiveEnd==='true'&&!window.confirm('Sitzung wirklich endgültig beenden? Die Livebearbeitung kann danach nicht fortgesetzt werden.')){
       event.preventDefault();return;
     }
     if(form.dataset.submitting==='true'){event.preventDefault();return;}
     form.dataset.submitting='true';
     if(submitter)submitter.setAttribute('aria-disabled','true');
+  });
+}
+
+// A TOP change or a separate attendance form must not silently discard the note.
+const noteField = document.querySelector('#live-current textarea[name="markdown"]');
+if (noteField) {
+  let saving = false;
+  noteField.form.addEventListener('submit', event => { saving = !event.defaultPrevented; });
+  window.addEventListener('pageshow', () => { saving = false; });
+  window.addEventListener('beforeunload', event => {
+    if (!saving && noteField.value !== noteField.defaultValue) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
   });
 }

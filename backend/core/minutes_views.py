@@ -36,10 +36,16 @@ def workspace(request,meeting_id):
             else:
                 if not minutes:raise ValidationError('Noch keine Niederschrift.')
                 pending={'markdown':request.POST.get('markdown',''),'public_markdown':request.POST.get('public_markdown',''),'kind':request.POST.get('kind','result')}
+                if action == 'scribe_check' and any(
+                    field in request.POST and pending[field].replace('\r\n', '\n') != getattr(minutes, field).replace('\r\n', '\n')
+                    for field in ('markdown', 'public_markdown', 'kind')
+                ):
+                    raise ValidationError('Bitte zuerst die geänderte Fassung speichern und anschließend prüfen.')
                 change(context,minutes.pk,int(request.POST.get('version',0)),action,request.POST.get('reason',''),pending,request.POST.get('correction_meeting') or None)
         except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Fassung prüfen.'
         else:return redirect('minutes',meeting_id=obj.pk)
-    editable=meeting_access(context,'protocol',obj) and request.user.pk in (obj.scribe_id,obj.chair_id)
+    editable = (obj.leading_server == settings.SERVER_ROLE and obj.state != 'return_pending'
+                and meeting_access(context, 'protocol', obj) and request.user.pk in (obj.scribe_id, obj.chair_id))
     versions=minutes.versions.select_related('actor', 'correction_meeting').order_by('-version') if minutes else []
     chosen = None
     requested_versions = request.GET.getlist("version") if request.method == "GET" else []
