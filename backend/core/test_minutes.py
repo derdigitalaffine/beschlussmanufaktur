@@ -1,5 +1,6 @@
 import io
 from pypdf import PdfReader
+from docx import Document
 from django.test import TestCase,override_settings
 from django.core.exceptions import ValidationError,PermissionDenied
 from .test_meetings import MeetingFixture
@@ -54,6 +55,39 @@ class MinutesTests(MeetingFixture,TestCase):
         pdf = PdfReader(io.BytesIO(response.content))
         self.assertEqual([item.title for item in pdf.outline], ["Archiviertes Ergebnis"])
         self.assertNotIn("Neu und nicht Teil des Archivs", "\n".join(p.extract_text() for p in pdf.pages))
+
+    def test_archive_table_break_retains_layout_and_version(self):
+        def save(body):
+            self.action("save", data={"kind":"result", "markdown":body, "public_markdown":""})
+        old = (
+            "## Belegung\n\n| Person | Funktion |\n| --- | --- |\n"
+            "| MusterEins<br>MusterZwei | Vorsitz |\n"
+            "| ProbeEins &lt;br&gt; ProbeZwei | Rat |\n"
+            "| Folgezeile | Schriftführung |"
+        )
+        save(old)
+        save("## Andere Fassung\n\nDanachBearbeitet.")
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/2/"
+        pdf_response = self.client.get(url+"pdf/")
+        self.assertEqual(pdf_response.status_code, 200)
+        pdf = PdfReader(io.BytesIO(pdf_response.content))
+        plain = "\n".join(page.extract_text() for page in pdf.pages)
+        self.assertNotIn("DanachBearbeitet", plain)
+        self.assertIn("Folgezeile", plain)
+        self.assertEqual([o.title for o in pdf.outline], ["Belegung"])
+        self.assertEqual(pdf.root_object["/Lang"], "de-DE")
+
+        docx_response = self.client.get(url+"docx/")
+        self.assertEqual(docx_response.status_code, 200)
+        table = Document(io.BytesIO(docx_response.content)).tables[0]
+        self.assertEqual(table.cell(1,0).text,"MusterEins\nMusterZwei")
+        self.assertEqual(table.cell(2,0).text,"ProbeEins <br> ProbeZwei")
+        self.assertEqual(table.cell(3,0).text,"Folgezeile")
+
+        layout = "\n".join(page.extract_text(extraction_mode="layout") for page in pdf.pages)
+        self.assertRegex(layout, r"ProbeEins\s+<br>\s+ProbeZwei[^\n]*Rat")
+        self.assertNotRegex(layout, r"MusterEins[^\n]*MusterZwei")
+        self.assertRegex(layout, r"MusterEins[^\n]*\n[^\n]*MusterZwei")
 
     def test_archive_has_named_actions_and_historical_review_status(self):
         self.approve()

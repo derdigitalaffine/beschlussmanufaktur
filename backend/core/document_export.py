@@ -150,7 +150,9 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             rows=[]
             for index,row in enumerate(text):
                 style=styles['BMTableHead'] if index==0 else styles['BMTableCell']
-                rows.append([Paragraph(escape(cell),style) for cell in row]+['']*(cols-len(row)))
+                # Preserve explicit cell line breaks without interpreting cell text as markup.
+                cells = [Paragraph(escape(cell).replace("\n", "<br/>"), style) for cell in row]
+                rows.append(cells + [''] * (cols - len(row)))
             # Prefer whole rows, but allow a single oversized row to continue
             # on later pages with the same column headings.
             table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT',splitInRow=1)
