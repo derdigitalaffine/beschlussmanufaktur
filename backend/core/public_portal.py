@@ -8,7 +8,8 @@ from urllib.parse import parse_qsl, urlencode
 from heapq import nsmallest
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import DateTimeField, Func, Q
+from django.db.models.fields.json import KeyTextTransform
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -445,11 +446,41 @@ def _add_search_excerpts(records, query):
         record.search_excerpt = record.match_excerpt or _public_excerpt(record.body)
 
 
+def _sqlite_search_start(raw):
+    instant = _public_instant({"starts_at": raw}, "starts_at")
+    return instant.isoformat(timespec="microseconds") if instant else None
+
+
+class _SearchStart(Func):
+    # Keep invalid legacy values after valid instants.
+    output_field = DateTimeField()
+
+    def as_sqlite(self, compiler, connection, **extra_context):
+        connection.connection.create_function(
+            "bm_search_start", 1, _sqlite_search_start, deterministic=True,
+        )
+        return self.as_sql(compiler, connection, function="bm_search_start")
+
+    def as_postgresql(self, compiler, connection, **extra_context):
+        value, params = compiler.compile(self.source_expressions[0])
+        # PostgreSQL 17 accepts offsetless timestamps and relative dates too.
+        pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})$"
+        sql = (
+            f"CASE WHEN {value} ~ %s AND pg_input_is_valid({value}, 'timestamptz') "
+            f"THEN ({value})::timestamptz END"
+        )
+        return sql, [*params, pattern, *params, *params]
+
+
 @require_GET
 def index(request):
     records = _portal_records(request)
     show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
-    page = Paginator(_filtered_records(records, request.GET), 20).get_page(request.GET.get("page"))
+    start = _SearchStart(KeyTextTransform("starts_at", "metadata"))
+    hits = _filtered_records(records, request.GET).order_by(
+        "kind", start.asc(nulls_last=True), "title", "id",
+    )
+    page = Paginator(hits, 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
     term = request.GET.get("q", "").strip()[:200]
     _add_search_excerpts(page.object_list, term)

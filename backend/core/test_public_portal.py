@@ -21,6 +21,37 @@ class PortalTests(TestCase):
     def setUp(self):
         self.org=uuid.uuid4();self.committee=uuid.uuid4();self.rf=RequestFactory()
         self.record=PublicRecord.objects.create(id=uuid.uuid4(),organization_id=self.org,kind='meeting',title='Rat öffentlich',body='Öffentlicher Haushaltsplan',metadata={'starts_at':'2026-10-08T18:00:00+02:00','ends_at':'2026-10-08T20:00:00+02:00','location':'Saal\nBEGIN:VEVENT','committee_id':str(self.committee)})
+
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
+    def test_search_orders_fallback_hour_before_pagination(self):
+        PortalConfiguration.objects.create(
+            organization_id=self.org, domains=["rat.example.org"], organizations=[str(self.org)],
+        )
+
+        def publish(label, start, org=None):
+            return PublicRecord.objects.create(
+                id=uuid.uuid4(), organization_id=org or self.org, kind="meeting",
+                title="Herbst " + label, metadata={"starts_at": start},
+            )
+
+        for minute in range(19):
+            publish(str(minute), f"2026-10-25T01:{minute:02d}:00+02:00")
+        early = publish("Z", "2026-10-25T02:45:00+02:00")
+        late = publish("A", "2026-10-25T02:15:00+01:00")
+        same = publish("B", "2026-10-25T01:15:00Z")
+        invalid = publish("Alt", "2026-02-31T12:00:00Z")
+        publish("Fremd", "2026-10-25T00:01:00Z", uuid.uuid4())
+
+        def hits(page, **filters):
+            response = self.client.get("/", {"q": "Herbst", "page": page, **filters},
+                                       HTTP_HOST="rat.example.org")
+            return list(response.context["page"])
+
+        self.assertEqual(hits(1)[-1], early)
+        self.assertEqual(hits(2), [late, same, invalid])
+        self.assertEqual(hits(2, von="2026-10-25", bis="2026-10-25",
+                              organisation=str(self.org)), [late, same])
+
     @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public", ALLOWED_HOSTS=["rat.example.org"])
     def test_repeated_local_meeting_times_show_offsets_on_all_public_surfaces(self):
         PortalConfiguration.objects.create(
