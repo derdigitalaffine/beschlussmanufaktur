@@ -46,7 +46,8 @@
   .bm-workbench-actions{width:100%;display:flex}
   .bm-workbench-actions a{flex:1 1 auto}
   .bm-workbench-index{padding:.45rem .5rem}
-  .bm-index-label span{display:none}
+  .bm-index-label .mantine-Badge-label > span{display:none}
+  .bm-index-label svg{margin-right:0}
 }
 @media(max-width:420px){
   .bm-workbench-banner.mantine-Paper-root{padding:1rem}
