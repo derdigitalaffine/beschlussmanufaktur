@@ -22,7 +22,10 @@
       </div>
       <div class="ui-hero-actions">
         {% if can_plan and obj.state == 'preparation' %}
-        <a href="{% url 'meeting_agenda_new' obj.pk %}" class="ui-button ui-button--primary">Tagesordnung ergänzen</a>
+        <a href="{% url 'meeting_agenda_new' obj.pk %}" class="ui-button ui-button--primary"><span class="reading-glyph" data-fa-icon="add" aria-hidden="true"></span>TOP hinzufügen</a>
+        {% if agenda_groups %}<a class="ui-button" href="#tagesordnung">Tagesordnung bearbeiten</a>{% endif %}
+        {% elif can_plan and obj.state == 'invited' %}
+        <a class="ui-button ui-button--primary" href="{% url 'meeting_amendment' obj.pk %}">Nachtrag beantragen</a>
         {% elif obj.state == 'live' %}
         <a href="{% url 'live_workspace' obj.pk %}" class="ui-button ui-button--primary">Live-Sitzung öffnen</a>
         {% elif obj.state == 'finished' %}
@@ -46,7 +49,7 @@
   <section class="meeting-agenda" id="tagesordnung" tabindex="-1" aria-labelledby="agenda-title">
     <div class="ui-section-heading">
       <h2 id="agenda-title">Tagesordnung</h2>
-      {% if can_plan %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">TOP hinzufügen</a>{% endif %}
+      {% if can_plan and obj.state == 'preparation' and agenda_groups %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">TOP hinzufügen</a>{% endif %}
     </div>
     {% if data.items %}
     {% for group in agenda_groups %}
@@ -69,7 +72,7 @@
           </div>
           {% endif %}
         </div>
-        {% if can_plan %}<div class="ui-item-aside"><a class="agenda-tap" href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.display_label }} · {{ item.title }}">TOP bearbeiten</a></div>{% endif %}
+        {% if can_plan and obj.state == 'preparation' %}<div class="ui-item-aside"><a class="agenda-tap ui-button agenda-edit" href="{% url 'meeting_agenda_edit' obj.pk item.id %}" aria-label="TOP bearbeiten: {{ item.display_label }} · {{ item.title }}"><span class="reading-glyph" data-fa-icon="edit" aria-hidden="true"></span>TOP bearbeiten</a></div>{% endif %}
       </li>
       {% endfor %}
     </ol>
@@ -78,16 +81,18 @@
     <div class="ui-empty">
       <h3>Noch keine Tagesordnung</h3>
       <p>Die einzelnen Beratungsgegenstände werden im Zuge der Sitzungsvorbereitung zusammengestellt. Öffentliche und nichtöffentliche Inhalte bleiben getrennt.</p>
-      {% if can_plan %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">Ersten TOP hinzufügen</a>{% endif %}
+      {% if can_plan and obj.state == 'preparation' %}<a class="ui-button" href="{% url 'meeting_agenda_new' obj.pk %}">Ersten TOP hinzufügen</a>{% endif %}
     </div>
     {% endif %}
-    {% if can_plan or can_invite %}
+    {% if can_plan and obj.state == 'preparation' or can_plan and obj.state == 'invited' or can_invite and obj.state == 'invited' %}
     <details class="ui-panel ui-panel--padded meeting-secondary">
       <summary>Planung, Nachträge und Einladungsversand verwalten</summary>
       <div class="meeting-admin-links">
-        {% if can_plan %}
+        {% if can_plan and obj.state == 'preparation' %}
         <a href="{% url 'meeting_edit' obj.pk %}">Planung bearbeiten</a>
         <a href="{% url 'meeting_agenda_new' obj.pk %}">Tagesordnungspunkt hinzufügen</a>
+        {% endif %}
+        {% if can_plan and obj.state == 'invited' %}
         <a href="{% url 'meeting_amendment' obj.pk %}">Dokumentierten Nachtrag erstellen</a>
         {% endif %}
         {% if can_invite %}<a href="{% url 'meeting_invite' obj.pk %}">Einladung / neuen Versandstand ausgeben</a>{% endif %}
@@ -117,7 +122,7 @@
       <a href="{% url 'live_workspace' obj.pk %}">Sitzungsführung</a>
       <a href="{% url 'minutes' obj.pk %}">Niederschrift</a>
       <a href="{% url 'personal_note' obj.pk %}">Meine persönliche Notiz</a>
-      <a href="{% url 'session_returns' obj.pk %}">Kontrollierte Rückgabe</a>
+      {% if can_return %}<a href="{% url 'session_returns' obj.pk %}">Kontrollierte Rückgabe</a>{% endif %}
       {% if can_invite %}<a href="{% url 'meeting_activate' obj.pk %}">Führenden Sitzungsserver festlegen</a>{% endif %}
     </div>
   </section>

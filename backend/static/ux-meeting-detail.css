@@ -83,3 +83,30 @@
 
 .meeting-detail .agenda-return-target {scroll-margin-block-start:5rem}
 .meeting-detail .agenda-return-target:target {outline:3px solid currentColor;outline-offset:3px;border-radius:4px}
+
+/* Planning, agenda and formal amendments share the meeting context. */
+.meeting-task {max-width:54rem;margin-inline:auto;overflow-wrap:anywhere}
+.meeting-task header {margin:1.3rem 0}
+.meeting-task h1,.meeting-task h2 {color:#003762;margin:.25rem 0}
+.meeting-task h1 {font-size:clamp(1.7rem,3vw,2.4rem)}
+.meeting-task h2 {font-size:1.2rem;border-bottom:1px solid #ccdce7;padding-bottom:.6rem}
+.meeting-task form.card {display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem}
+.meeting-task .task-field {display:grid;gap:.35rem;min-width:0}
+.meeting-task .task-field label {font-weight:700;color:#16354b;margin:0}
+.meeting-task .task-field :is(input:not([type=checkbox]),select,textarea) {
+  width:100%;min-width:0;max-width:100%;min-height:44px;background:white;
+  border:1px solid #69859b;color:#16354b;padding:.65rem;font:inherit;
+}
+.meeting-task .task-field textarea {min-height:9rem;resize:vertical}
+.meeting-task .task-field small {color:#465f72;font-size:.9rem}
+.meeting-task .task-check,.meeting-task .task-actions {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.meeting-task .task-check input {width:1.35rem;height:1.35rem;accent-color:#003762}
+.meeting-task .task-check label {cursor:pointer;padding-block:.65rem}
+.meeting-task .task-remove,.meeting-task .task-errors {background:#fff4ed;border-left:4px solid #a03712;padding:.8rem}
+.meeting-task .task-remove label,.meeting-task .errorlist {color:#862700}
+.meeting-task .task-errors a {display:block;text-decoration:underline}
+.meeting-task .task-actions {border-top:1px solid #ccdce7;padding-top:1rem;gap:1.4rem}
+.meeting-task .task-actions :is(a,button),.meeting-task .ui-back,
+.meeting-detail .agenda-edit {display:inline-flex;align-items:center;gap:.55rem;min-height:44px}
+.meeting-detail .agenda-reading-row .agenda-edit {background:#e8f1f8;color:#003762;border:1px solid #9db5c8;border-radius:4px;padding:.55rem .85rem}
+.meeting-detail .agenda-edit:hover {text-decoration:underline}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }} · Sitzungen · Beschlussmanufaktur{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-meeting-detail.css' %}">{% endblock %}
+{% block content %}
+{% url 'meetings' as calendar %}
+{% if obj %}{% url 'meeting_detail' obj.pk as detail %}{% endif %}
+<div class="meeting-task">
+  <a class="ui-back" href="{{ detail|default:calendar }}{% if item_id %}#agenda-top-{{ item_id }}{% elif agenda %}#tagesordnung{% endif %}"><span data-fa-icon="back" aria-hidden="true"></span> {% if agenda %}Zur Tagesordnung{% elif obj %}Zur Sitzung{% else %}Zum Sitzungskalender{% endif %}</a>
+  <header>
+    <p class="eyebrow">{% if obj %}{{ obj.title }} · {{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr{% else %}Sitzungskalender{% endif %}</p>
+    <h1>{{ title }}</h1>
+  </header>
+  <form method="post" class="card">
+    {% csrf_token %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {% if form.errors %}<div role="alert" class="task-errors">
+      <strong>Bitte prüfen Sie die Eingaben.</strong>{{ form.non_field_errors }}
+      {% for field in form.hidden_fields %}{{ field.errors }}{% endfor %}
+      {% for field in form.visible_fields %}{% if field.errors %}<a href="#{{ field.id_for_label }}">{{ field.label }}</a>{% endif %}{% endfor %}
+    </div>{% endif %}
+    {% for field in form.visible_fields %}
+      {% if agenda and field.name == 'position' %}<h2>Einordnung</h2>{% endif %}
+      {% if agenda and field.name == 'title' %}<h2>Betreff und Öffentlichkeit</h2>{% endif %}
+      {% if agenda and field.name == 'template' %}<h2>Unterlagen und Dauer</h2>{% endif %}
+      <div class="task-field{% if field.field.widget.input_type == 'checkbox' %} task-check{% endif %}{% if field.name == 'removed' %} task-remove{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}{{ field }}{{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}
+        {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+        {% if field.errors %}<div id="{{ field.auto_id }}_error">{{ field.errors }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="task-actions">
+      <button type="submit" class="primary"><span data-fa-icon="save" aria-hidden="true"></span> {{ submit }}</button>
+      <a href="{{ detail|default:calendar }}{% if item_id %}#agenda-top-{{ item_id }}{% elif agenda %}#tagesordnung{% endif %}">Abbrechen</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

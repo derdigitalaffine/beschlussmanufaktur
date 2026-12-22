@@ -137,7 +137,7 @@ def edit(request,meeting_id=None):
                 saved=form.save();AuditEvent.objects.create(actor=request.user,action='meeting.planned',object_id=str(saved.pk),metadata={'version':saved.version,'committee':str(saved.committee_id),'starts_at':saved.starts_at.isoformat()})
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:return redirect('meeting_detail',meeting_id=saved.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Sitzung planen'})
+    return render(request,'meeting_task.html', {'form': form, 'obj': obj if meeting_id else None, 'title': 'Sitzung bearbeiten' if meeting_id else 'Sitzung planen', 'submit': 'Planung speichern'})
 
 @login_required
 @require_http_methods(['GET'])
@@ -163,7 +163,7 @@ def detail(request,meeting_id):
     return render(request,'meeting_detail.html',{
         'calendar_url':calendar_url,'calendar_filtered':bool(list_filters),
         'context':context,'obj':obj,'data':data,'agenda_groups':groups,
-        'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
+        'can_return': meeting_access(context, 'protocol', obj), 'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
         'participants':obj.roster.select_related('substitutes_for').order_by('name', 'id')
             if meeting_access(context, 'private', obj) else (),
@@ -225,12 +225,33 @@ def agenda(request,meeting_id,item_id=None):
     context=active_context(request);obj=get_object_or_404(Meeting,pk=meeting_id)
     if not meeting_access(context,'plan',obj):raise PermissionDenied
     item=get_object_or_404(AgendaItem,pk=item_id,meeting=obj) if item_id else AgendaItem(meeting=obj,proposed_by=request.user)
-    form=AgendaForm(request.POST if request.method=='POST' else None,meeting=obj,context=context,instance=item,initial={'expected_version':obj.version})
+    if obj.state != 'preparation' or obj.leading_server != settings.SERVER_ROLE:
+        messages.warning(request, 'Direkte Änderungen sind nur in der lokalen Vorbereitung möglich.')
+        return redirect(reverse('meeting_detail', args=[obj.pk]) + '#tagesordnung')
+    initial = {'expected_version': obj.version}
+    if not item_id:
+        initial['position'] = (obj.items.aggregate(last=Max('position'))['last'] or 0) + 1
+    form = AgendaForm(request.POST if request.method == 'POST' else None,
+                      meeting=obj, context=context, instance=item, initial=initial)
+    form.fields['parent'].label_from_instance = lambda top: f"{top.position} · {top.title}"
+    form.fields['position'].help_text = 'Kleinere Werte stehen weiter oben. Die TOP-Nummer ergibt sich aus der Reihenfolge im jeweiligen Sitzungsteil.'
+    form.fields['public_title'].help_text = 'Bei nichtöffentlichen Punkten erforderlich. Keine vertraulichen Angaben eintragen.'
+    if not item_id:
+        form.fields.pop('removed')
     if request.method=='POST' and form.is_valid():
-        try:save_item(context,obj.pk,form.cleaned_data['expected_version'],{name:form.cleaned_data[name] for name in form.Meta.fields},item.pk if item_id else None)
+        try:
+            saved = save_item(context, obj.pk, form.cleaned_data['expected_version'],
+                              {name: form.cleaned_data[name] for name in form.Meta.fields if name in form.fields},
+                              item.pk if item_id else None)
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
-        else:return redirect('meeting_detail',meeting_id=obj.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Tagesordnungspunkt'})
+        else:
+            messages.success(request, 'TOP aus dem Entwurf entfernt.' if saved.removed else 'Tagesordnungspunkt gespeichert.')
+            anchor = 'tagesordnung' if saved.removed else f'agenda-top-{saved.pk}'
+            return redirect(reverse('meeting_detail', args=[obj.pk]) + '#' + anchor)
+    return render(request, 'meeting_task.html', {
+        'form': form, 'obj': obj, 'agenda': True, 'item_id': item_id,
+        'title': 'TOP bearbeiten' if item_id else 'TOP hinzufügen', 'submit': 'TOP speichern',
+    })
 
 class IssueForm(forms.Form):
     expected_version=forms.IntegerField(widget=forms.HiddenInput,min_value=1)
@@ -311,7 +332,7 @@ def amendment(request,meeting_id):
                 AuditEvent.objects.create(actor=request.user,action='meeting.amendment_requested',object_id=str(change.pk),metadata={'kind':change.kind,'reason':change.reason})
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:return redirect('meeting_detail',meeting_id=obj.pk)
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Dokumentierten Nachtrag beantragen'})
+    return render(request,'meeting_task.html', {'form': form, 'obj': obj, 'title': 'Dokumentierten Nachtrag beantragen', 'submit': 'Nachtrag beantragen'})
 
 @login_required
 @require_POST

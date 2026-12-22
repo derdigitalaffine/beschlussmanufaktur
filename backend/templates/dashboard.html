@@ -155,7 +155,7 @@
       <span class="step-number" aria-hidden="true">4</span>
       <div><h3>Beschluss &amp; Umsetzung</h3><p>Entscheidung nachvollziehen, Zuständigkeiten und Fristen im Blick behalten.</p>
       {% if internal %}<a href="{% url 'decisions' %}">Beschlusskontrolle öffnen</a>
-      {% else %}<a href="{% url 'member_desk' %}">Zugeordnete Unterlagen öffnen</a>{% endif %}</div>
+      {% else %}<a href="{% url 'member_desk' %}"><span data-fa-icon="desk" aria-hidden="true"></span>Zugeordnete Unterlagen öffnen</a>{% endif %}</div>
     </li>
   </ol>
 </section>
@@ -163,10 +163,10 @@
 <section class="workspace-shortcuts" aria-labelledby="shortcuts-title">
   <h2 id="shortcuts-title">Weitere Arbeitsbereiche</h2>
   <nav class="workspace-actions" aria-label="Weitere Arbeitsbereiche">
-    <a href="{% url 'member_desk' %}">Mein Arbeitsbereich</a>
-    {% if not internal %}<a href="{% url 'external_records' %}">Bereitgestellte Unterlagen</a>{% endif %}
-    <a href="{% url 'security' %}">Anmeldesicherheit</a>
-    {% if internal %}<a href="{% url 'emergency_request' %}">Notfallzugriff beantragen</a>{% endif %}
+    <a href="{% url 'member_desk' %}"><span data-fa-icon="desk" aria-hidden="true"></span>Mein Arbeitsbereich</a>
+    {% if not internal %}<a href="{% url 'external_records' %}"><span data-fa-icon="documents" aria-hidden="true"></span>Bereitgestellte Unterlagen</a>{% endif %}
+    <a href="{% url 'security' %}"><span data-fa-icon="security" aria-hidden="true"></span>Anmeldesicherheit</a>
+    {% if can_request_emergency %}<a href="{% url 'emergency_request' %}"><span data-fa-icon="info" aria-hidden="true"></span>Notfallzugriff beantragen</a>{% endif %}
   </nav>
 </section>
 

@@ -2,6 +2,7 @@
    Never render user-supplied icon markup; only definitions in this allowlist. */
 import { config, icon } from '@fortawesome/fontawesome-svg-core';
 import {
+  faPenToSquare, faPlus, faFloppyDisk,
   faHouse,
   faFileLines,
   faCalendarDays,
@@ -23,6 +24,7 @@ import {
 
 config.autoAddCss = false;
 const icons = {
+  edit: faPenToSquare, add: faPlus, save: faFloppyDisk,
   home: faHouse,
   documents: faFileLines,
   meetings: faCalendarDays,
