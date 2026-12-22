@@ -42,7 +42,11 @@ function domMarkdown(node) {
 }
 for(const area of document.querySelectorAll('[data-editor]')) {
   const button=document.createElement('button');button.type='button';button.textContent='Formatiert bearbeiten';
-  const surface=document.createElement('div');surface.className='formatted-editor markdown-preview';surface.contentEditable='true';surface.setAttribute('role','textbox');surface.setAttribute('aria-label','Formatierter Vorlagentext');surface.hidden=true;
+  const surface=document.createElement('div');surface.className='formatted-editor markdown-preview';surface.contentEditable='true';surface.setAttribute('role','textbox');const fieldLabel=area.labels?.[0];
+  if(fieldLabel && area.id){
+    if(!fieldLabel.id)fieldLabel.id=area.id+'-editor-label';
+    surface.setAttribute('aria-labelledby',fieldLabel.id);
+  }else{surface.setAttribute('aria-label','Formatierter Vorlagentext');}surface.hidden=true;
   const formatTools=document.createElement('div');formatTools.className='editor-tools';formatTools.hidden=true;
   for(const [label,command,arg] of [['Fett','bold',null],['Kursiv','italic',null],['Überschrift','formatBlock','h2'],['Absatz','formatBlock','p'],['Liste','insertUnorderedList',null]]) {const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{surface.focus();document.execCommand(command,false,arg);surface.dispatchEvent(new Event('input'));});formatTools.append(b);}
   const sync=()=>{if(!surface.hidden)area.value=domMarkdown(surface).trim()+'\n';};
