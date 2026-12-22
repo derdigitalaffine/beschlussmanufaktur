@@ -166,3 +166,23 @@ body.bm-private-ui #inhalt .bm-workbench-actions .mantine-Button-root[data-varia
   body.bm-guest-ui #inhalt .bm-auth-workspace {gap:1.25rem}
   body.bm-guest-ui #inhalt .bm-auth-intro h1 {overflow-wrap:anywhere}
 }
+/* Let German compound nouns and enlarged labels wrap instead of clipping. */
+body .topbar .brand,body #inhalt :is(.page-heading,.ui-hero,.ui-header,.bm-public-hero,.card,.bm-auth-intro,.bm-workbench-context),
+body #inhalt :is(h1,h2,h3,.eyebrow,.bm-auth-progress-step,.bm-auth-alternative) {
+  min-inline-size:0;overflow-wrap:anywhere;hyphens:auto;
+}
+body #inhalt .bm-workbench-breadcrumbs .mantine-Breadcrumbs-breadcrumb,
+body #inhalt .bm-auth-card .bm-auth-progress-step {
+  white-space:normal;overflow-wrap:anywhere;min-inline-size:0;
+}
+@media (max-width:56em) {
+  body.bm-guest-ui #inhalt .bm-auth-workspace {grid-template-columns:minmax(0,1fr)}
+  body.bm-guest-ui #inhalt .bm-auth-card {max-width:none}
+  body.bm-guest-ui #inhalt .bm-auth-intro::before {display:none}
+}
+@media (max-width:420px) {
+  body #inhalt .bm-workbench-banner-row > .mantine-Group-root:first-child {flex-wrap:wrap}
+  body #inhalt .bm-workbench-context {max-width:100%}
+  body #inhalt .bm-workbench-breadcrumbs {flex-wrap:wrap}
+  body .topbar .brand {max-width:100%;flex-wrap:wrap}
+}
