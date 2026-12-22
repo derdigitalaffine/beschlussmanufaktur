@@ -121,6 +121,14 @@ async function checkFormattedEditorLabels(browser) {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.goto(`${base}/tests/fixtures/workbench.html`, { waitUntil: 'networkidle' });
     await page.getByTestId('bm-workbench').waitFor();
+    const glyphs = await page.locator('.bm-workbench svg.svg-inline--fa:visible').evaluateAll(nodes =>
+      nodes.map(node => {
+        const { width, height } = node.getBoundingClientRect();
+        const em = parseFloat(getComputedStyle(node).fontSize);
+        return Math.max(width, height) / em;
+      }));
+    assert.ok(glyphs.length > 0 && glyphs.every(size => size >= 0.75 && size <= 1.5),
+      'Workbench icons follow local text size even with automatic Font Awesome CSS disabled');
     await checkShellContrast(page);
 
     assert.equal(await page.locator('.bm-workbench-breadcrumbs').getByText('Vorlagen').count(), 1);
@@ -177,6 +185,7 @@ async function checkFormattedEditorLabels(browser) {
     narrow.on('pageerror', (error) => pageErrors.push(error.message));
     await narrow.goto(`${base}/tests/fixtures/workbench.html`, { waitUntil: 'networkidle' });
     await narrow.getByTestId('bm-workbench').waitFor();
+    assert.ok(await narrow.locator(".bm-index-label svg").isVisible(), "Mobile section index keeps its icon");
     await noHorizontalOverflow(narrow, 'Protected workbench 360px');
     for (const selector of ['.global-nav a', '.global-search input', '.global-search button']) {
       assert.ok((await narrow.locator(selector).first().boundingBox()).height >= 44, `Touch target: ${selector}`);
