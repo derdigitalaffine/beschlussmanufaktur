@@ -97,3 +97,75 @@ class DecisionTests(MeetingFixture,TestCase):
         self.a.revoked_at = timezone.now()
         self.a.save()
         self.assertEqual(self.client.get(detail_path + suffix).status_code, 403)
+
+    def test_return_pending_and_protected_leader_hide_write_actions(self):
+        from django.test import override_settings
+        with override_settings(SERVER_ROLE='internal'):
+            before = self.d.version
+            url = f'/beschluesse/{self.d.pk}/'
+            for leader, state in [('internal','return_pending'), ('protected','live')]:
+                with self.subTest(leader=leader, state=state):
+                    self.meeting.leading_server = leader
+                    self.meeting.state = state
+                    self.meeting.save(update_fields=['leading_server','state'])
+                    response = self.client.get(url)
+                    self.assertContains(response, 'hier derzeit nur lesbar')
+                    self.assertNotContains(response, 'name="action"')
+                    for payload in ({'action':'progress','progress':'Nicht gespeichert'},
+                                    {'action':'assign'}, {'action':'assign','responsible':'unavailable'},
+                                    {'action':'assign','responsible':''}):
+                        result = self.client.post(url, {'version':before, **payload})
+                        self.assertEqual(result.status_code, 403)
+                    self.d.refresh_from_db()
+                    self.assertEqual(self.d.version, before)
+                    self.assertEqual(self.d.updates.count(), 0)
+
+    def test_assignment_options_are_active_unique_people(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import Organization
+        now = timezone.now()
+        another = Membership.objects.create(organization=self.org,user=self.staff,role='reviewer')
+        inactive = User.objects.create_user(username='inactive',email='inactive@example.org',is_active=False)
+        Membership.objects.create(organization=self.org,user=inactive,role='author')
+        stale = User.objects.create_user(username='stale',email='stale@example.org')
+        Membership.objects.create(organization=self.org,user=stale,role='author',revoked_at=now)
+        expired = User.objects.create_user(username='expired',email='expired@example.org')
+        Membership.objects.create(organization=self.org,user=expired,role='author',starts_at=now-timedelta(days=2),ends_at=now-timedelta(days=1))
+        future = User.objects.create_user(username='future',email='future@example.org')
+        Membership.objects.create(organization=self.org,user=future,role='author',starts_at=now+timedelta(days=1))
+        other = Organization.objects.create(name='Andere Gemeinde',kind='municipality')
+        outsider = User.objects.create_user(username='outside',email='outside@example.org')
+        Membership.objects.create(organization=other,user=outsider,role='author')
+        self.act('assign',responsible=self.staff)
+        response = self.client.get(f'/beschluesse/{self.d.pk}/')
+        self.assertEqual(response.status_code, 200)
+        choices = response.context['memberships']
+        self.assertEqual({m.user_id for m in choices},{self.clerk.pk,self.staff.pk})
+        self.assertEqual(len(choices),2)
+        staff_choice = next(m for m in choices if m.user_id==self.staff.pk)
+        self.assertIn(staff_choice.pk,(self.a.pk,another.pk))
+        self.assertContains(response, f'value="{staff_choice.pk}" selected', count=1)
+
+    def test_unavailable_assignment_cannot_be_implicitly_removed(self):
+        from django.utils import timezone
+        self.act('assign',responsible=self.staff)
+        self.d.refresh_from_db()
+        self.a.revoked_at = timezone.now()
+        self.a.save()
+        url = f'/beschluesse/{self.d.pk}/'
+        response = self.client.get(url)
+        self.assertContains(response,'value="unavailable" selected')
+        self.assertContains(response,'nicht mehr zuweisbar')
+        self.assertContains(response,'reinen Friständerung')
+        before = (self.d.version,self.d.responsible_id,self.d.due_on,self.d.updates.count())
+        for data in ({},{'responsible':'unavailable'}):
+            result = self.client.post(url,{'version':before[0],'action':'assign','due_on':'2027-01-15',**data})
+            self.assertContains(result,'Bitte wählen Sie ausdrücklich')
+            self.d.refresh_from_db()
+            self.assertEqual((self.d.version,self.d.responsible_id,self.d.due_on,self.d.updates.count()),before)
+        result = self.client.post(url,{'version':before[0],'action':'assign','responsible':''})
+        self.assertEqual(result.status_code,302)
+        self.d.refresh_from_db()
+        self.assertIsNone(self.d.responsible_id)
+        self.assertEqual(self.d.version,before[0]+1)
