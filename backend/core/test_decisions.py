@@ -169,3 +169,47 @@ class DecisionTests(MeetingFixture,TestCase):
         self.d.refresh_from_db()
         self.assertIsNone(self.d.responsible_id)
         self.assertEqual(self.d.version,before[0]+1)
+
+    def test_rejected_post_rereads_current_fassung_after_interleaved_close(self):
+        from unittest.mock import patch
+        self.act('complete', progress='Ausführung dokumentiert')
+        self.d.refresh_from_db()
+        version=self.d.version
+        original_update=update
+        def interleaved(*args, **kwargs):
+            original_update(self.c,self.d.pk,version,'close',progress='Zwischenzeitlich bestätigt')
+            return original_update(*args,**kwargs)
+        with patch('core.decision_views.update',side_effect=interleaved):
+            response=self.client.post(f'/beschluesse/{self.d.pk}/', {
+                'version':version,'action':'close','progress':'Mein ungespeicherter Prüfvermerk',
+            })
+        self.assertContains(response,'Änderung nicht übernommen.')
+        self.assertContains(response,'Zwischenzeitlich bestätigt')
+        self.assertContains(response,f'name="version" type="hidden" value="{version+1}"')
+        self.assertNotContains(response,f'name="version" type="hidden" value="{version}"')
+        self.assertNotContains(response,'value="close"')
+        self.assertNotContains(response,'value="progress"')
+        self.assertContains(response,'value="reopen"')
+        self.assertContains(response,'Nicht gespeicherter Eingabetext')
+        self.assertContains(response,'Mein ungespeicherter Prüfvermerk',count=1)
+        self.d.refresh_from_db()
+        self.assertEqual(self.d.version,version+1)
+        self.assertEqual(self.d.status,'closed')
+        self.assertEqual(self.d.progress,'Zwischenzeitlich bestätigt')
+        self.assertEqual(self.d.updates.count(),2)
+
+    def test_rejected_post_rechecks_read_access_after_validation_failure(self):
+        from unittest.mock import patch
+        from django.utils import timezone
+        version=self.d.version
+        def invalidated(*args, **kwargs):
+            Membership.objects.filter(pk=self.c.pk).update(revoked_at=timezone.now())
+            raise ValidationError('Synthetischer Konflikt nach Kontextwechsel')
+        with patch('core.decision_views.update',side_effect=invalidated):
+            response=self.client.post(f'/beschluesse/{self.d.pk}/', {
+                'version':version,'action':'progress','progress':'Nicht übernehmen',
+            })
+        self.assertEqual(response.status_code,403)
+        self.d.refresh_from_db()
+        self.assertEqual(self.d.version,version)
+        self.assertEqual(self.d.updates.count(),0)
