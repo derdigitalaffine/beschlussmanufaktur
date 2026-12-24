@@ -19,7 +19,7 @@ def access(context,obj):
     return meeting_access(context,'private',obj.vote.meeting) or context.organization_id==obj.vote.meeting.organization_id and context.user_id==obj.responsible_id and context.role in ('author','reviewer','clerk')
 
 @transaction.atomic
-def update(context,decision_id,version,action,progress='',responsible=None,due_on=None):
+def update(context,decision_id,version,action,progress='',responsible=None,due_on=None,*,assignment_selected=True):
     initial=Decision.objects.select_related('vote__meeting').get(pk=decision_id)
     meeting=Meeting.objects.select_for_update().get(pk=initial.vote.meeting_id)
     obj=Decision.objects.select_for_update().select_related('vote__meeting').get(pk=decision_id)
@@ -29,6 +29,8 @@ def update(context,decision_id,version,action,progress='',responsible=None,due_o
     if not isinstance(progress,str) or len(progress)>100000:raise ValidationError('Sachstand zu groß.')
     if action=='assign':
         if not manager:raise PermissionDenied
+        if not assignment_selected:
+            raise ValidationError('Bitte wählen Sie ausdrücklich eine aktuell zuweisbare Person oder keine Aufgabe zugewiesen.')
         if responsible and not any(c.organization_id==meeting.organization_id and c.role in ('author','reviewer','clerk') for c in available_contexts(responsible)):raise ValidationError('Zuständigkeit benötigt ein aktuelles Verwaltungskonto in dieser Körperschaft.')
         obj.responsible=responsible;obj.due_on=due_on;obj.status='open'
         if responsible:Notification.objects.create(user=responsible,text='Eine Beschlussaufgabe wurde Ihnen zugewiesen.',path=f'/beschluesse/{obj.pk}/')
@@ -145,6 +147,21 @@ def index(request):
         'active_count':len(accessible)-counts['closed']-counts['not_required'],
     })
 
+def assignment_choices(organization):
+    now = timezone.now()
+    rows = Membership.objects.filter(
+        organization=organization,
+        role__in=['author','reviewer','clerk'],
+        user__is_active=True,
+        starts_at__lte=now,
+        revoked_at__isnull=True,
+    ).filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)).select_related('user').order_by('user__email','role','id')
+    choices = {}
+    for membership in rows:
+        choices.setdefault(membership.user_id, membership)
+    return list(choices.values())
+
+
 @login_required
 @require_http_methods(['GET','POST'])
 def detail(request,decision_id):
@@ -160,12 +177,14 @@ def detail(request,decision_id):
         pending=request.POST.get('progress','')
         try:
             responsible=None
-            if request.POST.get('responsible'):responsible=get_object_or_404(Membership,pk=request.POST['responsible'],organization=obj.vote.meeting.organization).user
+            selection=request.POST.get('responsible')
+            assignment_selected=selection is not None and selection!='unavailable'
+            if selection and assignment_selected:responsible=get_object_or_404(Membership,pk=selection,organization=obj.vote.meeting.organization).user
             due_on=None
             if request.POST.get('due_on'):
                 from datetime import date
                 due_on=date.fromisoformat(request.POST['due_on'])
-            update(context,obj.pk,int(request.POST.get('version',0)),action,pending,responsible,due_on)
+            update(context,obj.pk,int(request.POST.get('version',0)),action,pending,responsible,due_on,assignment_selected=assignment_selected)
         except (ValidationError,ValueError) as e:
             error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Frist und Fassung prüfen.'
             failed_action=action
@@ -173,8 +192,9 @@ def detail(request,decision_id):
             if list_params:
                 return redirect(reverse('decision', args=[obj.pk]) + '?' + urlencode({'from_list': '1', **list_params}))
             return redirect('decision',decision_id=obj.pk)
-    manager=meeting_access(context,'protocol',obj.vote.meeting)
-    assigned=context.user_id==obj.responsible_id
+    writable=settings.SERVER_ROLE=='internal' and obj.vote.meeting.leading_server=='internal' and obj.vote.meeting.state!='return_pending'
+    manager=writable and meeting_access(context,'protocol',obj.vote.meeting)
+    assigned=writable and context.user_id==obj.responsible_id
     can_progress=bool((manager or assigned) and obj.status not in ('closed','not_required'))
     can_close=manager and obj.status=='reported'
     can_not_required=manager and obj.status not in ('closed','not_required')
@@ -189,12 +209,14 @@ def detail(request,decision_id):
     note_actions=('progress','complete','close','not_required','reopen')
     obj.overdue=bool(obj.due_on and obj.due_on<timezone.localdate() and obj.status not in ('closed','not_required'))
     obj.ui_status,obj.ui_tone=DECISION_LIST_STATES.get(obj.status,('Weiterer Bearbeitungsstand','neutral'))
+    memberships=assignment_choices(obj.vote.meeting.organization) if manager else []
+    unavailable_responsible=bool(manager and obj.responsible_id and not any(m.user_id==obj.responsible_id for m in memberships))
     return render(request,'decision.html',{
-        'context':context,'obj':obj,'manager':manager,
+        'context':context,'obj':obj,'manager':manager,'writable':writable,
         'return_url':return_url,'return_with_filters':bool(list_params),
         'can_progress':can_progress,'can_close':can_close,
         'can_not_required':can_not_required,'can_reopen':can_reopen,
-        'memberships':Membership.objects.filter(organization=obj.vote.meeting.organization,role__in=['author','reviewer','clerk']),
+        'memberships':memberships,'unavailable_responsible':unavailable_responsible,
         'updates':obj.updates.select_related('actor').order_by('-created_at'),
         'error':error,'recovery_action':recovery_action,
         'progress':pending if recovery_action in ('progress','complete') else obj.progress,
