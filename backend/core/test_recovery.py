@@ -23,3 +23,57 @@ class RecoveryTests(TestCase):
         ticket=issue(self.user,self.ctx);token=decrypt(ticket.encrypted_token);old=self.user.password
         self.client.post('/wiederherstellung/',{'token':token,'password':'New-valid-password-2026','confirmation':'New-valid-password-2026'})
         self.user.refresh_from_db();self.assertEqual(self.user.password,old);change=RemoteChange.objects.get();self.assertEqual(change.resource_kind,'credential');self.assertNotIn(token,change.content);ticket.refresh_from_db();self.assertEqual(ticket.state,'submitted')
+
+    @override_settings(SERVER_ROLE='internal')
+    def test_internal_reset_shows_applied_only_after_success(self):
+        ticket = issue(self.user, self.ctx)
+        token = decrypt(ticket.encrypted_token)
+        password = 'New-valid-password-2026'
+        initial = self.user.password
+        invalid = self.client.post('/wiederherstellung/', {
+            'token': token, 'password': password, 'confirmation': 'different',
+        })
+        self.assertNotContains(invalid, 'Neues Passwort ist aktiv')
+        self.assertNotContains(invalid, 'Interne Freigabe ausstehend')
+        ticket.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual(ticket.state, 'pending')
+        self.assertEqual(self.user.password, initial)
+        result = self.client.post('/wiederherstellung/', {
+            'token': token, 'password': password, 'confirmation': password,
+        })
+        self.assertContains(result, 'Neues Passwort ist aktiv')
+        self.assertNotContains(result, 'Interne Freigabe ausstehend')
+        self.assertNotContains(result, 'Geprüft übernehmen</button>')
+        ticket.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual(ticket.state, 'approved')
+        self.assertTrue(self.user.check_password(password))
+        self.assertFalse(RemoteChange.objects.exists())
+
+    @override_settings(SERVER_ROLE='protected', EXCHANGE_SOURCE='b1d0ec0f-857c-452b-bc65-02ea198a2c4c', EXCHANGE_PROTECTED_KEY='p'*40)
+    def test_protected_reset_shows_pending_only(self):
+        ticket = issue(self.user, self.ctx)
+        token = decrypt(ticket.encrypted_token)
+        initial = self.user.password
+        result = self.client.post('/wiederherstellung/', {
+            'token': token, 'password': 'New-valid-password-2026',
+            'confirmation': 'New-valid-password-2026',
+        })
+        self.assertContains(result, 'Interne Freigabe ausstehend')
+        self.assertNotContains(result, 'Neues Passwort ist aktiv')
+        ticket.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual(ticket.state, 'submitted')
+        self.assertEqual(self.user.password, initial)
+        self.assertEqual(RemoteChange.objects.get().resource_kind, 'credential')
+
+    def test_recovery_fields_keep_password_manager_hints(self):
+        request = self.client.get('/wiederherstellung/anfordern/')
+        self.assertContains(request, 'autocomplete="username"')
+        result = self.client.get('/wiederherstellung/')
+        self.assertContains(result, 'autocomplete="new-password"', count=2)
+        self.assertContains(result, 'autocomplete="off"')
+        self.assertContains(result, 'spellcheck="false"')
+        self.assertNotContains(result, 'Neues Passwort ist aktiv')
+        self.assertNotContains(result, 'Interne Freigabe ausstehend')
