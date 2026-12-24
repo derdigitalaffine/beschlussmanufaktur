@@ -47,6 +47,15 @@
   {% if not chosen and not archive_unavailable %}
   {% include 'partials/session_nav.html' with step='minutes' private=True %}
   {% endif %}
+  {% if pending_edit %}
+    <div class="notice" role="status"><strong>Nicht gespeicherte Eingaben.</strong> Die aktuelle Fassung zeigt ausschließlich gespeicherte Werte. Ihre eigenen Eingaben wurden nicht übernommen. Kopieren Sie benötigte Änderungen bewusst in einen bearbeitbaren Entwurf.
+        <details><summary>Eigene Eingaben zur Übernahme sichern (nur lesen)</summary>
+          {% if 'markdown' in pending_edit %}<label for="minutes-rejected-private">Nicht gespeicherter interner Text</label><textarea id="minutes-rejected-private" class="form-control" readonly rows="6">{{ pending_edit.markdown }}</textarea>{% endif %}
+          {% if 'public_markdown' in pending_edit %}<label for="minutes-rejected-public">Nicht gespeicherter öffentlicher Text</label><textarea id="minutes-rejected-public" class="form-control" readonly rows="6">{{ pending_edit.public_markdown }}</textarea>{% endif %}
+          {% if pending_edit.kind %}<p>Gewählte Protokollart: {{ pending_edit.kind }}</p>{% endif %}
+        </details>
+    </div>
+  {% endif %}
   {% if minutes and versions or minutes and not chosen and not archive_unavailable %}
   <nav class="minutes-jumps" aria-label="Abschnitte der Niederschrift">
     {% if not chosen and not archive_unavailable %}

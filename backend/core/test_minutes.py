@@ -169,6 +169,84 @@ class MinutesTests(MeetingFixture,TestCase):
         self.assertEqual(self.minutes.version, 1)
         self.assertNotIn("MEINE NICHT GESPEICHERTEN EINGABEN", self.minutes.markdown)
 
+    def _assert_rejected_action(self, action, version, fields, reason=""):
+        self.minutes.refresh_from_db()
+        current = self.minutes
+        before = (current.version, current.state, current.markdown, current.public_markdown,
+                  current.kind, current.published_version, current.public_snapshot,
+                  current.versions.count())
+        url = f"/sitzungen/{self.meeting.pk}/niederschrift/"
+        response = self.client.post(url, {"action": action, "version": version,
+                                         "reason": reason, **fields})
+        self.assertContains(response, "Änderung nicht übernommen.")
+        self.assertContains(response, f'name="version" value="{before[0]}"')
+        self.assertContains(response, 'name="markdown" rows="19" maxlength="200000"')
+        self.assertContains(response, 'GESPEICHERT INTERN')
+        self.assertContains(response, 'GESPEICHERT OEFFENTLICH')
+        self.assertEqual(response.context["shown"]["markdown"], before[2])
+        self.assertEqual(response.context["shown"]["public_markdown"], before[3])
+        self.assertIn("GESPEICHERT INTERN", str(response.context["preview"]))
+        self.assertNotIn("ABGELEHNT", str(response.context["preview"]))
+        self.minutes.refresh_from_db()
+        self.assertEqual((current.version, current.state, current.markdown, current.public_markdown,
+                          current.kind, current.published_version, current.public_snapshot,
+                          current.versions.count()), before)
+        return response
+
+    def _save_marker_text(self):
+        self.action("save", data={"kind": "course", "markdown": "GESPEICHERT INTERN",
+                                 "public_markdown": "GESPEICHERT OEFFENTLICH"})
+
+    def test_rejected_stale_chair_review_shows_actual_current_review_text(self):
+        self._save_marker_text()
+        self.action("scribe_check")
+        self.minutes.refresh_from_db()
+        self.client.force_login(self.chair)
+        session = self.client.session
+        session["context_id"] = str(self.h.pk)
+        session.save()
+        response = self._assert_rejected_action("chair_check", self.minutes.version - 1,
+                                               {"markdown": "ABGELEHNT INTERN",
+                                                "public_markdown": "ABGELEHNT OEFFENTLICH",
+                                                "kind": "result"})
+        self.assertContains(response, 'value="chair_check"')
+        self.assertNotContains(response, "ABGELEHNT")
+
+    def test_rejected_publication_or_correction_never_displays_unstored_text(self):
+        self._save_marker_text()
+        self.approve()
+        self.minutes.refresh_from_db()
+        response = self._assert_rejected_action("publish", self.minutes.version - 1,
+                                               {"markdown": "ABGELEHNT INTERN",
+                                                "public_markdown": "ABGELEHNT OEFFENTLICH"},
+                                               reason="Prüfvermerk")
+        self.assertContains(response, 'value="publish"')
+        self.assertNotContains(response, "ABGELEHNT")
+        self._assert_rejected_action("correct", self.minutes.version, {})
+
+    def test_rejected_edit_keeps_recovery_copy_outside_current_form(self):
+        self._save_marker_text()
+        self.minutes.refresh_from_db()
+        for action, version in (("save", self.minutes.version - 1),
+                                ("scribe_check", self.minutes.version)):
+            with self.subTest(action=action):
+                response = self._assert_rejected_action(action, version,
+                                                         {"markdown": "ABGELEHNT ENTWURF"})
+                self.assertContains(response, "Nicht gespeicherte Eingaben.")
+                self.assertContains(response, 'id="minutes-rejected-private"')
+                self.assertNotContains(response, 'id="minutes-rejected-public"')
+                self.assertNotContains(response, 'name="minutes-rejected-private"')
+                self.assertContains(response, "ABGELEHNT ENTWURF", count=1)
+                self.assertContains(response,
+                    'name="markdown" rows="19" maxlength="200000" >GESPEICHERT INTERN</textarea>')
+        self.action("scribe_check")
+        self.minutes.refresh_from_db()
+        response = self._assert_rejected_action("save", self.minutes.version - 1,
+                                               {"markdown": "ABGELEHNT ENTWURF"})
+        self.assertContains(response, 'id="minutes-rejected-private"')
+        self.assertContains(response, "ABGELEHNT ENTWURF", count=1)
+        self.assertNotContains(response, 'value="save"')
+
     def test_correction_reason_archived(self):
         self.approve();self.action('correct',reason='Berichtigung beraten');self.assertEqual(self.minutes.versions.latest('version').reason,'Berichtigung beraten')
 
