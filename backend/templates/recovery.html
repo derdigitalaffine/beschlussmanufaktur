@@ -16,9 +16,14 @@
       <h2 id="recovery-heading">Wiederherstellung wird geprüft</h2>
       <p>Falls ein geeigneter Zugang vorhanden ist, wird eine Wiederherstellung vorbereitet. Auf dem geschützten Arbeitsplatz prüft die interne Administration die Anfrage. Bitte informieren Sie bei verlorenen Faktoren zusätzlich Ihre Administration.</p>
       <a class="bm-guest-back" href="/anmelden/">Zur Anmeldung</a>
+    {% elif done and recovery_applied %}
+      <span class="bm-auth-caption">Abgeschlossen</span>
+      <h2 id="recovery-heading">Neues Passwort ist aktiv</h2>
+      <p>Sie können sich mit dem neuen Passwort anmelden. Bestehende zusätzliche Faktoren bleiben erhalten, sofern kein kontrollierter Reset veranlasst wurde.</p>
+      <a class="bm-guest-back" href="/anmelden/">Zur Anmeldung</a>
     {% elif done %}
       <span class="bm-auth-caption">Daten geprüft</span>
-      <h2 id="recovery-heading">Interne Freigabe kann noch erforderlich sein</h2>
+      <h2 id="recovery-heading">Interne Freigabe ausstehend</h2>
       <p>Code und neue Zugangsdaten wurden geprüft. Auf dem geschützten Arbeitsplatz ist die interne Zustimmung und anschließende Bereitstellung erforderlich. Die neuen Daten gelten erst danach. Bestehende zusätzliche Faktoren bleiben erhalten, sofern ihr kontrollierter Reset nicht ausdrücklich veranlasst wurde.</p>
       <a class="bm-guest-back" href="/anmelden/">Zur Anmeldung</a>
     {% else %}
