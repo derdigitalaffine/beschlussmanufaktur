@@ -122,3 +122,4 @@ jobs:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
       - run: node tests/passkey_browser.cjs
+      - run: node tests/minutes_rejected_browser.cjs
