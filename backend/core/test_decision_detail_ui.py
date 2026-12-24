@@ -18,7 +18,7 @@ def decision(status="reported"):
         result={"counts":{"Ja":15,"Nein":3},"eligible":20,"invalid":0,"missing":2,"outcome":"accepted"},
         chair_confirmation="Mehrheit festgestellt.",
         vote=SimpleNamespace(
-            meeting=SimpleNamespace(title="Gemeinderat", organization=SimpleNamespace(name="Musterstadt")),
+            meeting=SimpleNamespace(title="Gemeinderat", organization=SimpleNamespace(name="Musterstadt"), leading_server="internal", state="approved"),
             item=SimpleNamespace(title="Brückensanierung"),
         ),
     )
@@ -46,7 +46,7 @@ class DecisionDetailUITests(SimpleTestCase):
         request.session={}
         request._messages=[]
         kwargs={
-            "context":self.context,"obj":obj,"manager":True,
+            "context":self.context,"obj":obj,"manager":True,"writable":True,
             "can_progress":True,"can_close":True,"can_not_required":True,
             "can_reopen":False,"progress":obj.progress,"reason_value":"",
             "error":None,"memberships":[],"updates":[],
