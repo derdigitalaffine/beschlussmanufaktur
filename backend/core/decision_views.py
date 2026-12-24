@@ -188,6 +188,12 @@ def detail(request,decision_id):
         except (ValidationError,ValueError) as e:
             error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Frist und Fassung prüfen.'
             failed_action=action
+            # The detail object was read before the transaction. A rejected
+            # write can be caused by a newer committed version, so render the
+            # current record and re-check the active read boundary.
+            obj=get_object_or_404(Decision.objects.select_related('vote__meeting','responsible'),pk=decision_id)
+            context=active_context(request)
+            if not access(context,obj):raise PermissionDenied
         else:
             if list_params:
                 return redirect(reverse('decision', args=[obj.pk]) + '?' + urlencode({'from_list': '1', **list_params}))
