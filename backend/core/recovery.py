@@ -69,11 +69,13 @@ def send_pending():
             else:obj.delivered_at=timezone.now();obj.encrypted_token=''
             obj.save(update_fields=['attempts','delivered_at','encrypted_token'])
 
-class RequestForm(forms.Form):email=forms.EmailField(label='Persönliche E-Mail-Adresse')
+class RequestForm(forms.Form):
+    email = forms.EmailField(label='Persönliche E-Mail-Adresse', widget=forms.EmailInput(attrs={'autocomplete': 'username'}))
 class ResetForm(forms.Form):
-    token=forms.CharField(label='Wiederherstellungscode aus Ihrer E-Mail',min_length=43,max_length=43)
-    password=forms.CharField(label='Neues Passwort',widget=forms.PasswordInput)
-    confirmation=forms.CharField(label='Neues Passwort wiederholen',widget=forms.PasswordInput)
+    token=forms.CharField(label='Wiederherstellungscode aus Ihrer E-Mail', min_length=43, max_length=43,
+                          widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
+    password=forms.CharField(label='Neues Passwort', widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
+    confirmation=forms.CharField(label='Neues Passwort wiederholen', widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
 
 @require_http_methods(['GET','POST'])
 def request_reset(request):
@@ -110,7 +112,8 @@ def reset(request):
                     obj.state='submitted';obj.save(update_fields=['state'])
             done=True
         except ValidationError as exc:form.add_error(None,exc)
-    return render(request,'recovery.html',{'form':form,'done':done})
+    return render(request,'recovery.html',{'form':form,'done':done,
+                                          'recovery_applied': done and settings.SERVER_ROLE == 'internal'})
 
 @login_required
 @require_http_methods(['GET','POST'])
