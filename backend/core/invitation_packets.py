@@ -5,7 +5,7 @@ from pypdf import PdfReader,PdfWriter
 from pypdf.annotations import Link
 from pypdf.generic import BooleanObject, Fit, NameObject, TextStringObject
 from reportlab.pdfgen import canvas
-from PIL import Image
+from PIL import Image,ImageOps
 from docx import Document
 from .models import Attachment,Template
 from .templates_service import template_access
@@ -40,9 +40,22 @@ def attachment_pdf(binary,name,media):
         doc=Document(io.BytesIO(binary));text='\n\n'.join(p.text for p in doc.paragraphs)
         for table in doc.tables:text+='\n\n'+'\n'.join(' | '.join(c.text for c in row.cells) for row in table.rows)
     elif media in ('image/png','image/jpeg'):
-        image=Image.open(io.BytesIO(binary))
-        if image.width*image.height>15000000:raise ValidationError('Bild überschreitet die erlaubte Pixelzahl.')
-        output=io.BytesIO();image.convert('RGB').save(output,format='PDF');return output.getvalue()
+        with Image.open(io.BytesIO(binary)) as image:
+            if image.width * image.height > 15000000:
+                raise ValidationError('Bild überschreitet die erlaubte Pixelzahl.')
+            if getattr(image, 'n_frames', 1) != 1:
+                raise ValidationError('Mehrbildanlage kann nicht vollständig als Einzelbild ausgegeben werden. Bitte eine PDF-Anlage verwenden.')
+            oriented = ImageOps.exif_transpose(image)
+            if oriented.mode in ('RGBA', 'LA', 'PA', 'P') or 'transparency' in oriented.info:
+                rgba = oriented.convert('RGBA')
+                paper = Image.new('RGBA', rgba.size, 'white')
+                paper.alpha_composite(rgba)
+                rgb = paper.convert('RGB')
+            else:
+                rgb = oriented.convert('RGB')
+            output = io.BytesIO()
+            rgb.save(output, format='PDF')
+            return output.getvalue()
     else:raise ValidationError('Anlage kann nicht als PDF ausgegeben werden.')
     return export(name,text,'pdf')[0]
 
