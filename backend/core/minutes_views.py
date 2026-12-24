@@ -28,7 +28,7 @@ def _minutes_status(state, fallback):
 def workspace(request,meeting_id):
     obj=get_object_or_404(Meeting,pk=meeting_id);context=active_context(request)
     if not meeting_access(context,'private',obj):raise PermissionDenied
-    minutes=Minutes.objects.filter(meeting=obj).first();error=None;pending=None
+    minutes=Minutes.objects.filter(meeting=obj).first();error=None;pending=None;action=None
     if request.method=='POST':
         try:
             action=request.POST.get('action')
@@ -44,6 +44,10 @@ def workspace(request,meeting_id):
                 change(context,minutes.pk,int(request.POST.get('version',0)),action,request.POST.get('reason',''),pending,request.POST.get('correction_meeting') or None)
         except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Fassung prüfen.'
         else:return redirect('minutes',meeting_id=obj.pk)
+        obj=get_object_or_404(Meeting,pk=meeting_id)
+        context=active_context(request)
+        if not meeting_access(context,'private',obj):raise PermissionDenied
+        minutes=Minutes.objects.filter(meeting=obj).first()
     editable = (obj.leading_server == settings.SERVER_ROLE and obj.state != 'return_pending'
                 and meeting_access(context, 'protocol', obj) and request.user.pk in (obj.scribe_id, obj.chair_id))
     versions=minutes.versions.select_related('actor', 'correction_meeting').order_by('-version') if minutes else []
@@ -60,12 +64,16 @@ def workspace(request,meeting_id):
         shown = {}
     elif chosen:
         shown = chosen.snapshot
-    elif error and pending:
-        shown = pending
     elif minutes:
         shown = {'markdown':minutes.markdown,'public_markdown':minutes.public_markdown,'kind':minutes.kind}
     else:
         shown = {}
+    # Rejected workflow actions must show the saved text for the current version.
+    # Preserve user-authored text only for actual editing submissions, separately.
+    pending_edit = None
+    if error and pending is not None and action in ("save", "scribe_check") and minutes:
+        pending_edit = {field: pending[field] for field in ("markdown", "public_markdown", "kind")
+                        if field in request.POST}
     if minutes:
         minutes.ui_status, minutes.ui_tone = _minutes_status(minutes.state, "Weiterer Prüfstand")
         for version in versions:
@@ -74,7 +82,7 @@ def workspace(request,meeting_id):
     return render(request,'minutes.html',{
         'context':context,'obj':obj,'minutes':minutes,'editable':editable,
         'can_publish':can_publish,'can_export':meeting_access(context,'export',obj),
-        'error':error,'shown':shown,
+        'error':error,'shown':shown,'pending_edit':pending_edit,
         'preview':mark_safe(render_markdown(renderable_minutes(shown.get('markdown',''), compact_roster=True))),
         'versions':versions,'chosen':chosen,'archive_unavailable':archive_unavailable,
         'corrections':Meeting.objects.filter(committee=obj.committee,starts_at__gt=obj.starts_at),
