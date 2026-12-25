@@ -1,5 +1,11 @@
 """Private online note version and error-view regressions. Offline transport unchanged."""
+from contextlib import contextmanager
+from pathlib import Path
+from runpy import run_path
+from types import ModuleType
 from unittest.mock import patch
+
+from django.conf import settings
 
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase, override_settings
@@ -38,10 +44,20 @@ class PersonalNoteConflictTests(TestCase):
         session.save()
         return client
 
+    @contextmanager
+    def server_role(self, role):
+        # Production routes are selected at import time; use a fresh, role-specific
+        # URLconf without altering the suite's normal internal routes.
+        with override_settings(SERVER_ROLE=role):
+            role_urls = ModuleType(f"note_{role}_test_urls")
+            role_urls.urlpatterns = run_path(str(Path(__file__).resolve().parents[1] / "config" / "urls.py"))["urlpatterns"]
+            with self.settings(ROOT_URLCONF=role_urls):
+                yield
+
     def post(self, client, url, version, markdown):
         return client.post(url, {
             "version": version, "markdown": markdown,
-            "csrfmiddlewaretoken": client.cookies["csrftoken"].value,
+            "csrfmiddlewaretoken": client.cookies[settings.CSRF_COOKIE_NAME].value,
         })
 
     def assert_current(self, response, version, current, pending, status=409):
@@ -58,7 +74,7 @@ class PersonalNoteConflictTests(TestCase):
 
     def test_create_update_and_interleaved_conflicts_keep_current_note(self):
         for role in ("internal", "protected"):
-            with override_settings(SERVER_ROLE=role):
+            with self.server_role(role):
                 if role == "protected":
                     ExchangeState.objects.get_or_create(channel="protected", defaults={
                         "revision": 1, "received_at": timezone.now(),
@@ -114,7 +130,7 @@ class PersonalNoteConflictTests(TestCase):
 
     def test_revocation_in_error_path_denies_render_and_workspace_update(self):
         for role in ("internal", "protected"):
-            with self.subTest(role=role), override_settings(SERVER_ROLE=role):
+            with self.subTest(role=role), self.server_role(role):
                 if role == "protected":
                     ExchangeState.objects.get_or_create(channel="protected", defaults={
                         "revision": 1, "received_at": timezone.now(),
