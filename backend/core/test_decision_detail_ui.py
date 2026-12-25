@@ -93,3 +93,14 @@ class DecisionDetailUITests(SimpleTestCase):
             self.assertFalse(context["can_progress"])
             self.assertFalse(context["can_close"])
             self.assertFalse(context["can_reopen"])
+
+    def test_assignment_warning_describes_selection_and_save(self):
+        rendered = self.render_detail(decision())
+        self.assertIn('id="decision-assignment-impact"', rendered)
+        self.assertIn('id="decision-responsible" aria-describedby="decision-assignment-impact"', rendered)
+        self.assertIn('value="assign" aria-describedby="decision-assignment-impact"', rendered)
+        self.assertIn('reinen Friständerung', rendered)
+        self.assertEqual(rendered.count('id="decision-assignment-impact"'), 1)
+        readonly = self.render_detail(decision("closed"), manager=False, can_progress=False,
+                                      can_close=False, can_not_required=False, can_reopen=False)
+        self.assertNotIn('decision-assignment-impact', readonly)
