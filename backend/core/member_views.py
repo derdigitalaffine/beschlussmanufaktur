@@ -114,11 +114,28 @@ def save_note(context,meeting_id,version,text):
 def note(request,meeting_id):
     context=active_context(request);obj=get_object_or_404(Meeting,pk=meeting_id)
     if not meeting_access(context,'read',obj):raise PermissionDenied
-    personal=PersonalNote.objects.filter(owner=request.user,context=context,meeting=obj).first();error=None;text=personal.markdown if personal else ''
+    personal=PersonalNote.objects.filter(owner=request.user,context=context,meeting=obj).first()
+    error=None;pending=None;status=200
     if request.method=='POST':
-        text=request.POST.get('markdown','')
-        try:save_note(context,obj.pk,int(request.POST.get('version',0)),text)
-        except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Stand prüfen.'
+        submitted=request.POST.get('markdown','')
+        submitted_version=None
+        try:
+            submitted_version=int(request.POST.get('version',0))
+            save_note(context,obj.pk,submitted_version,submitted)
+        except (ValidationError,ValueError) as e:
+            # Authorization and note version may have changed while saving.
+            current_context=active_context(request)
+            obj=get_object_or_404(Meeting,pk=meeting_id)
+            if (not current_context or current_context.pk!=context.pk
+                    or not meeting_access(current_context,'read',obj)):
+                raise PermissionDenied
+            context=current_context
+            personal=PersonalNote.objects.filter(owner=request.user,context=context,meeting=obj).first()
+            current_version=personal.version if personal else 0
+            status=409 if submitted_version is not None and submitted_version!=current_version else 400
+            error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Stand prüfen.'
+            pending=submitted
         else:return redirect('personal_note',meeting_id=obj.pk)
+    text=personal.markdown if personal else ''
     WorkspaceEntry.objects.update_or_create(owner=request.user,context=context,kind='meeting',resource_id=obj.pk,defaults={'viewed_at':timezone.now()})
-    return render(request,'personal_note.html',{'context':context,'obj':obj,'version':personal.version if personal else 0,'text':text,'preview':mark_safe(render_markdown(text)),'error':error})
+    return render(request,'personal_note.html',{'context':context,'obj':obj,'version':personal.version if personal else 0,'text':text,'preview':mark_safe(render_markdown(text)),'error':error,'pending':pending},status=status)
