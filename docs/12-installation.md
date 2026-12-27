@@ -73,7 +73,7 @@ Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlo
 
 ### Fehlerdiagnose und erneuter Aufruf
 
-Verwenden Sie auf jedem Host **dieselbe Konfigurationsdatei, dasselbe Compose-Projekt und dieselbe Compose-Datei wie beim ursprünglichen Start**. Setzen Sie `env_file` auf den tatsächlich verwendeten Pfad (`.env` bei Standardinstallation). Verwenden Sie bei einer abweichenden Projektidentität auch denselben bereits verwendeten `--project-name`.
+Verwenden Sie auf jedem Host **dieselbe Konfigurationsdatei, dasselbe Compose-Projekt und dieselbe Compose-Datei wie beim ursprünglichen Start**. Setzen Sie `env_file` auf den tatsächlich verwendeten Pfad (`.env` bei Standardinstallation). Wenn Sie Docker Compose zuvor mit `--project-name` aufgerufen haben, geben Sie diesen Namen auch bei den **direkten Docker-Compose-Diagnosebefehlen** an. `setup.sh` selbst kennt diese Option nicht. Bei einer abweichenden Projektidentität setzen Sie das Setup erst fort, nachdem die bisherige Compose-Projektauswahl eindeutig geklärt ist; starten Sie nicht versehentlich ein zweites Projekt.
 
 ```bash
 # Interner Host:
