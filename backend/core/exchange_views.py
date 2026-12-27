@@ -53,7 +53,7 @@ def propose(request,record_id):
         RemoteChange.objects.create(organization_id=context.organization_id,resource_id=obj.pk,base_version=form.cleaned_data['base_version'],context_id=context.pk,actor_id=request.user.pk,content=form.cleaned_data['content'],reason=form.cleaned_data['reason'])
         messages.success(request,'Vorschlag gespeichert. Intern wird er abgeholt und geprüft; der freigegebene Stand bleibt bis dahin erhalten.')
         return redirect('external_records')
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Intern zu prüfender Änderungsvorschlag'})
+    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Intern zu prüfender Änderungsvorschlag','change_proposal':True})
 
 @login_required
 @require_http_methods(['GET'])
