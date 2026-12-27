@@ -97,6 +97,23 @@ class TemplateWorklistUITests(SimpleTestCase):
         reset = self.render_page({}, [])
         self.assertNotContains(reset, "Alle zugänglichen Vorlagen ansehen")
 
+    def test_empty_result_can_remove_only_status_without_losing_search(self):
+        for state in ("review", "draft", ""):
+            for query in ("", "Brücke & Rathaus #2", "A+B/2027"):
+                with self.subTest(state=state, query=query):
+                    response = self.render_page({"q": query, "state": state}, [])
+                    empty = response.content.decode().split('class="ui-empty"', 1)[1].split('</div>', 1)[0]
+                    if state and query:
+                        encoded = {"Brücke & Rathaus #2": "Br%C3%BCcke+%26+Rathaus+%232", "A+B/2027": "A%2BB%2F2027"}[query]
+                        self.assertIn(f'href="/vorlagen/?q={encoded}#template-results"', empty)
+                        self.assertIn("Alle Bearbeitungsstände zur Suche anzeigen", empty)
+                    else:
+                        self.assertNotIn("Alle Bearbeitungsstände zur Suche anzeigen", empty)
+                    if state or query:
+                        self.assertIn('href="/vorlagen/#template-results"', empty)
+                    else:
+                        self.assertNotIn('href="/vorlagen/#template-results"', empty)
+
     def test_missing_context_is_denied(self):
         request = self.factory.get("/vorlagen/")
         request.user = SimpleNamespace(is_authenticated=True)
