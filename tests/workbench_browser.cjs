@@ -62,6 +62,46 @@ async function noHorizontalOverflow(page, name) {
 
 // Exercise the real editor script with separate Django-style field labels.
 // Mock only the formatted-preview response; Django tests cover its contract.
+// Registry markup mirrors only the existing section links and tree metadata.
+async function checkRegistryComfort(browser) {
+  for (const [width, fontSize] of [[320, '200%'], [390, '100%'], [1366, '100%']]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, javaScriptEnabled: false });
+    try {
+      await page.route(`${base}/registry-comfort`, route => route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html lang="de" style="font-size:${fontSize}"><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        ${['app','brand-custom','ux-system','ux-registry','ux-polish','ux-workbench','mantine/workspace'].map(name =>
+          '<link rel="stylesheet" href="/backend/static/' + name + '.css">').join('')}
+        <body class="bm-private-ui"><main id="inhalt"><div class="workpage registry-workspace">
+        <nav class="registry-section-nav" aria-label="Bereiche der Stammdaten">
+          <a href="#structure-title">Organisationsstruktur</a><a href="#records-title">Stammdaten</a>
+          <a href="#mandates-title">Besetzungen</a><a href="#relations-title">Weitere Beziehungen</a>
+        </nav>
+        <section class="ui-panel"><h2 id="structure-title" tabindex="-1">Organisationsstruktur</h2>
+          <ul class="registry-tree"><li><div><strong>Fiktive Gemeinde</strong>
+          <span class="ui-small">Ortsgemeinde</span><p class="ui-small">Hauptzuordnung: Musterverwaltung</p>
+          </div></li></ul></section>
+        <h2 id="records-title" tabindex="-1">Stammdaten</h2>
+        <h2 id="mandates-title" tabindex="-1">Besetzungen</h2>
+        <h2 id="relations-title" tabindex="-1">Weitere Beziehungen</h2></div></main></body></html>`,
+      }));
+      await page.goto(`${base}/registry-comfort`);
+      const links = page.locator('.registry-section-nav a');
+      assert.equal(await links.count(), 4);
+      for (const link of await links.all()) {
+        const box = await link.boundingBox();
+        assert.ok(box && box.height >= 44, `Registry link target at ${width}px`);
+      }
+      const metadata = await page.locator('.registry-tree .ui-small').evaluateAll(nodes =>
+        nodes.map(node => [getComputedStyle(node).color, getComputedStyle(node.closest('li')).backgroundColor]));
+      assert.equal(metadata.length, 2);
+      for (const [ink, paper] of metadata) assert.ok(contrast(ink, paper) >= 4.5, 'Registry metadata contrast');
+      await noHorizontalOverflow(page, 'Registry navigation and tree');
+    } finally { await page.close(); }
+  }
+}
+
 async function checkFormattedEditorLabels(browser) {
   const page = await browser.newPage();
   try {
@@ -115,6 +155,7 @@ async function checkFormattedEditorLabels(browser) {
     browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
     await checkFormattedEditorLabels(browser);
+    await checkRegistryComfort(browser);
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     const pageErrors = [];
