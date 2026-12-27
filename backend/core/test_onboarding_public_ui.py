@@ -1,5 +1,6 @@
 """Onboarding and public UI contracts: all URLs, CSRF and publication checks are server-owned."""
 from pathlib import Path
+import re
 from types import SimpleNamespace
 
 from django import forms
@@ -43,6 +44,50 @@ class OnboardingPublicUITests(SimpleTestCase):
                 self.assertIn('method="post"', content)
                 self.assertNotIn("mantine/workbench.js", content)
                 self.assertNotIn("novalidate", content)
+
+
+    def test_guest_form_contrast_tokens(self):
+        """Check declared token contrast; actual browser/forced colors are separate."""
+        css = (STATIC / "ux-onboarding.css").read_text(encoding="utf-8")
+        brand = (STATIC / "brand-custom.css").read_text(encoding="utf-8")
+
+        def rule(selector):
+            return re.search(re.escape(selector) + r"\s*\{([^}]+)\}", css).group(1)
+
+        def token(name):
+            return re.search(r"--" + re.escape(name) + r":\s*(#[0-9a-fA-F]{6})\b", brand).group(1)
+
+        def luminance(hex_color):
+            values = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
+            return sum(v * w for v, w in zip(linear, (.2126, .7152, .0722)))
+
+        def contrast(a, b):
+            lo, hi = sorted((luminance(a), luminance(b)))
+            return (hi + .05) / (lo + .05)
+
+        prefix = ".bm-guest-ui #inhalt "
+        for suffix, backgrounds in (
+            (".bm-auth-card>p", ("#ffffff",)),
+            (".bm-auth-progress-step", ("#f4f8f5", "#e8f1f8")),
+            (".bm-auth-help", ("#ffffff",)),
+            (".bm-auth-alternative-title", ("#ffffff",)),
+            (".bm-auth-footlinks .help", ("#ffffff",)),
+            (".bm-guest-steps span", ("#f2f8f3",)),
+        ):
+            with self.subTest(selector=suffix):
+                self.assertIn("color:var(--muted)", rule(prefix + suffix))
+                for bg in backgrounds:
+                    self.assertGreaterEqual(contrast(token("muted"), bg), 4.5)
+
+        field = prefix + ".bm-auth-field :where(input,select,textarea)"
+        self.assertIn("border:1px solid var(--bm-reading-field-edge)", rule(field))
+        self.assertIn("outline:3px solid var(--bm-reading-ink)", rule(field + ":focus-visible"))
+        for bg in ("#fbfdfc", "#ffffff", "#f3f7fa"):
+            for name in ("bm-reading-field-edge", "bm-reading-ink"):
+                with self.subTest(background=bg, token=name):
+                    self.assertGreaterEqual(contrast(token(name), bg), 3)
+        self.assertIn("border-color:#b95141", rule(prefix + ".bm-auth-field-error :where(input,select,textarea)"))
 
     def test_sign_in_two_step_and_browser_passkey_hook(self):
         html = render_to_string("auth.html", {
