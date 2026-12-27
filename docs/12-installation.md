@@ -54,7 +54,14 @@ gesondert abzunehmen.
 
 Nach Bestätigung baut der Assistent zuerst die Images aller aktiven Dienste, einschließlich Caddy mit der Weboberfläche und der Hintergrunddienste. Schlägt dieser Build fehl, startet das Setup keine Datenbank, führt keine Migration aus und legt kein Konto an. Erst nach erfolgreichem Build folgen Datenbankstart und Migration; beim anschließenden Dienststart wird nicht erneut gebaut. **Das erste persönliche Verwaltungskonto und der zugehörige Verwaltungsverbund werden direkt im geführten Setup angelegt (nur im internen Modus).** Hierfür fragt das vorhandene Django-Bootstrap E-Mail-Adresse, Namen des Verwaltungsverbunds, ein selbst gewähltes Passwort und die Passwortbestätigung ab. Die Passworteingabe erfolgt verdeckt am interaktiven Terminal direkt im Docker-Container. Das Setup übergibt **kein** Passwort als Prozessargument, speichert es nicht in `.env` und legt keine Standardzugangsdaten an. Django prüft das Passwort gemäß seinen Passwortvalidierungsregeln und erstellt die Organisationsverwaltungsrolle mit geprüftem Anfangskontext.
 
-Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden: `bash setup.sh --stack internal --initial-user-only`. Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Der Konto-Nachholmodus startet keine Web-, Hintergrund- oder Caddy-Dienste. Wenn nach abgebrochenem Setup bisher nur die interne Datenbank läuft, setzen Sie die Erstinstallation mit dem regulären `--stack internal` fort. Dieser erkennt das vorhandene Konto, legt kein zweites an und startet die übrigen Dienste. Sind Anwendungskontainer bereits vorhanden, verwenden Sie stattdessen die Betriebsdiagnose unten. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
+Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen wurde, kann er **ohne erneuten Build, erneute Migration oder Neustart** nachgeholt werden. Verwenden Sie dabei dieselbe private Konfigurationsdatei wie bei der ursprünglichen Einrichtung (im Beispiel `env_file`; bei Standardinstallation `.env`):
+
+```bash
+env_file="/absoluter/pfad/zur/privaten/datei.env" # tatsächlichen Pfad einsetzen
+bash setup.sh --stack internal --env-file "$env_file" --initial-user-only
+```
+
+Dazu müssen die interne Datenbank bereits laufen und ihre Migrationen abgeschlossen sein. Der Modus benötigt ein interaktives Terminal und die vorhandene private `.env`. Bei **bereits bestehenden Benutzern** wird aus Sicherheitsgründen **kein** weiteres Konto angelegt. Zusätzliche Benutzer erhalten über **Menschen und Rollen** eine Einladung aus dem authentifizierten, berechtigten Administrationsbereich. `--initial-user-only` ist auf `external` und mit `--config-only`/`--check` gesperrt. Der externe Host erhält **kein** eigenes Bootstrap-Konto. Der Konto-Nachholmodus startet keine Web-, Hintergrund- oder Caddy-Dienste. Wenn nach abgebrochenem Setup bisher nur die interne Datenbank läuft, setzen Sie die Erstinstallation mit `bash setup.sh --stack internal --env-file "$env_file"` und demselben vorher gewählten Pfad fort. Dieser erkennt das vorhandene Konto, legt kein zweites an und startet die übrigen Dienste. Sind Anwendungskontainer bereits vorhanden, verwenden Sie stattdessen die Betriebsdiagnose unten. Vorhandene laufende Fachanwendungen werden nicht als vermeintlich frische Installation neu aufgesetzt. Für bestehende Installationen gilt das gesonderte Update-/Backup-Verfahren.
 
 **Datenaustausch:** Es genügt nicht, auf beiden Hosts unabhängig zufällige Werte zu erzeugen. `EXCHANGE_SOURCE` (UUID), `EXCHANGE_PROTECTED_KEY` und `EXCHANGE_PUBLIC_KEY` müssen zwischen dem internen und dem externen Host übereinstimmen. Konfigurieren Sie zunächst die interne Seite; übertragen Sie UUID und Schlüssel ausschließlich über einen gesicherten Administrationskanal und geben Sie sie beim externen Setup verdeckt ein. Der interne Host benötigt die zwei HTTPS-Portal-Origins; bei lokaler Caddy-CA muss das **öffentliche** Root-PEM sicher auf den internen Host übertragen und für die Transfer-TLS-Prüfung im Dateienvolume bereitgestellt werden. `EXCHANGE_CA_FILE` muss auf den Containerpfad zeigen. **Keine** TLS-Prüfung deaktivieren, kein privates CA-Schlüsselmaterial übermitteln. Vor den ersten echten Transfers müssen Körperschaft, Rollen, Bereitstellungsfreigaben und die erforderliche Rückrichtung im Fachsystem kontrolliert werden. Ohne aktivierten Datenaustausch funktionieren die externen Portale nicht als vollständiges Gremiensystem.
 
@@ -66,12 +73,19 @@ Wenn genau dieser Schritt wegen eines Terminal- oder Eingabefehlers unterbrochen
 
 ### Fehlerdiagnose und erneuter Aufruf
 
+Verwenden Sie auf jedem Host **dieselbe Konfigurationsdatei, dasselbe Compose-Projekt und dieselbe Compose-Datei wie beim ursprünglichen Start**. Setzen Sie `env_file` auf den tatsächlich verwendeten Pfad (`.env` bei Standardinstallation). Wenn Sie Docker Compose zuvor mit `--project-name` aufgerufen haben, geben Sie diesen Namen auch bei den **direkten Docker-Compose-Diagnosebefehlen** an. `setup.sh` selbst kennt diese Option nicht. Bei einer abweichenden Projektidentität setzen Sie das Setup erst fort, nachdem die bisherige Compose-Projektauswahl eindeutig geklärt ist; starten Sie nicht versehentlich ein zweites Projekt.
+
 ```bash
-bash setup.sh --stack internal --check
-docker compose --env-file .env -f compose.yaml ps
-docker compose --env-file .env -f compose.yaml logs --tail=100 backend
-# extern:
-docker compose --env-file .env -f compose.external.yaml ps
+# Interner Host:
+env_file=".env" # bei abweichender Datei den tatsächlichen Pfad einsetzen
+bash setup.sh --stack internal --env-file "$env_file" --check
+docker compose --env-file "$env_file" -f compose.yaml ps --all
+docker compose --env-file "$env_file" -f compose.yaml logs --tail=100 backend
+
+# Separater externer Host, dessen eigene Konfigurationsdatei verwenden:
+env_file=".env" # bei abweichender Datei den tatsächlichen Pfad einsetzen
+bash setup.sh --stack external --env-file "$env_file" --check
+docker compose --env-file "$env_file" -f compose.external.yaml ps --all
 ```
 
 Fehlgeschlagene Anmeldungen nicht durch Loggen von SMTP-Passwörtern, Einmalcodes oder `.env` untersuchen. Für einen kontrollierten Rückweg vor Änderungen eine bestätigte und isoliert wiederhergestellte Sicherung anfertigen; ein Downgrade eines Containerimages allein setzt migrierte Daten nicht zurück.
@@ -133,8 +147,9 @@ Bei einem TLS-Fehler ohne HTTP-Status zuerst **Name und Port**, danach **Zertifi
 
 ```bash
 # Auf dem Testserver: Nur veröffentlichte Portbindung und den Hostnamen auslesen.
-docker compose --env-file .env -f compose.yaml port caddy 443
-docker compose --env-file .env -f compose.yaml exec -T caddy printenv SITE_ADDRESS
+env_file=".env" # bei abweichender Datei den tatsächlichen Pfad einsetzen
+docker compose --env-file "$env_file" -f compose.yaml port caddy 443
+docker compose --env-file "$env_file" -f compose.yaml exec -T caddy printenv SITE_ADDRESS
 ```
 
 Für die externe Installation `compose.external.yaml` verwenden und `PROTECTED_HOST` bzw. `PUBLIC_HOST` einzeln abfragen und prüfen. Ein Mapping wie `0.0.0.0:8444` bedeutet: Von außen lautet der Port `8444`, nicht `443`. Verwenden Sie in der URL den konfigurierten DNS-Namen, **nicht** die VM-IP. Steht dort `localhost`, ist das zunächst eine Adresse für den lokalen Test auf dem Server. Für einen anderen Rechner einen internen DNS-Namen auf die VM zeigen lassen und `SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` und `APPLICATION_URL` wie oben aufeinander abstimmen. `SITE_ADDRESS` und `DJANGO_ALLOWED_HOSTS` enthalten dabei keinen veröffentlichten Port, die beiden Origins bei abweichendem HTTPS-Port schon. Der Aufruf per IP prüft einen anderen TLS-Namen; auch übersprungene Zertifikatsprüfung würde den falschen Namen beim Verbindungsaufbau nicht korrigieren.
