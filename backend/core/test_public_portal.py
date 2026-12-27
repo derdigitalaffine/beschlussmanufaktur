@@ -347,6 +347,7 @@ class PortalTests(TestCase):
         self.assertContains(self.client.get("/"), 'href="/kalender/"')
         self.assertEqual(self.client.get("/kalender.ics").headers["Content-Type"], "text/calendar; charset=utf-8")
 
+    @override_settings(ROOT_URLCONF=__name__, SERVER_ROLE="public")
     def test_calendar_reports_each_invalid_filter_combination(self):
         for invalid_month in (False, True):
             for unavailable in (False, True):
