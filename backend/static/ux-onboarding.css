@@ -41,7 +41,7 @@
   font-size:clamp(1.65rem,2.7vw,2.2rem);letter-spacing:-.05em;line-height:1.16;
 }
 .bm-guest-ui #inhalt .bm-auth-card>p{
-  line-height:1.65;font-size:.92rem;color:#617775;margin:.3rem 0 1.4rem;
+  line-height:1.65;font-size:.92rem;color:var(--muted);margin:.3rem 0 1.4rem;
 }
 .bm-guest-ui #inhalt .bm-auth-progress{
   display:flex;gap:.55rem;align-items:center;margin:0 0 2rem;
@@ -49,7 +49,7 @@
   border-radius:11px;font-size:.71rem;
 }
 .bm-guest-ui #inhalt .bm-auth-progress-step{
-  color:#869793;font-weight:750;white-space:nowrap;max-width:50%;
+  color:var(--muted);font-weight:750;white-space:nowrap;max-width:50%;
 }
 .bm-guest-ui #inhalt .bm-auth-progress-step.bm-auth-progress-current{
   color:#125f51;font-weight:840;
@@ -68,11 +68,11 @@
 }
 .bm-guest-ui #inhalt .bm-auth-field :where(input,select,textarea){
   width:100%;max-width:100%;min-height:48px;
-  background:#fbfdfc;border-radius:10px;border:1px solid #bfd6c9;
+  background:#fbfdfc;border-radius:10px;border:1px solid var(--bm-reading-field-edge);
   color:#1c4543;font-size:.98rem;padding:.7rem 1rem;
 }
 .bm-guest-ui #inhalt .bm-auth-field :where(input,select,textarea):focus-visible{
-  outline:3px solid #b9e5d3;outline-offset:2px;border-color:#197a69;
+  outline:3px solid var(--bm-reading-ink);outline-offset:2px;border-color:#197a69;
 }
 .bm-guest-ui #inhalt .bm-auth-field-error :where(input,select,textarea){border-color:#b95141}
 .bm-guest-ui #inhalt .bm-auth-form button.primary,
@@ -88,7 +88,7 @@
 }
 .bm-guest-ui #inhalt .bm-auth-error ul{padding-left:1rem;margin:.2rem 0}
 .bm-guest-ui #inhalt .bm-auth-help{
-  font-size:.8rem;line-height:1.65;color:#637c77;margin:.45rem 0;
+  font-size:.8rem;line-height:1.65;color:var(--muted);margin:.45rem 0;
 }
 .bm-guest-ui #inhalt .bm-auth-alternative{
   border-top:1px solid #e4ece6;margin:1.5rem 0 0;padding-top:1.5rem;
@@ -96,7 +96,7 @@
 }
 .bm-guest-ui #inhalt .bm-auth-alternative-title{
   font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;
-  font-weight:810;color:#627871;
+  font-weight:810;color:var(--muted);
 }
 .bm-guest-ui #inhalt .bm-auth-passkey{
   min-height:45px;border:1px solid #c5dbce;background:#f0f8f2;
@@ -114,7 +114,7 @@
 }
 .bm-guest-ui #inhalt .bm-auth-footlinks>a{font-size:.83rem;font-weight:800}
 .bm-guest-ui #inhalt .bm-auth-footlinks .help{
-  color:#6f817b;font-size:.77rem;line-height:1.62;margin:.85rem 0 0;
+  color:var(--muted);font-size:.77rem;line-height:1.62;margin:.85rem 0 0;
 }
 /* Invitation and recovery are full-page customer journeys, not modal forms. */
 .bm-guest-ui #inhalt .bm-guest-back{
@@ -190,7 +190,7 @@
   font-size:.87rem;color:#244d49;font-weight:790;
 }
 .bm-guest-ui #inhalt .bm-guest-steps span{
-  font-size:.81rem;color:#5a7770;line-height:1.6;
+  font-size:.81rem;color:var(--muted);line-height:1.6;
 }
 /* Public search, publications and detailed reading. */
 .bm-public-ui #inhalt .bm-public-hero{
