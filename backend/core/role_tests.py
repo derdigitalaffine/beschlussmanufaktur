@@ -66,3 +66,41 @@ class ServerBoundaryTests(TestCase):
         self.assertContains(response, "Fassung 7")
         self.assertNotContains(response, "Unfreigegebene Vorlage")
         self.assertNotContains(response, "Fassung 9")
+
+    def test_protected_registry_proposal_keeps_navigation_and_form_errors(self):
+        if settings.SERVER_ROLE != "protected":
+            self.skipTest("Separate protected-role process required")
+        from django.utils import timezone
+        from .models import AccessGrant, ExchangeState, Membership, Organization, RegistryRecord, RemoteChange, User
+
+        organization = Organization.objects.create(name="Musterverband", kind="association")
+        member = User.objects.create_user(username="synthetic-proposer", email="proposer@example.invalid")
+        context = Membership.objects.create(organization=organization, user=member, role="member")
+        ExchangeState.objects.create(channel="protected", revision=1, received_at=timezone.now())
+        record = RegistryRecord.objects.create(organization=organization, kind="committee",
+                                               name="Mustergremium", details="Bisheriger Stand", version=7)
+        AccessGrant.objects.create(organization=organization, membership=context, resource_kind="registry",
+                                   resource_id=record.pk, actions=["read", "edit"], reason="Synthetische Testzuweisung")
+        self.client.force_login(member)
+        session = self.client.session
+        session["context_id"] = str(context.pk)
+        session.save()
+        url = reverse("propose", args=[record.pk])
+        back = reverse("external_records")
+
+        for response in (self.client.get(url), self.client.post(url, {
+                "content": "Vorgeschlagener Stand", "reason": "", "base_version": 7})):
+            self.assertContains(response, f'href="{back}"', count=2)
+            self.assertContains(response, "Zurück zu den Unterlagen")
+            self.assertContains(response, "Vorschlag speichern")
+            self.assertContains(response, "intern geprüft")
+            self.assertNotContains(response, "Stammdaten speichern")
+            for field in ("content", "reason", "base_version", "csrfmiddlewaretoken"):
+                self.assertContains(response, f'name="{field}"')
+            self.assertContains(response, 'method="post"')
+        self.assertIn("reason", response.context["form"].errors)
+        self.assertContains(response, "Vorgeschlagener Stand")
+        self.assertFalse(RemoteChange.objects.filter(resource_id=record.pk).exists())
+        self.assertContains(self.client.get(back), record.name)
+        record.refresh_from_db()
+        self.assertEqual((record.details, record.version), ("Bisheriger Stand", 7))
