@@ -347,6 +347,32 @@ class PortalTests(TestCase):
         self.assertContains(self.client.get("/"), 'href="/kalender/"')
         self.assertEqual(self.client.get("/kalender.ics").headers["Content-Type"], "text/calendar; charset=utf-8")
 
+    def test_calendar_reports_each_invalid_filter_combination(self):
+        for invalid_month in (False, True):
+            for unavailable in (False, True):
+                with self.subTest(invalid_month=invalid_month, unavailable=unavailable):
+                    params = {"monat": "2026-13" if invalid_month else "2026-10"}
+                    if unavailable:
+                        params["organisation"] = "invalid"
+                    response = self.client.get("/kalender/", params)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["invalid_month"], invalid_month)
+                    self.assertEqual(response.context["unavailable"], unavailable)
+                    for text, expected in (
+                        ("Der gewählte Monat ist ungültig.", invalid_month),
+                        ("Die Körperschaft ist hier nicht verfügbar.", unavailable),
+                        ("Bitte wählen Sie neu.", invalid_month or unavailable),
+                    ):
+                        if expected:
+                            self.assertContains(response, text, count=1)
+                        else:
+                            self.assertNotContains(response, text)
+                    if invalid_month and unavailable:
+                        self.assertContains(
+                            response,
+                            "Der gewählte Monat ist ungültig. Die Körperschaft ist hier nicht verfügbar. Bitte wählen Sie neu.",
+                        )
+
     def test_search_and_filters(self):
         for params in [{'q':'Haushalt'},{'organisation':str(self.org),'gremium':str(self.committee)},{'von':'2026-10-08','bis':'2026-10-08'}]:self.assertEqual(list(selection(self.rf.get('/',params))),[self.record])
         for params in [{'organisation':'invalid'},{'von':'2026-02-30'},{'bis':'2026-10-07'},{'art':'password'}]:self.assertFalse(selection(self.rf.get('/',params)).exists())
