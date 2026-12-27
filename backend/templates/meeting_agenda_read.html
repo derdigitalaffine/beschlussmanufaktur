@@ -11,6 +11,7 @@
       <div>
         <span class="ui-kicker">{{ obj.title }} · {{ data.display_label }}</span>
         <h1>{{ item.title }}</h1>
+        {% if can_plan and obj.state == "preparation" and data.estimated_minutes != None %}<p class="ui-small">Geplant: {{ data.estimated_minutes }} Min.</p>{% endif %}
         {% if item.public %}<span class="ui-tag" data-tone="success">Öffentlich</span>{% else %}<span class="ui-tag" data-tone="attention">Nichtöffentlich</span>{% endif %}
       </div>
       <div class="ui-hero-actions">
