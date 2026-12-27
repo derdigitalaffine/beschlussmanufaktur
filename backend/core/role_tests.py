@@ -70,6 +70,7 @@ class ServerBoundaryTests(TestCase):
     def test_protected_registry_proposal_keeps_navigation_and_form_errors(self):
         if settings.SERVER_ROLE != "protected":
             self.skipTest("Separate protected-role process required")
+        from django.test import Client
         from django.utils import timezone
         from .models import AccessGrant, ExchangeState, Membership, Organization, RegistryRecord, RemoteChange, User
 
@@ -81,6 +82,7 @@ class ServerBoundaryTests(TestCase):
                                                name="Mustergremium", details="Bisheriger Stand", version=7)
         AccessGrant.objects.create(organization=organization, membership=context, resource_kind="registry",
                                    resource_id=record.pk, actions=["read", "edit"], reason="Synthetische Testzuweisung")
+        self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(member)
         session = self.client.session
         session["context_id"] = str(context.pk)
@@ -88,8 +90,14 @@ class ServerBoundaryTests(TestCase):
         url = reverse("propose", args=[record.pk])
         back = reverse("external_records")
 
-        for response in (self.client.get(url), self.client.post(url, {
-                "content": "Vorgeschlagener Stand", "reason": "", "base_version": 7})):
+        initial = self.client.get(url)
+        self.assertEqual(initial.status_code, 200)
+        csrf = self.client.cookies[settings.CSRF_COOKIE_NAME].value
+        invalid = self.client.post(url, {
+            "content": "Vorgeschlagener Stand", "reason": "", "base_version": 7,
+            "csrfmiddlewaretoken": csrf,
+        })
+        for response in (initial, invalid):
             self.assertContains(response, f'href="{back}"', count=2)
             self.assertContains(response, "Zurück zu den Unterlagen")
             self.assertContains(response, "Vorschlag speichern")
@@ -102,5 +110,23 @@ class ServerBoundaryTests(TestCase):
         self.assertContains(response, "Vorgeschlagener Stand")
         self.assertFalse(RemoteChange.objects.filter(resource_id=record.pk).exists())
         self.assertContains(self.client.get(back), record.name)
+        record.refresh_from_db()
+        self.assertEqual((record.details, record.version), ("Bisheriger Stand", 7))
+
+        # Submit the corrected form through the existing protected POST contract.
+        # The same return destination must work after validation and success.
+        submitted = self.client.post(url, {
+            "content": "Vorgeschlagener Stand", "reason": "Synthetische Begründung", "base_version": 7,
+            "csrfmiddlewaretoken": csrf,
+        }, follow=True)
+        self.assertRedirects(submitted, back)
+        self.assertContains(submitted, record.name)
+        change = RemoteChange.objects.get(resource_id=record.pk)
+        self.assertEqual(
+            (change.resource_kind, change.organization_id, change.context_id, change.actor_id, change.base_version),
+            ("registry", organization.pk, context.pk, member.pk, 7),
+        )
+        self.assertEqual((change.content, change.reason, change.state),
+                         ("Vorgeschlagener Stand", "Synthetische Begründung", "pending"))
         record.refresh_from_db()
         self.assertEqual((record.details, record.version), ("Bisheriger Stand", 7))
