@@ -1,19 +1,28 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}{{ title }} · Stammdaten · Beschlussmanufaktur{% endblock %}
+{% block title %}{{ title }} · {% if change_proposal %}Unterlagen{% else %}Stammdaten{% endif %} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
 {% block content %}
-<a class="ui-back bm-work-back" href="{% url 'registry' %}">← Zurück zu Gremien und Stammdaten</a>
+{% if change_proposal %}
+  {% url 'external_records' as registry_back_url %}
+{% else %}
+  {% url 'registry' as registry_back_url %}
+{% endif %}
+<a class="ui-back bm-work-back" href="{{ registry_back_url }}">← {% if change_proposal %}Zurück zu den Unterlagen{% else %}Zurück zu Gremien und Stammdaten{% endif %}</a>
 <section class="page-heading">
-  <span class="eyebrow">Stammdaten / Gültige Zuordnungen</span>
+  <span class="eyebrow">{% if change_proposal %}Unterlagen / Änderungsvorschlag{% else %}Stammdaten / Gültige Zuordnungen{% endif %}</span>
   <h1>{{ title }}</h1>
-  <p>Frühere Amtszeiten werden abgeschlossen, bevor eine neue Zuordnung angelegt wird. Konto, Zugehörigkeit und Stimmberechtigung sind eigenständige Angaben.</p>
+  {% if change_proposal %}
+    <p>Ihr Vorschlag wird intern geprüft. Der freigegebene Stand bleibt bis dahin unverändert.</p>
+  {% else %}
+    <p>Frühere Amtszeiten werden abgeschlossen, bevor eine neue Zuordnung angelegt wird. Konto, Zugehörigkeit und Stimmberechtigung sind eigenständige Angaben.</p>
+  {% endif %}
 </section>
 <div class="bm-task-grid">
   <section class="card bm-task-main" aria-labelledby="registry-form-title">
     <div class="bm-task-caption"><span class="bm-task-step">01</span><span>Fachliche Angaben</span></div>
-    <h2 id="registry-form-title">Stammdaten erfassen</h2>
-    <p class="muted">Prüfen Sie die Gültigkeit und speichern Sie erst nach vollständiger Eingabe.</p>
+    <h2 id="registry-form-title">{% if change_proposal %}Änderung beschreiben{% else %}Stammdaten erfassen{% endif %}</h2>
+    <p class="muted">{% if change_proposal %}Beschreiben und begründen Sie die gewünschte Änderung.{% else %}Prüfen Sie die Gültigkeit und speichern Sie erst nach vollständiger Eingabe.{% endif %}</p>
     <form method="post" class="bm-task-form">
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="bm-task-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -28,20 +37,28 @@
         {% endif %}
       {% endfor %}
       <div class="bm-task-actions">
-        <a class="bm-task-cancel" href="{% url 'registry' %}">Abbrechen</a>
-        <button class="primary" type="submit">Stammdaten speichern</button>
+        <a class="bm-task-cancel" href="{{ registry_back_url }}">Abbrechen</a>
+        <button class="primary" type="submit">{% if change_proposal %}Vorschlag speichern{% else %}Stammdaten speichern{% endif %}</button>
       </div>
     </form>
   </section>
   <aside class="bm-task-aside card" aria-labelledby="registry-guide-title">
     <span class="eyebrow">Orientierung</span>
-    <h2 id="registry-guide-title">Vor dem Speichern prüfen</h2>
+    <h2 id="registry-guide-title">{% if change_proposal %}So geht es weiter{% else %}Vor dem Speichern prüfen{% endif %}</h2>
+    {% if change_proposal %}
+    <ol class="bm-task-guidance">
+      <li><strong>Änderung</strong><span>Die Angaben werden als Vorschlag gespeichert.</span></li>
+      <li><strong>Interne Prüfung</strong><span>Die zuständige Stelle prüft den Vorschlag.</span></li>
+      <li><strong>Freigegebener Stand</strong><span>Der bisherige Stand bleibt bis dahin bestehen.</span></li>
+    </ol>
+    {% else %}
     <ol class="bm-task-guidance">
       <li><strong>Körperschaft</strong><span>Die Zuordnung gilt für den aktiven Arbeitskontext.</span></li>
       <li><strong>Zeiträume</strong><span>Bestehende Amtszeiten und Gültigkeiten berücksichtigen.</span></li>
       <li><strong>Berechtigungen</strong><span>Eine Zuordnung ersetzt keine ausdrücklich erforderliche Rolle.</span></li>
     </ol>
     <p class="bm-task-hint">Die fachliche Gültigkeit wird beim Speichern vom Server geprüft.</p>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}
