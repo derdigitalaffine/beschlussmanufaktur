@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# Private temporary files created by the bootstrap configuration writer.
+.bm-setup.*
 __pycache__/
 *.py[cod]
 *.sqlite3
