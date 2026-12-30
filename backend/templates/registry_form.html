@@ -1,16 +1,18 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}{{ title }} · {% if change_proposal %}Unterlagen{% else %}Stammdaten{% endif %} · Beschlussmanufaktur{% endblock %}
+{% block title %}{{ title }} · {% if proposal_document_id %}Vorlage{% elif change_proposal %}Unterlagen{% else %}Stammdaten{% endif %} · Beschlussmanufaktur{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
 {% block content %}
-{% if change_proposal %}
+{% if proposal_document_id %}
+  {% url 'replica_document' proposal_document_id as registry_back_url %}
+{% elif change_proposal %}
   {% url 'external_records' as registry_back_url %}
 {% else %}
   {% url 'registry' as registry_back_url %}
 {% endif %}
-<a class="ui-back bm-work-back" href="{{ registry_back_url }}">← {% if change_proposal %}Zurück zu den Unterlagen{% else %}Zurück zu Gremien und Stammdaten{% endif %}</a>
+<a class="ui-back bm-work-back" href="{{ registry_back_url }}">← {% if proposal_document_id %}Zurück zur Vorlage{% elif change_proposal %}Zurück zu den Unterlagen{% else %}Zurück zu Gremien und Stammdaten{% endif %}</a>
 <section class="page-heading">
-  <span class="eyebrow">{% if change_proposal %}Unterlagen / Änderungsvorschlag{% else %}Stammdaten / Gültige Zuordnungen{% endif %}</span>
+  <span class="eyebrow">{% if proposal_document_id %}Vorlage / Änderungsvorschlag{% elif change_proposal %}Unterlagen / Änderungsvorschlag{% else %}Stammdaten / Gültige Zuordnungen{% endif %}</span>
   <h1>{{ title }}</h1>
   {% if change_proposal %}
     <p>Ihr Vorschlag wird intern geprüft. Der freigegebene Stand bleibt bis dahin unverändert.</p>
