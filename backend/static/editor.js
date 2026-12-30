@@ -49,12 +49,27 @@ for(const area of document.querySelectorAll('[data-editor]')) {
   }else{surface.setAttribute('aria-label','Formatierter Vorlagentext');}surface.hidden=true;
   const formatTools=document.createElement('div');formatTools.className='editor-tools';formatTools.hidden=true;
   for(const [label,command,arg] of [['Fett','bold',null],['Kursiv','italic',null],['Überschrift','formatBlock','h2'],['Absatz','formatBlock','p'],['Liste','insertUnorderedList',null]]) {const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{surface.focus();document.execCommand(command,false,arg);surface.dispatchEvent(new Event('input'));});formatTools.append(b);}
-  const sync=()=>{if(!surface.hidden)area.value=domMarkdown(surface).trim()+'\n';};
+  let renderedSource='', renderedMarkup='', renderRequest=0;
+  const sync=()=>{if(!surface.hidden)area.value=surface.innerHTML===renderedMarkup?renderedSource:domMarkdown(surface).trim()+'\n';};
   surface.addEventListener('input',sync);
   surface.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));sync();});
   button.addEventListener('click',async()=>{
-    if(surface.hidden){try {const res=await fetch('/vorlagen/vorschau/',{method:'POST',headers:{'X-CSRFToken':csrf},body:new URLSearchParams({markdown:area.value})});if(!res.ok)throw Error();surface.innerHTML=(await res.json()).html;surface.hidden=false;formatTools.hidden=false;area.hidden=true;button.textContent='Markdown-Quelle bearbeiten';surface.focus();}catch {button.textContent='Verbindung prüfen – erneut formatiert öffnen';}}
-    else{sync();surface.hidden=true;formatTools.hidden=true;area.hidden=false;button.textContent='Formatiert bearbeiten';area.focus();}
+    if(surface.hidden){
+      const request=++renderRequest, source=area.value;
+      try {
+        const res=await fetch('/vorlagen/vorschau/',{method:'POST',headers:{'X-CSRFToken':csrf},body:new URLSearchParams({markdown:source})});
+        if(!res.ok)throw Error();
+        const {html}=await res.json();
+        if(request!==renderRequest||!surface.hidden||area.value!==source)return;
+        surface.innerHTML=html;
+        renderedSource=source;
+        renderedMarkup=surface.innerHTML;
+        surface.hidden=false;formatTools.hidden=false;area.hidden=true;button.textContent='Markdown-Quelle bearbeiten';surface.focus();
+      }catch {
+        if(request===renderRequest&&surface.hidden&&area.value===source)button.textContent='Verbindung prüfen – erneut formatiert öffnen';
+      }
+    }
+    else{++renderRequest;sync();surface.hidden=true;formatTools.hidden=true;area.hidden=false;button.textContent='Formatiert bearbeiten';area.focus();}
   });
   area.before(button,formatTools);area.after(surface);area.closest('form').addEventListener('submit',sync);
 }
