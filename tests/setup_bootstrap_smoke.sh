@@ -6,6 +6,25 @@ umask 077
 workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace"' EXIT
 
+# The bootstrap may create a private temporary file before finalizing its
+# configuration. Test the actual repository ignore contract in an isolated
+# repository using names only, without configuration content.
+git_root="$workspace/git-ignore"
+mkdir -p "$git_root"
+git -C "$git_root" init -q
+cp .gitignore "$git_root/.gitignore"
+git_ignored() {
+  git -C "$git_root" -c core.excludesFile=/dev/null check-ignore -q -- "$1"
+}
+for path in .env .env.local .bm-setup.ABC123 config/.env.local config/.bm-setup.DEF456; do
+  git_ignored "$path" || { echo "Private Setup-Datei nicht ignoriert: $path" >&2; exit 1; }
+done
+for path in .env.example config/.env.example docs/setup.md config/bm-setup.md; do
+  if git_ignored "$path"; then
+    echo "Reguläre Projektdatei ungewollt ignoriert: $path" >&2; exit 1
+  fi
+done
+
 bash -n setup.sh scripts/setup.sh
 bash setup.sh --help > "$workspace/help.log"
 grep -q -- '--stack internal' "$workspace/help.log"
