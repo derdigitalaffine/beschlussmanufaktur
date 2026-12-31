@@ -54,7 +54,9 @@ class ReplicaDocumentSearchTests(TestCase):
         self.assertEqual(response.context["query"], query[:200])
         self.assertContains(response, f'value="{escape(query[:200])}"')
         self.assertContains(response, 'maxlength="200"')
-        self.assertNotContains(response, self.hidden.title)
+        # The input may echo the user-supplied term; it must not render a result card.
+        self.assertNotContains(response, f"<h3>{self.hidden.title}</h3>", html=True)
+        self.assertNotContains(response, "Fassung 9")
         self.assertNotContains(response, reverse("replica_document", args=[self.hidden.pk]))
         self.assertContains(response, f"{len(expected)} zugängliche Vorlage" + ("" if len(expected) == 1 else "n"))
         for obj in expected:
