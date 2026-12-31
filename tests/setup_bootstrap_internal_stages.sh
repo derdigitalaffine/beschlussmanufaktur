@@ -12,6 +12,7 @@ cat > "$work/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 step() { printf '%s\n' "$1" >>"$BM_TEST_STAGES"; }
+if [[ "$BM_TEST_SCENARIO" == draft-validation ]]; then step unexpected-docker; exit 98; fi
 case "$*" in
   'compose version'|'info'|'ps -aq --filter label=com.docker.compose.project=beschlussmanufaktur-external'|*' config --quiet'|*' ps --all --services') exit 0 ;;
   *' build') step build; [[ "$BM_TEST_SCENARIO" != build ]] || exit 29 ;;
@@ -39,6 +40,55 @@ printf '\n\n\nn\nn\n\n' | bash setup.sh --stack internal --env-file "$config" --
 cp "$config" "$work/snapshot"
 stages=(build backup-build db migrate account-status app ready)
 fail() { printf 'Interner Bootstrap-Test (%s): %s\n' "$BM_TEST_SCENARIO" "$*" >&2; exit 1; }
+# A late validation failure must not publish the temporary private config.
+# The same target can be corrected by a normal fresh guided run without Docker.
+BM_TEST_SCENARIO=draft-validation
+export BM_TEST_SCENARIO
+: >"$BM_TEST_STAGES"
+staged="$work/staged internal.env"
+bad_label="$(printf 'a%.0s' {1..64})"
+rc=0
+printf '\n\n\nn\nj\nhttps://%s.example.invalid\n\n\n\n' "$bad_label" |
+  bash setup.sh --stack internal --env-file "$staged" --config-only >"$work/staged-invalid.log" 2>&1 || rc=$?
+[[ "$rc" == 1 && ! -e "$staged" && ! -L "$staged" ]] || fail 'late invalid draft published a final file'
+grep -Fq 'Unsicherer HTTPS-Origin: EXCHANGE_PROTECTED_URL' "$work/staged-invalid.log" || fail 'missing original validation message'
+grep -Fq 'Keine endgültige .env angelegt' "$work/staged-invalid.log" || fail 'missing draft diagnostic'
+! compgen -G "$work/.bm-setup.*" >/dev/null || fail 'temporary draft remains'
+printf '\n\n\nn\nj\n\n\n\n\n' |
+  bash setup.sh --stack internal --env-file "$staged" --config-only >"$work/staged-valid.log" 2>&1
+[[ "$(stat -c '%a' "$staged")" == 600 ]] || fail 'corrected draft mode'
+[[ "$(grep -c 'Konfiguration geprüft;' "$work/staged-valid.log")" == 1 ]] || fail 'duplicate success message'
+hash="$(sha256sum "$staged")"
+bash setup.sh --stack internal --env-file "$staged" --config-only >"$work/staged-reuse.log" 2>&1
+[[ "$(sha256sum "$staged")" == "$hash" ]] || fail 'valid configuration changed on reuse'
+# Explicit no-Docker check using a small PATH containing only required tools.
+mkdir "$work/no-docker"
+for tool in bash python3 dirname rm; do ln -s "$(command -v "$tool")" "$work/no-docker/$tool"; done
+PATH="$work/no-docker" bash setup.sh --stack internal --env-file "$staged" --check >"$work/staged-check.log" 2>&1
+[[ "$(sha256sum "$staged")" == "$hash" ]] || fail 'check modified configuration'
+[[ ! -s "$BM_TEST_STAGES" ]] || fail 'Docker accessed during configuration'
+existing="$work/existing invalid internal.env"
+printf "BM_SETUP_STACK='internal'\n" >"$existing"
+chmod 600 "$existing"
+existing_hash="$(sha256sum "$existing")"
+rc=0
+bash setup.sh --stack internal --env-file "$existing" --config-only >"$work/staged-existing.log" 2>&1 || rc=$?
+[[ "$rc" == 1 && "$(sha256sum "$existing")" == "$existing_hash" ]] || fail 'invalid existing file changed'
+[[ ! -s "$BM_TEST_STAGES" ]] || fail 'Docker accessed for invalid existing config'
+python3 - "$staged" "$work" <<'PY'
+from pathlib import Path
+import sys
+config=Path(sys.argv[1]).read_text()
+logs="\n".join(p.read_text() for p in Path(sys.argv[2]).glob("staged-*.log"))
+for line in config.splitlines():
+    key, value=line.split("=", 1)
+    if key in {"DJANGO_SECRET_KEY","POSTGRES_PASSWORD","DATA_ENCRYPTION_KEY","TLS_INTERNAL_AGENT_KEY",
+               "EXCHANGE_PROTECTED_KEY","EXCHANGE_PUBLIC_KEY"}:
+        assert value[1:-1] not in logs, "secret output in staged configuration"
+PY
+printf 'staged-internal: rejected draft absent, corrected 0600, byte-stable reuse/check, existing invalid unchanged, no Docker.\n'
+BM_TEST_SCENARIO=config
+export BM_TEST_SCENARIO
 for spec in \
   'build|1|1|Ein Dienst-Image konnte nicht gebaut werden' \
   'backup-build|1|2|Das Sicherungs-Image konnte nicht gebaut werden' \
