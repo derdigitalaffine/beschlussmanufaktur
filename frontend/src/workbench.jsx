@@ -30,10 +30,10 @@ const routeGroup = [
   [/(decision)/, 'Beschlusskontrolle', 'Beschlüsse, Fristen und Sachstandsverläufe', faGavel],
   [/(minute)/, 'Niederschrift', 'Fassungen, Prüfung und Veröffentlichung', faBookOpen],
   [/(member_desk|personal_note)/, 'Mein Arbeitsbereich', 'Persönliche Aufgaben und zugängliche Unterlagen', faIdBadge],
-  [/(registry|kind_list|organization|person_profile|sample_data|imports)/, 'Stammdaten', 'Organisation, Gremien und gültige Zuordnungen', faSitemap],
-  [/(users|membership|admin_form|grants)/, 'Menschen & Rollen', 'Einladungen und kontrollierte Berechtigungen', faUsers],
+  [/(registry|kind_list|organization|structure|relation_edit|person_profile|sample_data|imports)/, 'Stammdaten', 'Organisation, Gremien und gültige Zuordnungen', faSitemap],
+  [/(users|membership|admin_form|grants|person_identities)/, 'Menschen & Rollen', 'Einladungen und kontrollierte Berechtigungen', faUsers],
   [/(security|passkeys|recovery)/, 'Anmeldesicherheit', 'Zugriff und Wiederherstellungswege verwalten', faShieldHalved],
-  [/(exchange|remote_review|replica|external_records)/, 'Bereitstellung', 'Freigaben und sichere Datenübergaben', faFolderOpen],
+  [/(exchange|remote_review|review_remote|replica|external_records|propose|portal_configure)/, 'Bereitstellung', 'Freigaben und sichere Datenübergaben', faFolderOpen],
   [/(mail_inbox|emergency|tls_management)/, 'Betrieb', 'Zustellung, Sicherheit und Betriebszustände', faGear],
 ];
 const category = (route) =>
@@ -53,7 +53,11 @@ function authorizedUrl(anchor) {
 
 function allowedLinks() {
   return [...document.querySelectorAll('.global-nav a[href]')]
-    .map((node) => ({ text: label(node), href: authorizedUrl(node), active: node.hasAttribute('aria-current') }))
+    .map((node) => {
+      const current = node.getAttribute('aria-current');
+      const marker = ['page', 'location'].includes(current) ? current : null;
+      return { text: label(node), href: authorizedUrl(node), active: Boolean(marker), current: marker };
+    })
     .filter(({ text, href }) => Boolean(text && href));
 }
 
@@ -96,6 +100,9 @@ function Workbench({ route, sections, links, actions }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [title, description, fa] = category(route);
+  // The visible primary hierarchy is the already-authorized native menu, not a second route map.
+  const currentLink = links.find((link) => link.current);
+  const homeLink = links.find((link) => link.href === '/');
   const matches = links.filter((link) =>
     link.text.toLocaleLowerCase('de-DE').includes(quickQuery.trim().toLocaleLowerCase('de-DE'))
   );
@@ -123,8 +130,13 @@ function Workbench({ route, sections, links, actions }) {
             </ThemeIcon>
             <Stack gap={3} className="bm-workbench-context">
               <Breadcrumbs separator={icon(faChevronRight)} className="bm-workbench-breadcrumbs" aria-label="Seitenpfad">
-                {!["home", "dashboard"].includes(route) && <Anchor href="/" underline="never">Arbeitsplatz</Anchor>}
-                <Text span>{title}</Text>
+                {!["home", "dashboard"].includes(route) && homeLink &&
+                  <Anchor href={homeLink.href} underline="never">{homeLink.text}</Anchor>}
+                {currentLink?.current === 'location'
+                  ? <Anchor href={currentLink.href} underline="never" aria-current="location">{currentLink.text}</Anchor>
+                  : <Text span aria-current={currentLink?.current === 'page' ? 'page' : undefined}>
+                      {currentLink?.text || title}
+                    </Text>}
               </Breadcrumbs>
               <Text size="sm" className="bm-workbench-description">{description}</Text>
             </Stack>
@@ -187,7 +199,7 @@ function Workbench({ route, sections, links, actions }) {
          <nav aria-label="Schnellnavigation" className="bm-quick-results">
            {matches.length ? matches.map((link) => (
              <NavLink key={link.href} label={link.text} href={link.href}
-               active={link.active} leftSection={icon(faArrowRight)}
+               active={link.active} aria-current={link.current || undefined} leftSection={icon(faArrowRight)}
                className="bm-workbench-navlink" />
            )) : <Text c="dimmed" size="sm" py="md">
              Kein passender Bereich. Für Sitzungen und Vorlagen können Sie die globale Suche verwenden.
@@ -204,7 +216,7 @@ function Workbench({ route, sections, links, actions }) {
           {links.map((link) => (
             <NavLink key={link.href} label={link.text} href={link.href}
               leftSection={icon(faArrowRight)} className="bm-workbench-navlink"
-              active={link.active}
+              active={link.active} aria-current={link.current || undefined}
             />
           ))}
         </Stack>
