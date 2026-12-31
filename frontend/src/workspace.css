@@ -154,3 +154,10 @@
 @media(prefers-reduced-motion:reduce){
   .bm-mantine-dashboard *,.bm-mantine-membership *,.bm-mantine-invitation *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+.bm-mantine-dashboard .bm-task-title{display:inline-flex;flex-direction:column;justify-content:center;min-height:44px;max-width:100%;gap:.18rem}
+.bm-mantine-dashboard .bm-task-context{font-size:.8rem;font-weight:500;overflow-wrap:anywhere}
+.bm-mantine-dashboard .bm-task-cue{font-size:.82rem;text-decoration:underline;text-underline-offset:.18em}
+.bm-mantine-dashboard .bm-overview-action{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.bm-mantine-dashboard .bm-task-title:focus-visible,.bm-mantine-dashboard .bm-overview-action:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.bm-mantine-dashboard .bm-task-row .mantine-Badge-root{max-width:100%;height:auto;min-height:1.5rem;white-space:normal;overflow-wrap:anywhere}
