@@ -21,6 +21,22 @@ class RecordForm(forms.ModelForm):
         labels = {'kind':'Art','name':'Bezeichnung','starts_on':'Beginn','ends_on':'Ende','details':'Beschreibung','archived':'Historischer Datensatz'}
         widgets = {x:forms.DateInput(attrs={'type':'date'},format='%Y-%m-%d') for x in ['starts_on','ends_on']}
 
+def mandate_choice_label(mandate):
+    """Describe the recorded appointment, not its effective legal status."""
+    if mandate.user_id:
+        account = mandate.user.get_username()
+        name = mandate.user.get_full_name().strip()
+        identity = f"{name} ({account})" if name and name != account else account
+    else:
+        identity = mandate.person.name
+    period = f"{mandate.starts_on:%d.%m.%Y}–{mandate.ends_on:%d.%m.%Y}"
+    archived = " · Historisch archiviert" if mandate.archived else ""
+    return (
+        f"{identity} · {mandate.committee.name} · {mandate.term.name} · "
+        f"{mandate.function.name} · {period}{archived}"
+    )
+
+
 class MandateForm(forms.ModelForm):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     reason = forms.CharField(label='Begründung', max_length=500)
@@ -35,7 +51,13 @@ class MandateForm(forms.ModelForm):
             self.fields[name].queryset=RegistryRecord.objects.filter(organization=organization,kind=kind)
         from .models import User
         self.fields['user'].queryset = User.objects.filter(pk__in=Membership.objects.filter(organization=organization).values('user_id'))
-        self.fields['substitutes_for'].queryset=Mandate.objects.filter(committee__organization=organization,substitutes_for__isnull=True)
+        substitutes = self.fields['substitutes_for']
+        substitutes.queryset = (
+            Mandate.objects.filter(committee__organization=organization, substitutes_for__isnull=True)
+            .select_related('committee', 'term', 'function', 'user', 'person')
+            .order_by('committee__name', 'term__name', 'starts_on', 'ends_on', 'pk')
+        )
+        substitutes.label_from_instance = mandate_choice_label
 
 class RelationForm(forms.ModelForm):
     class Meta:
