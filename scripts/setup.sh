@@ -180,8 +180,9 @@ write_env() {
   printf "%s='%s'\n" "$key" "$value" >> "$TMP_ENV"
 }
 require_private_env() {
-  [[ -f "$ENV_FILE" && ! -L "$ENV_FILE" ]] || die "Konfigurationsdatei fehlt oder ist ein Symlink: $ENV_FILE"
-  python3 - "$ENV_FILE" "$STACK" "$CONFIG_ONLY" <<'PY'
+  local private_file="${1:-$ENV_FILE}"
+  [[ -f "$private_file" && ! -L "$private_file" ]] || die "Konfigurationsdatei fehlt oder ist ein Symlink: $private_file"
+  python3 - "$private_file" "$STACK" "$CONFIG_ONLY" <<'PY'
 import base64,os,re,stat,sys,uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -601,6 +602,14 @@ if (( ! CHECK_ONLY )); then
       warn "Ohne getrennte Sicherung ist keine Betriebsfreigabe möglich."
     fi
 
+    # Validate exactly the same private configuration contract while the
+    # newly entered values are still staged. A rejected draft must not become
+    # the final file and prevent a corrected guided run; cleanup removes TMP_ENV.
+    CURRENT_STEP="Konfigurationsentwurf prüfen"
+    if ! require_private_env "$TMP_ENV" >/dev/null; then
+      die "Konfigurationsentwurf ungültig. Keine endgültige .env angelegt; Eingaben prüfen."
+    fi
+    CURRENT_STEP="Konfiguration speichern"
     # No-clobber: selbst parallele Setups dürfen keine vorhandene .env ersetzen.
     if (set -C; cat "$TMP_ENV" > "$ENV_FILE"); then
       chmod 600 "$ENV_FILE"
