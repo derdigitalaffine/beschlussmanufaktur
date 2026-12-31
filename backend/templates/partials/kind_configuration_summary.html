@@ -1,0 +1,26 @@
+<dl class="bm-access-meta">
+  <div><dt>Zusatzfelder</dt><dd>{{ kind.fields|length }}</dd></div>
+  <div><dt>Prüfweg</dt><dd>{% if kind.workflow %}Eigener Prüfweg · {{ kind.workflow|length }} konfigurierte Schritte{% else %}Standardprüfweg{% endif %}</dd></div>
+</dl>
+{% if kind.fields or kind.workflow %}
+<details class="bm-kind-counts">
+  <summary>Hinterlegte Zusatzfelder und Prüfschritte ansehen{% if kind.name %}<span class="visually-hidden">: {{ kind.name }}</span>{% endif %}</summary>
+  {% if kind.fields %}
+  <h4>Zusatzfelder</h4>
+  <ul>
+    {% for field in kind.fields %}
+    <li>{{ field.label }} · {% if field.required %}Pflichtfeld{% else %}Optional{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>Keine Zusatzfelder hinterlegt.</p>{% endif %}
+  {% if kind.workflow %}
+  <h4>Konfigurierte Prüfschritte</h4>
+  <ol>
+    {% for step in kind.workflow %}
+    <li>{{ step.name }} · Gruppe {{ step.group|default:forloop.counter }}{% if step.condition %} · Bedingt durch Zusatzfeld {{ step.condition.field }}{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <p class="ui-small">Gleiche Gruppennummern bedeuten parallele Prüfschritte. Bedingte Schritte werden nur bei erfüllter Bedingung ausgeführt.</p>
+  {% else %}<p>Kein eigener Prüfweg hinterlegt; der Standardprüfweg wird verwendet.</p>{% endif %}
+</details>
+{% endif %}
