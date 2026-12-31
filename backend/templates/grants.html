@@ -44,28 +44,31 @@
 <section class="bm-task-section" aria-labelledby="grant-current-title">
   <div class="bm-task-section-title">
     <div><span class="eyebrow">Prüfbare Zuordnungen</span><h2 id="grant-current-title">Bestehende Einzelrechte</h2></div>
-    <p class="muted">Aktive und bereits entzogene Rechte werden ausdrücklich unterschieden.</p>
+    <p class="muted">Hier sehen Sie den gespeicherten Zuweisungsstatus und die Gültigkeitsfrist. Ob eine Person tatsächlich zugreifen kann, hängt zusätzlich vom Arbeitskontext und der Ressource ab.</p>
   </div>
   {% if grants %}
     <ul class="bm-access-list">
       {% for grant in grants %}
       <li class="bm-access-item{% if grant.revoked_at %} bm-access-revoked{% endif %}">
         <div class="bm-access-content">
-          <span class="bm-task-status {% if grant.revoked_at %}bm-status-muted{% else %}bm-status-active{% endif %}">
-            {% if grant.revoked_at %}Entzogen{% else %}Aktiv{% endif %}
+          <span class="eyebrow" id="grant-position-{{ grant.pk }}">Einzelrecht {{ forloop.counter }}</span>
+          <span class="bm-task-status {% if grant.revoked_at or grant.expires_at and grant_list_now and grant.expires_at <= grant_list_now %}bm-status-muted{% else %}bm-status-active{% endif %}">
+            {% if grant.revoked_at %}Entzogen{% elif grant.expires_at and grant_list_now and grant.expires_at <= grant_list_now %}Abgelaufen{% else %}Nicht entzogen{% endif %}
           </span>
-          <h3>{{ grant.membership.user.email }}</h3>
+          <h3 id="grant-person-{{ grant.pk }}">{{ grant.membership.user.email }}</h3>
           <p>{{ grant.membership.get_role_display }}</p>
           <dl class="bm-access-meta">
-            <div><dt>Ressource</dt><dd>{{ grant.resource_kind }} / {{ grant.resource_id }}</dd></div>
-            <div><dt>Aktionen</dt><dd>{{ grant.actions|join:', ' }}</dd></div>
+            <div><dt>Ressource</dt><dd id="grant-resource-{{ grant.pk }}">{{ grant.get_resource_kind_display|default:grant.resource_kind }} / {{ grant.resource_id }}</dd></div>
+            <div><dt>Aktionen</dt><dd id="grant-actions-{{ grant.pk }}">{% if grant.action_labels %}{{ grant.action_labels|join:', ' }}{% else %}{{ grant.actions|join:', ' }}{% endif %}</dd></div>
+            <div><dt>Gültig bis</dt><dd>{% if grant.expires_at %}<time datetime="{{ grant.expires_at|date:'c' }}">{{ grant.expires_at|date:"d.m.Y, H:i" }} Uhr</time>{% else %}Keine Befristung hinterlegt{% endif %}</dd></div>
+            {% if grant.revoked_at %}<div><dt>Entzogen am</dt><dd><time datetime="{{ grant.revoked_at|date:'c' }}">{{ grant.revoked_at|date:"d.m.Y, H:i" }} Uhr</time></dd></div>{% endif %}
             <div><dt>Begründung</dt><dd>{{ grant.reason }}</dd></div>
           </dl>
         </div>
         {% if not grant.revoked_at %}
         <form method="post" action="{% url 'revoke_grant' grant.pk %}" class="bm-access-revoke">
           {% csrf_token %}
-          <button class="bm-danger-button" type="submit">Recht entziehen</button>
+          <button class="bm-danger-button" type="submit" id="grant-revoke-{{ grant.pk }}" aria-labelledby="grant-revoke-{{ grant.pk }} grant-person-{{ grant.pk }} grant-position-{{ grant.pk }}" aria-describedby="grant-resource-{{ grant.pk }} grant-actions-{{ grant.pk }}">Recht entziehen</button>
         </form>
         {% endif %}
       </li>
