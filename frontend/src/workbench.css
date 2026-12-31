@@ -9,8 +9,9 @@
 .bm-workbench-context{min-width:0}
 .bm-workbench-emblem.mantine-ThemeIcon-root{background:#d9f0e7;color:#126d65;flex:none}
 .bm-workbench-breadcrumbs .mantine-Breadcrumbs-root{gap:.5rem}
-.bm-workbench-breadcrumbs{font-size:.78rem;color:#546e72;font-weight:750}
-.bm-workbench-breadcrumbs a{color:#126d65!important}
+.bm-workbench-breadcrumbs{font-size:.78rem;color:#546e72;font-weight:750;flex-wrap:wrap;min-width:0;max-width:100%}
+.bm-workbench-breadcrumbs :is(a,span){min-width:0;white-space:normal;overflow-wrap:anywhere}
+.bm-workbench-breadcrumbs a{color:#126d65!important;display:inline-flex;align-items:center;min-block-size:44px}
 .bm-workbench-breadcrumbs svg{font-size:.63rem;opacity:.55}
 .bm-workbench-description{color:#637980!important;max-width:62ch;line-height:1.45}
 .bm-workbench-actions{flex-shrink:0}
