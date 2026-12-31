@@ -54,9 +54,10 @@
           <li class="ui-item">
             <div class="ui-item-main">
               <span class="ui-kicker">Organisationsrolle</span>
-              {% firstof membership.user.get_full_name membership.user.email as person_name %}
-              <h3 class="ui-item-title">{{ person_name }}</h3>
-              {% if person_name != membership.user.email %}<p class="ui-item-note">{{ membership.user.email }}</p>{% endif %}
+              {% with person_name=membership.user.get_full_name %}
+              <h3 class="ui-item-title">{{ person_name|default:membership.user.email }}</h3>
+              {% if person_name and person_name != membership.user.email %}<p class="ui-item-note">{{ membership.user.email }}</p>{% endif %}
+              {% endwith %}
               <div class="users-role-line">
                 <span class="ui-tag">{{ membership.get_role_display }}</span>
                 {% if membership.access_state == 'Aktiv' %}
