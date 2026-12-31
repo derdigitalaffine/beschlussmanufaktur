@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import HttpResponse,FileResponse,Http404
 from django.shortcuts import get_object_or_404,render,redirect
 from django.utils.safestring import mark_safe
@@ -22,8 +23,10 @@ def document_access(request,obj,action):
 def documents(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    query=request.GET.get('q','')[:100]
-    objects=[obj for obj in ExternalDocument.objects.filter(title__icontains=query) if document_access(request,obj,'read')]
+    query = request.GET.get('q', '')[:200]
+    lookup = Q(title__icontains=query) | Q(number__icontains=query)
+    candidates = ExternalDocument.objects.filter(lookup).order_by('title', 'number', 'pk')
+    objects = [obj for obj in candidates if document_access(request, obj, 'read')]
     return render(request,'replica_documents.html',{'context':context,'objects':objects,'query':query})
 
 @login_required
