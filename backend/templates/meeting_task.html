@@ -17,7 +17,11 @@
     {% if form.errors %}<div role="alert" class="task-errors">
       <strong>Bitte prüfen Sie die Eingaben.</strong>{{ form.non_field_errors }}
       {% for field in form.hidden_fields %}{{ field.errors }}{% endfor %}
-      {% for field in form.visible_fields %}{% if field.errors %}<a href="#{{ field.id_for_label }}">{{ field.label }}</a>{% endif %}{% endfor %}
+      <ul class="task-error-links">
+        {% for field in form.visible_fields %}{% if field.errors %}
+        <li><a href="#{{ field.id_for_label }}">{{ field.label }}: {% for error in field.errors %}{{ error }}{% if not forloop.last %}; {% endif %}{% endfor %}</a></li>
+        {% endif %}{% endfor %}
+      </ul>
     </div>{% endif %}
     {% for field in form.visible_fields %}
       {% if agenda and field.name == 'position' %}<h2>Einordnung</h2>{% endif %}
