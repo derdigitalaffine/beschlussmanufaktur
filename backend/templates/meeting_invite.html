@@ -9,6 +9,27 @@
   <h1>Einladung prüfen</h1>
   <p>{{ obj.title }}</p>
 </section>
+{% if form.errors %}
+<section class="card bm-task-main" role="alert" aria-labelledby="invitation-errors-title">
+  <h2 id="invitation-errors-title">Einladung wurde nicht ausgegeben</h2>
+  <p>Der Entwurf ist weiterhin sichtbar. Bitte prüfen Sie die folgenden Meldungen:</p>
+  {{ form.non_field_errors }}
+  <ul>
+    {% for field in form.hidden_fields %}{% if field.errors %}
+    <li>Sitzungsfassung: {% for error in field.errors %}{{ error }}{% if not forloop.last %}; {% endif %}{% endfor %}</li>
+    {% endif %}{% endfor %}
+    {% for field in form.visible_fields %}{% if field.errors %}
+    <li><a href="#{{ field.id_for_label }}">{{ field.label }}: {% for error in field.errors %}{{ error }}{% if not forloop.last %}; {% endif %}{% endfor %}</a></li>
+    {% endif %}{% endfor %}
+    <li><a href="#invitation-issue">Zur Prüfung und Bestätigung</a></li>
+  </ul>
+  {% if form.hidden_fields.0.errors %}
+  <p>Die Sitzungsfassung konnte nicht geprüft werden. <a href="{% url 'meeting_invite' obj.pk %}">Einladung erneut zur Prüfung öffnen</a>. Dabei werden Ihre bisherigen Eingaben verworfen; prüfen und bestätigen Sie die aktuelle Fassung neu.</p>
+  {% elif form.non_field_errors %}
+  <p>Falls sich die Sitzung geändert hat, <a href="{% url 'meeting_invite' obj.pk %}">Einladung erneut zur Prüfung öffnen</a> und die neue Fassung prüfen. Dabei werden Ihre bisherigen Eingaben verworfen.</p>
+  {% endif %}
+</section>
+{% endif %}
 <div class="bm-task-grid">
   <section class="card bm-task-main" aria-labelledby="invitation-preview">
     <h2 id="invitation-preview">Vorschau des Anschreibens</h2>
@@ -27,7 +48,7 @@
     {% if not public_items and not private_items %}<p>Die Tagesordnung fehlt noch.</p>{% endif %}
   </section>
   <section class="card bm-task-main" aria-labelledby="invitation-issue">
-    <h2 id="invitation-issue">Einladung ausgeben</h2>
+    <h2 id="invitation-issue" tabindex="-1">Einladung ausgeben</h2>
     <p>Bei sofortigem Zugang verbleiben {{ days }} volle Kalendertage. Regelfrist: {{ required }}. Die Anwendung kann den tatsächlichen Zugang nicht feststellen.</p>
     <p>Bei Dringlichkeit auch die örtliche Mindestfrist und öffentliche Bekanntmachung prüfen. Für den Verbandsgemeinderat Otterbach-Otterberg sieht die Geschäftsordnung mindestens 24 Stunden vor.</p>
     <form method="post" class="bm-task-form">
@@ -38,7 +59,7 @@
         <div class="bm-task-field">
           {{ field.label_tag }} {{ field }}
           {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="bm-task-help">{{ field.help_text }}</p>{% endif %}
-          {% if field.errors %}<div class="bm-task-error">{{ field.errors }}</div>{% endif %}
+          {% if field.errors %}<div class="bm-task-error" id="{{ field.auto_id }}_error">{{ field.errors }}</div>{% endif %}
         </div>
         {% endif %}
       {% endfor %}
