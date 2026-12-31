@@ -145,7 +145,7 @@ class ImportPreviewUITests(TestCase):
             self.assertEqual(RegistryRecord.objects.count(), 0)
         with patch("core.imports.timezone.now", return_value=now):
             self.assertEqual(self.post(url, {"confirm": "yes"}).status_code, 302)
-        with patch("core.imports.timezone.now", return_value=now + timedelta(days=2)):
+        with patch("core.imports.timezone.now", return_value=now + timedelta(minutes=2)):
             self.assertContains(self.client.get(url), "Übernommen am")
             self.assertNotContains(self.client.get(url), "Diese Vorschau ist abgelaufen")
             self.assertEqual(RegistryRecord.objects.count(), 1)
