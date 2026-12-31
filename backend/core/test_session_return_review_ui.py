@@ -1,9 +1,15 @@
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import path, reverse
 from django.utils import timezone
 
+from config.urls import urlpatterns as base_urlpatterns
+from . import replica_views
 from .models import AuditEvent, ExchangeState, Meeting, SessionReturn
 from .test_meetings import MeetingFixture
+
+# The test settings import the internal URL configuration once. Supply the
+# existing protected navigation destination only for the protected render case.
+urlpatterns = [*base_urlpatterns, path('vorlagen/', replica_views.documents, name='replica_documents')]
 
 
 @override_settings(SERVER_ROLE="internal")
@@ -77,7 +83,7 @@ class SessionReturnReviewUITests(MeetingFixture, TestCase):
         self.meeting.save(update_fields=["permission_snapshot"])
         # A protected working context requires a fresh synchronized snapshot.
         ExchangeState.objects.create(channel="protected", revision=1, received_at=timezone.now())
-        with override_settings(SERVER_ROLE="protected"):
+        with override_settings(SERVER_ROLE="protected", ROOT_URLCONF=__name__):
             response = self.client.get(self.url)
         self.assertContains(response, "Rückgabe lokal vorgelegt")
         self.assertContains(response, "Die lokale Vorlage allein belegt noch keine Übernahme im internen System.")
