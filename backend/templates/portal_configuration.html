@@ -1,0 +1,27 @@
+{% extends 'admin_form.html' %}
+{% block admin_guidance %}
+<aside class="card bm-task-aside" aria-labelledby="admin-guide-heading">
+  <span class="eyebrow">Erscheinungsbild und Bereitstellung</span>
+  <h2 id="admin-guide-heading">Portal-Einstellungen prüfen</h2>
+  <section aria-labelledby="portal-contrast-title">
+    <h3 id="portal-contrast-title">Kontrast der Hauptfarbe</h3>
+    <p>{{ color_context }}</p>
+    {% if color_ratio is not None %}
+    <p><strong>{{ color_ratio|floatformat:3 }} : 1</strong> gegen Weiß (gerundet)</p>
+    {% if color_passes %}
+    <p>Mindestkontrast 4,5 : 1 erfüllt.</p>
+    {% else %}
+    <p>Mindestkontrast 4,5 : 1 unterschritten. Wählen Sie eine dunklere Hauptfarbe.</p>
+    {% endif %}
+    {% else %}
+    <p>Kein Kontrastwert ermittelbar. Geben Sie die Farbe als #RRGGBB an.</p>
+    {% endif %}
+    <p class="bm-task-hint">Dies ist die Prüfung der Hauptfarbe, keine vollständige Barrierefreiheitsprüfung oder Live-Vorschau. Änderungen werden erst nach Übermittlung erneut berechnet.</p>
+  </section>
+  <ol class="bm-task-guidance">
+    <li><strong>Einstellungen speichern</strong><span>Die Angaben gelten zunächst für die interne Portalkonfiguration.</span></li>
+    <li><strong>Öffentlicher Abgleich</strong><span>Die Bereitstellung erfolgt mit dem nächsten öffentlichen Abgleich. Fachliche Veröffentlichungsfreigaben bleiben gesondert erforderlich.</span></li>
+    <li><strong>Eigene Domain</strong><span>DNS, Routing und TLS zusätzlich einrichten und den tatsächlichen Portalstand getrennt prüfen.</span></li>
+  </ol>
+</aside>
+{% endblock %}
