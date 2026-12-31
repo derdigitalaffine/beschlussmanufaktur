@@ -53,7 +53,6 @@
     <p>Bei Dringlichkeit auch die örtliche Mindestfrist und öffentliche Bekanntmachung prüfen. Für den Verbandsgemeinderat Otterbach-Otterberg sieht die Geschäftsordnung mindestens 24 Stunden vor.</p>
     <form method="post" class="bm-task-form">
       {% csrf_token %}
-      {% if form.non_field_errors %}<div class="bm-task-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}
         {% if field.is_hidden %}{{ field }}{% else %}
         <div class="bm-task-field">
