@@ -353,6 +353,7 @@ async function checkFormattedEditorLabels(browser) {
         await context.close();
       }
     }
+    await require('./kind_formset_browser.cjs').checkKindFormsets(browser, base);
     assert.deepEqual(pageErrors, [], 'No uncaught browser errors');
     console.log('Workbench browser: Mantine navigation, authorized links, CSRF/version POST, 360px/200% font, no-JS and public boundary passed.');
   } finally {
