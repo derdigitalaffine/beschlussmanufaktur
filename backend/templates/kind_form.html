@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Vorlagenart konfigurieren · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% if advanced %}<link rel="stylesheet" href="{% static 'ux-formset-rows.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <a class="ui-back bm-work-back" href="{% url 'kind_list' %}">← Zu den Vorlagenarten</a>
 <section class="page-heading">
@@ -25,23 +25,41 @@
       {% endif %}
       {% endfor %}
       {% if advanced %}
-      <section class="bm-task-subsection" aria-labelledby="kind-fields-title">
+      <section class="bm-task-subsection" aria-labelledby="kind-fields-title" data-formset-prefix="fields" data-formset-row-label="Feld">
         <h3 id="kind-fields-title">Zusatzfelder</h3>
         <p class="muted">Erweiterte Felder werden als eigene prüfbare Einträge verwaltet.</p>
         {{ fieldset.management_form }}
         {% if fieldset.non_form_errors %}<div class="bm-task-error" role="alert">{{ fieldset.non_form_errors }}</div>{% endif %}
-        {% for row in fieldset %}
-        <fieldset class="bm-kind-fieldset"><legend>Feld {{ forloop.counter }}</legend>{{ row.as_p }}</fieldset>
-        {% endfor %}
+        <div data-formset-rows>
+          {% for row in fieldset %}
+          <fieldset class="bm-kind-fieldset"><legend>Feld {{ forloop.counter }}</legend>{{ row.as_p }}</fieldset>
+          {% endfor %}
+        </div>
+        <template data-formset-empty>
+          <fieldset class="bm-kind-fieldset"><legend data-formset-legend>Feld</legend>{{ fieldset.empty_form.as_p }}</fieldset>
+        </template>
+        <div class="bm-formset-controls">
+          <button type="button" class="bm-task-secondary" data-formset-add aria-describedby="kind-fields-row-status" hidden>Weiteres Zusatzfeld hinzufügen</button>
+          <span id="kind-fields-row-status" data-formset-status role="status" hidden></span>
+        </div>
       </section>
-      <section class="bm-task-subsection" aria-labelledby="kind-steps-title">
+      <section class="bm-task-subsection" aria-labelledby="kind-steps-title" data-formset-prefix="steps" data-formset-row-label="Prüfschritt">
         <h3 id="kind-steps-title">Prüfschritte</h3>
         <p class="muted">Gleiche Gruppennummer bedeutet parallele Bearbeitung. Eine leere Liste verwendet den einfachen Standardablauf.</p>
         {{ stepset.management_form }}
         {% if stepset.non_form_errors %}<div class="bm-task-error" role="alert">{{ stepset.non_form_errors }}</div>{% endif %}
-        {% for row in stepset %}
-        <fieldset class="bm-kind-fieldset"><legend>Prüfschritt {{ forloop.counter }}</legend>{{ row.as_p }}</fieldset>
-        {% endfor %}
+        <div data-formset-rows>
+          {% for row in stepset %}
+          <fieldset class="bm-kind-fieldset"><legend>Prüfschritt {{ forloop.counter }}</legend>{{ row.as_p }}</fieldset>
+          {% endfor %}
+        </div>
+        <template data-formset-empty>
+          <fieldset class="bm-kind-fieldset"><legend data-formset-legend>Prüfschritt</legend>{{ stepset.empty_form.as_p }}</fieldset>
+        </template>
+        <div class="bm-formset-controls">
+          <button type="button" class="bm-task-secondary" data-formset-add aria-describedby="kind-steps-row-status" hidden>Weiteren Prüfschritt hinzufügen</button>
+          <span id="kind-steps-row-status" data-formset-status role="status" hidden></span>
+        </div>
       </section>
       {% endif %}
       <div class="bm-task-actions">
@@ -72,4 +90,5 @@
     {% endif %}
   </aside>
 </div>
+{% if advanced %}<script src="{% static 'formset_rows.js' %}" defer></script>{% endif %}
 {% endblock %}
