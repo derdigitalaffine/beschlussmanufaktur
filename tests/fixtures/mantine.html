@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/backend/static/app.css">
 <link rel="stylesheet" href="/backend/static/ux-system.css">
 <link rel="stylesheet" href="/backend/static/ux-polish.css">
+<link rel="stylesheet" href="/backend/static/ux-today.css">
 <link rel="stylesheet" href="/backend/static/mantine/workspace.css">
 <script type="module" src="/backend/static/mantine/shell.js"></script>
 <script type="module" src="/backend/static/mantine/workspace.js"></script>
@@ -18,8 +19,13 @@
 <section class="card next-step"><h2>Vorlage erarbeiten</h2><p>Entwürfe professionell vorbereiten und geprüft freigeben.</p>
 <div class="next-step-action"><a class="primary" href="/vorlagen/neu/">Vorlage erstellen</a><a href="/vorlagen/">Vorlagen ansehen</a></div></section>
 <section class="today-work"><div class="today-work-grid">
-<section class="card today-work-panel"><h3>Nächste Sitzung</h3><h4><a href="/sitzung/123/">Hauptausschuss am Dienstag</a></h4><a class="today-work-action" href="/sitzungen/">Sitzung öffnen</a></section>
-<section class="card today-work-panel"><h3>Meine offenen Beschlussaufgaben</h3><span class="today-task-count">3</span><ul class="today-task-list"><li><div><a href="/beschluss/eins/">Ausbau des Schulwegs</a><p class="muted"><strong class="today-overdue">Frist überschritten · </strong>Fällig 15.10.2026</p></div></li><li><div><a href="/beschluss/zwei/">Digitales Bürgerbüro</a><p class="muted">Fällig 02.12.2026</p></div></li></ul><a class="today-work-action" href="/beschluesse/">Beschlusskontrolle öffnen</a></section>
+<section class="card today-work-panel"><h3>Sitzung unterbrochen</h3><p class="today-work-date">Geplanter Beginn: <time datetime="2026-10-13T18:00:00+02:00">13.10.2026, 18:00 Uhr</time></p><h4><a href="/sitzung/123/" class="today-primary-link"><span class="today-link-title">Hauptausschuss am Dienstag</span><span class="today-link-cue">Sitzung und Unterlagen öffnen</span></a></h4><p class="muted today-meeting-context">Hauptausschuss · Rathaus</p></section>
+<section class="card today-work-panel"><h3>Meine offenen Beschlussaufgaben</h3><span class="today-task-count">6</span><ul class="today-task-list">
+<li><div><a href="/beschluss/eins/" class="today-primary-link"><span class="today-link-title">Ausbau des Schulwegs</span><span class="today-task-meeting">Hauptausschuss · 13.10.2026, 18:00 Uhr</span><span class="today-link-cue">Sachstand öffnen</span></a><p class="muted today-task-due"><strong class="today-overdue">Frist überschritten · </strong>Fällig 15.10.2026</p></div><span class="ui-tag today-task-status" data-tone="info">In Bearbeitung</span></li>
+<li><div><a href="/beschluss/zwei/" class="today-primary-link"><span class="today-link-title">Digitales Bürgerbüro</span><span class="today-task-meeting">Gemeinderat · 02.11.2026, 18:00 Uhr</span><span class="today-link-cue">Sachstand öffnen</span></a><p class="muted today-task-due">Fällig 02.12.2026</p></div><span class="ui-tag today-task-status" data-tone="info">Erledigung gemeldet</span></li>
+<li><div><a href="/beschluss/drei/" class="today-primary-link"><span class="today-link-title">Ausbau des Schulwegs</span><span class="today-task-meeting">Gemeinderat · 02.11.2026, 18:00 Uhr</span><span class="today-link-cue">Sachstand öffnen</span></a><p class="muted today-task-due">Ohne Frist</p></div><span class="ui-tag today-task-status" data-tone="attention">Offen</span></li>
+<li><div><a href="/beschluss/vier/" class="today-primary-link"><span class="today-link-title">Fiktive Aufgabe</span><span class="today-task-meeting">Gemeinderat · 02.11.2026, 18:00 Uhr</span><span class="today-link-cue">Sachstand öffnen</span></a><p class="muted today-task-due">Ohne Frist</p></div><span class="ui-tag today-task-status" data-tone="attention">Offen</span></li>
+</ul><p class="muted today-task-summary">4 von 6 offenen Aufgaben angezeigt.</p><a class="today-work-action" href="/beschluesse/">Alle zugänglichen Beschlüsse ansehen</a></section>
 </div></section>
 
 <div id="mantine-membership"></div>

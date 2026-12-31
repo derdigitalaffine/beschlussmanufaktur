@@ -88,9 +88,8 @@
       <h3 id="today-meeting-title">{% if today_next_meeting.state == 'live' %}{% if today_next_meeting.paused %}Sitzung unterbrochen{% else %}Laufende Sitzung{% endif %}{% else %}Nächste Sitzung{% endif %}</h3>
       {% if today_next_meeting %}
         <p class="today-work-date">{% if today_next_meeting.state == 'live' %}Geplanter Beginn: {% endif %}<time datetime="{{ today_next_meeting.starts_at|date:'c' }}">{{ today_next_meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time></p>
-        <h4><a href="{% url 'meeting_detail' today_next_meeting.pk %}">{{ today_next_meeting.title }}</a></h4>
-        <p class="muted">{{ today_next_meeting.committee.name }}{% if today_next_meeting.location %} · {{ today_next_meeting.location }}{% endif %}</p>
-        <a class="today-work-action" href="{% url 'meeting_detail' today_next_meeting.pk %}">Sitzung und Unterlagen öffnen</a>
+        <h4><a class="today-primary-link" href="{% url 'meeting_detail' today_next_meeting.pk %}"><span class="today-link-title">{{ today_next_meeting.title }}</span><span class="today-link-cue">Sitzung und Unterlagen öffnen</span></a></h4>
+        <p class="muted today-meeting-context">{{ today_next_meeting.committee.name }}{% if today_next_meeting.location %} · {{ today_next_meeting.location }}{% endif %}</p>
       {% else %}
         <p class="muted">Aktuell kein zukünftiger, für Sie zugänglicher Termin.</p>
         <a class="today-work-action" href="{% url 'meetings' %}">Alle Sitzungen ansehen</a>
@@ -107,20 +106,21 @@
         {% for decision in today_decisions %}
         <li>
           <div>
-            <a href="{% url 'decision' decision.pk %}">{{ decision.vote.item.title }}</a>
-            <p class="muted">
+            <a class="today-primary-link" href="{% url 'decision' decision.pk %}"><span class="today-link-title">{{ decision.vote.item.title }}</span><span class="today-task-meeting">{{ decision.vote.meeting.title }} · <time datetime="{{ decision.vote.meeting.starts_at|date:'c' }}">{{ decision.vote.meeting.starts_at|date:"d.m.Y, H:i" }} Uhr</time></span><span class="today-link-cue">Sachstand öffnen</span></a>
+            <p class="muted today-task-due">
               {% if decision.overdue %}<strong class="today-overdue">Frist überschritten · </strong>{% endif %}
               {% if decision.due_on %}Fällig {{ decision.due_on|date:"d.m.Y" }}{% else %}Ohne Frist{% endif %}
             </p>
           </div>
-          <a href="{% url 'decision' decision.pk %}" class="today-work-action">Sachstand</a>
+          <span class="ui-tag today-task-status" data-tone="{{ decision.ui_tone }}">{{ decision.ui_status }}</span>
         </li>
         {% endfor %}
       </ul>
+      {% if today_open_count > today_decisions|length %}<p class="muted today-task-summary">{{ today_decisions|length }} von {{ today_open_count }} offenen Aufgaben angezeigt.</p>{% endif %}
       {% else %}
       <p class="muted">In diesem Arbeitskontext sind Ihnen derzeit keine offenen Beschlussaufgaben zugewiesen.</p>
       {% endif %}
-      <a class="today-work-action" href="{% url 'decisions' %}">Beschlusskontrolle öffnen</a>
+      <a class="today-work-action" href="{% url 'decisions' %}">Alle zugänglichen Beschlüsse ansehen</a>
     </section>
     {% endif %}
   </div>

@@ -109,11 +109,20 @@ def dashboard(request):
 
     contexts = available_contexts(request.user)
     context = active_context(request)
+    priorities = today_tasks(context, request.user)
+    if priorities["today_decisions"]:
+        # Share the existing decision-worklist wording; only the already
+        # authorized preview objects receive presentation attributes.
+        from .decision_views import DECISION_LIST_STATES
+        for decision in priorities["today_decisions"]:
+            decision.ui_status, decision.ui_tone = DECISION_LIST_STATES.get(
+                decision.status, ("Weiterer Bearbeitungsstand", "neutral")
+            )
     return render(request, "dashboard.html", {
         "contexts": contexts, "context": context, "can_request_emergency": can_request_emergency,
         "internal": settings.SERVER_ROLE == "internal",
         "can_manage": settings.SERVER_ROLE == "internal" and may_manage_organization(context),
-        **today_tasks(context, request.user),
+        **priorities,
     })
 
 
