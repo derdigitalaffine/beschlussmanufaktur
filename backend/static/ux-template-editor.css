@@ -4,6 +4,18 @@
 .template-editor .template-kind-choice{margin:0 0 1rem}
 .template-editor .template-kind-choice summary,.template-editor .template-optional-section summary{cursor:pointer;font-weight:730}
 .template-editor .template-kind-form{display:grid;max-width:560px;gap:.65rem;margin-top:1rem}
+.template-editor .template-kind-form .template-kind-warning{margin:0}
+.template-editor .template-kind-form .template-kind-confirmation{
+  display:flex;align-items:flex-start;gap:.65rem;min-block-size:44px;
+  padding:.55rem .3rem;cursor:pointer;line-height:1.5;
+}
+.template-editor .template-kind-confirmation input[type=checkbox]{
+  flex:0 0 1.25rem;inline-size:1.25rem;block-size:1.25rem;margin:.1em 0 0;
+}
+.template-editor .template-kind-form .ui-button{min-block-size:44px;white-space:normal;overflow-wrap:anywhere}
+.template-editor .template-kind-form :is(input,button,select):focus-visible{
+  outline:3px solid var(--bm-reading-ink);outline-offset:3px;
+}
 .template-editor .template-kind-form label,.template-editor .template-field label{font-size:.88rem;font-weight:720;color:var(--ui-text)}
 .template-editor .template-editor-errors{border-color:#e9b6ad;background:#fff2ef;margin:1rem 0}
 .template-editor .template-editor-errors h2{font-size:1.15rem;margin:0 0 .45rem}
