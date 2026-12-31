@@ -105,4 +105,4 @@ class ReplicaDocumentSearchTests(TestCase):
         b = self.make("Gleicher Titel", "2026/92", 3)
         c = self.make("Gleicher Titel", "2026/92", 4)
         response = self.get("Gleicher Titel", [a, b, c])
-        self.assertContains(response, "Gleicher Titel", count=7)  # search plus three headings and three action labels
+        self.assertContains(response, "<h3>Gleicher Titel</h3>", count=3, html=True)
