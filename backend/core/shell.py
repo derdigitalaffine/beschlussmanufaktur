@@ -14,7 +14,7 @@ from .permissions import active_context, may_manage_organization
 def _navigation_section(route):
     if route == "home":
         return "home"
-    if route in {"templates", "replica_documents", "kind_list"} or route.startswith(
+    if route in {"templates", "replica_documents", "kind_list", "external_records", "propose"} or route.startswith(
         ("template_", "kind_", "replica_document", "replica_export", "replica_propose",
          "consultation_", "attachment_", "notification_")
     ):
@@ -27,11 +27,12 @@ def _navigation_section(route):
         return "decisions"
     if route in {"member_desk", "personal_note"}:
         return "member_desk"
-    if route in {"registry", "structure", "relation_edit", "mode"} or route.startswith("registry_"):
+    if route in {"registry", "structure", "relation_edit", "mode", "create_organization"} or route.startswith("registry_"):
         return "registry"
     if route in {"users", "grants", "revoke_grant", "person_profiles",
                  "person_profile", "person_identities", "sample_data", "imports",
-                 "import_detail", "exchange", "review_remote"} or route.startswith(
+                 "import_detail", "exchange", "review_remote", "mail_inbox",
+                 "portal_configure", "tls_management", "recovery_admin", "emergency_review"} or route.startswith(
         ("membership_", "edit_membership", "remove_membership", "remove_invitation")
     ):
         return "users"

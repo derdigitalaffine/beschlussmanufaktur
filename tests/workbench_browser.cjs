@@ -108,6 +108,94 @@ async function checkFormattedEditorLabels(browser) {
   }
 }
 
+// The Workbench must consume the exact native server-rendered current link,
+// including page/location rather than inventing a second navigation hierarchy.
+async function checkCanonicalBreadcrumbs(browser) {
+  const fixture = require('node:fs').readFileSync('tests/fixtures/workbench.html', 'utf8');
+  const scenarios = [
+    { route: 'replica_document', href: '/vorlagen/', label: 'Vorlagen & Vorgänge', current: 'location', width: 320, touch: true },
+    { route: 'mail_inbox', href: '/benutzer/', label: 'Administration', current: 'location', width: 390, touch: true },
+    { route: 'templates', href: '/vorlagen/', label: 'Vorlagen & Vorgänge', current: 'page', width: 1366, touch: false },
+    { route: 'security', href: null, label: 'Anmeldesicherheit', current: null, width: 1366, touch: false },
+    { route: 'replica_document', href: null, label: 'Bereitstellung', current: null, width: 390, touch: true, noContext: true },
+  ];
+  for (const [index, scenario] of scenarios.entries()) {
+    const { route, href, label, current, width, touch, noContext } = scenario;
+    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch });
+    try {
+      let html = fixture.replace('data-bm-route="template_detail"', 'data-bm-route="' + route + '"')
+        .replace(' aria-current="location"', '');
+      if (href === '/vorlagen/') html = html.replace('<a href="/vorlagen/">', '<a href="/vorlagen/" aria-current="' + current + '">');
+      if (href === '/benutzer/') html = html.replace('</nav>', '<a href="/benutzer/" aria-current="location">Administration</a></nav>');
+      if (noContext) html = html.replace(/<nav class="global-nav"[\s\S]*?<\/nav>/, '');
+      const page = await context.newPage();
+      const url = base + '/orientation-' + index;
+      await page.route(url, route => route.fulfill({ contentType: 'text/html', body: html }));
+      await page.goto(url);
+      await page.getByTestId('bm-workbench').waitFor();
+      if (width === 320) {
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%', 'important'));
+        assert.equal(await page.locator('html').evaluate(node => getComputedStyle(node).fontSize), '32px');
+      }
+      const native = page.locator('.global-nav a[aria-current]');
+      const crumbs = page.locator('.bm-workbench-breadcrumbs');
+      const marker = crumbs.locator('[aria-current]');
+      assert.equal(await native.count(), current ? 1 : 0);
+      assert.equal(await marker.count(), current ? 1 : 0);
+      assert.equal(await crumbs.getByText(label, { exact: true }).count(), 1);
+      if (current) {
+        assert.equal(await native.innerText(), label);
+        assert.equal(await native.getAttribute('href'), href);
+        assert.equal(await marker.getAttribute('aria-current'), current);
+        assert.equal(await marker.innerText(), label);
+        if (current === 'location') {
+          assert.equal(await marker.getAttribute('href'), href);
+          assert.ok((await marker.boundingBox()).height >= 44, 'Parent link meets touch target');
+          await crumbs.getByRole('link', { name: 'Heute', exact: true }).focus();
+          await page.keyboard.press('Tab');
+          assert.equal(await marker.evaluate(node => node === document.activeElement && node.matches(':focus-visible')), true);
+        } else {
+          assert.equal(await crumbs.locator('a[href="' + href + '"]').count(), 0);
+        }
+      }
+      assert.equal(await crumbs.evaluate(node => node.scrollWidth <= node.clientWidth + 2), true, 'Breadcrumb reflow');
+      if (noContext) {
+        assert.equal(await crumbs.locator('a').count(), 0, 'No invented parent or home URL');
+        assert.equal(await page.getByRole('button', { name: /Schnellwechsel/ }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Alle für mich verfügbaren Bereiche öffnen' }).count(), 0);
+      } else {
+        await page.getByRole('button', { name: /Schnellwechsel/ }).click();
+        const quick = page.locator('.bm-quick-modal');
+        await quick.getByText('Bereich schnell wechseln').waitFor();
+        const quickActive = quick.locator('a[aria-current]');
+        assert.equal(await quickActive.count(), current ? 1 : 0);
+        if (current) {
+          assert.equal(await quickActive.getAttribute('href'), href);
+          assert.equal(await quickActive.getAttribute('aria-current'), current);
+        }
+        await page.keyboard.press('Escape');
+        await quick.waitFor({ state: 'hidden' });
+        await page.getByRole('button', { name: 'Alle für mich verfügbaren Bereiche öffnen' }).click();
+        const drawer = page.locator('.bm-area-drawer');
+        await drawer.getByText('Bereiche und Aufgaben').waitFor();
+        const drawerActive = drawer.locator('a[aria-current]');
+        assert.equal(await drawerActive.count(), current ? 1 : 0);
+        if (current) {
+          assert.equal(await drawerActive.getAttribute('href'), href);
+          assert.equal(await drawerActive.getAttribute('aria-current'), current);
+        }
+        await page.keyboard.press('Escape');
+        await drawer.waitFor({ state: 'hidden' });
+        if (current === 'location') {
+          await page.route(base + href, route => route.fulfill({ contentType: 'text/html', body: '<h1>Fiktiver Elternbereich</h1>' }));
+          await Promise.all([page.waitForURL(base + href), touch ? marker.tap() : marker.press('Enter')]);
+        }
+      }
+    } finally { await context.close(); }
+  }
+  console.log('Canonical workbench orientation: server parent link, page/location, drawer and quick switch, no-context fallback, keyboard/touch and 320px reflow passed.');
+}
+
 (async () => {
   let browser;
   try {
@@ -131,7 +219,11 @@ async function checkFormattedEditorLabels(browser) {
       'Workbench icons follow local text size even with automatic Font Awesome CSS disabled');
     await checkShellContrast(page);
 
-    assert.equal(await page.locator('.bm-workbench-breadcrumbs').getByText('Vorlagen').count(), 1);
+    const nativeParent = page.locator('.global-nav a[aria-current="location"]');
+    const parent = page.locator('.bm-workbench-breadcrumbs a[aria-current="location"]');
+    assert.equal(await parent.innerText(), await nativeParent.innerText());
+    assert.equal(await parent.getAttribute('href'), await nativeParent.getAttribute('href'));
+    await checkCanonicalBreadcrumbs(browser);
     assert.equal(await page.locator('.bm-workbench-index a[href^="#"]').count(), 5,
       'In-page navigation has links to all real workflow sections');
     assert.equal(await page.getByRole('heading', { name: 'Schulwegsicherung im Ortsbeirat' }).count(), 1,
