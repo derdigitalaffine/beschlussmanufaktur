@@ -101,22 +101,22 @@ class DecisionWorklistUITests(SimpleTestCase):
     def test_dashboard_shortcuts_preserve_search_and_state_with_encoded_urls(self):
         item=decision_row("Brücke & Tunnel", "in_progress",timezone.localdate()-timedelta(days=1),USER_ID)
         response=self.render_page({"q":"Brücke & Tunnel","state":"in_progress"},[item])
-        self.assertContains(response,'href="/beschluesse/?focus=overdue&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"')
-        self.assertContains(response,'href="/beschluesse/?focus=mine&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"')
+        self.assertContains(response,'href="/beschluesse/?focus=overdue&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress#decisions-title"')
+        self.assertContains(response,'href="/beschluesse/?focus=mine&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress#decisions-title"')
         self.assertContains(response,"Brücke &amp; Tunnel")
 
     def test_shortcut_discards_invalid_state_and_focus(self):
         item=decision_row("Rathaus", "open")
         response=self.render_page({"state":"unexpected","focus":"bad"},[item])
-        self.assertContains(response,'href="/beschluesse/?focus=overdue"')
+        self.assertContains(response,'href="/beschluesse/?focus=overdue#decisions-title"')
         self.assertNotContains(response,"state=unexpected")
 
     def test_active_shortcut_has_accessible_current_state(self):
         item = decision_row("Wegesanierung", "open", responsible_id=USER_ID)
         response = self.render_page({"focus": "mine"}, [item])
         html = response.content.decode("utf-8")
-        self.assertIn('href="/beschluesse/?focus=mine" aria-current="true"', html)
-        self.assertNotIn('href="/beschluesse/?focus=overdue" aria-current="true"', html)
+        self.assertIn('href="/beschluesse/?focus=mine#decisions-title" aria-current="true"', html)
+        self.assertNotIn('href="/beschluesse/?focus=overdue#decisions-title" aria-current="true"', html)
         self.assertIn('role="status" aria-live="polite"', html)
 
     def test_shortcut_counts_match_retained_query_and_state_not_current_focus(self):
@@ -163,9 +163,9 @@ class DecisionWorklistUITests(SimpleTestCase):
         self.assertContains(first, "Seite 1 von 2")
         self.assertContains(second, "Seite 2 von 2")
         prefix = "/beschluesse/?q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"
-        self.assertContains(first, f'href="{prefix}&amp;page=2&amp;focus=mine" rel="next"')
-        self.assertContains(second, f'href="{prefix}&amp;page=1&amp;focus=mine" rel="prev"')
-        self.assertContains(second, 'href="/beschluesse/?focus=overdue&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress"')
+        self.assertContains(first, f'href="{prefix}&amp;page=2&amp;focus=mine#decisions-title" rel="next"')
+        self.assertContains(second, f'href="{prefix}&amp;page=1&amp;focus=mine#decisions-title" rel="prev"')
+        self.assertContains(second, 'href="/beschluesse/?focus=overdue&amp;q=Br%C3%BCcke+%26+Tunnel&amp;state=in_progress#decisions-title"')
         self.assertNotContains(second, 'rel="next"')
         self.assertContains(first, "Brücke &amp; Tunnel 24")
         self.assertNotContains(first, "Brücke &amp; Tunnel 25")
