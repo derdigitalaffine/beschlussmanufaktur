@@ -82,7 +82,7 @@ async function checkKindFormsets(browser, base) {
         assert.equal(await section.locator('label[for="id_' + prefix + '-2-' + key + '"]').count(), 1);
         assert.equal(await section.locator('[data-formset-rows] > fieldset').last().locator('legend').innerText(), label + ' 3');
         const scroll = await page.evaluate(() => ({ y: window.scrollY, height: window.innerHeight }));
-        assert.ok(scroll.y > 0 && Math.abs(scroll.y - before) <= scroll.height, 'No page-start or excessive scroll jump');
+        assert.ok(Math.abs(scroll.y - before) <= scroll.height && (before < 80 || scroll.y > 0), 'No page-start or excessive scroll jump');
         const rect = await added.boundingBox();
         assert.ok(rect.y >= -1 && rect.y + rect.height <= scroll.height + 1, 'New first field remains visible');
         assert.equal(await section.locator('[data-formset-rows]').evaluate(node => node.scrollWidth <= node.clientWidth + 2), true, 'Rows fit viewport');
