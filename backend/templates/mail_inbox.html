@@ -6,34 +6,42 @@
 <a class="ui-back bm-work-back" href="{% url 'home' %}">← Zum Arbeitsplatz</a>
 <section class="page-heading">
   <span class="eyebrow">Betrieb / Zustellung</span><h1>Posteingang und Rückläufer</h1>
-  <p>{{ context.organization.name }} · Eingänge werden gesichtet und geprüft. Ihr Inhalt verändert keine Vorlagen und keine bestehenden Versandnachweise.</p>
+  <p>{{ context.organization.name }} · Eingänge werden gesichtet und geprüft. Ihr Inhalt verändert keine Vorlagen und keine bestehenden Versandnachweise. Ein Zustellbericht ist für sich allein kein bestätigter Versand- oder Zugangsnachweis.</p>
 </section>
 <section class="bm-task-section" aria-labelledby="inbox-title">
   <div class="bm-task-section-title">
-    <div><span class="eyebrow">Eingangsprüfung</span><h2 id="inbox-title">Eingegangene Nachrichten</h2></div>
+    <div><span class="eyebrow">Eingangsprüfung</span><h2 id="inbox-title" tabindex="-1">Eingegangene Nachrichten</h2></div>
   </div>
+  {% if receipts.paginator.count %}<p class="ui-small">Eingänge {{ receipts.start_index }}–{{ receipts.end_index }} von {{ receipts.paginator.count }}</p>{% endif %}
   <div class="bm-record-list">
   {% for r in receipts %}
   <article class="card bm-mail-item">
     <div class="bm-mail-head">
-      <div><span class="eyebrow">Eingang</span><h3>{{ r.subject }}</h3><p>{{ r.sender }}</p></div>
+      <div><span class="eyebrow" id="mail-position-{{ r.pk }}">Eingang {{ receipts.start_index|add:forloop.counter0 }}</span><h3 id="mail-heading-{{ r.pk }}">{{ r.subject|default:"Ohne Betreff" }}</h3><p>{{ r.sender|default:"Absender nicht erfasst" }}</p></div>
       <span class="bm-task-status {% if r.reviewed_at %}bm-status-active{% else %}bm-status-attention{% endif %}">
         {% if r.reviewed_at %}Geprüft{% else %}Offen{% endif %}
       </span>
     </div>
     <dl class="bm-access-meta">
-      <div><dt>Kategorie</dt><dd>{{ r.category }}</dd></div>
-      <div><dt>Eingang</dt><dd>{{ r.received_at }}</dd></div>
-      {% if r.reviewed_at %}<div><dt>Geprüft</dt><dd>{{ r.reviewed_at }}</dd></div>{% endif %}
+      <div><dt>Kategorie</dt><dd>{% if r.category == 'delivery_report' %}Zustellbericht{% elif r.category == 'unassigned' %}Nicht zugeordnete Nachricht{% elif r.category == 'too_large' %}Empfangsgrenze überschritten{% else %}Weitere Kategorie: {{ r.category }}{% endif %}</dd></div>
+      <div><dt>Eingang</dt><dd><time datetime="{{ r.received_at|date:'c' }}">{{ r.received_at|date:"d.m.Y, H:i" }} Uhr</time></dd></div>
+      {% if r.reviewed_at %}<div><dt>Geprüft</dt><dd><time datetime="{{ r.reviewed_at|date:'c' }}">{{ r.reviewed_at|date:"d.m.Y, H:i" }} Uhr</time></dd></div>{% endif %}
     </dl>
+    {% if r.preview %}
     <details class="bm-mail-preview">
-      <summary>Nachrichtenvorschau anzeigen</summary>
+      <summary aria-labelledby="mail-preview-{{ r.pk }} mail-heading-{{ r.pk }} mail-position-{{ r.pk }}"><span id="mail-preview-{{ r.pk }}">Nachrichtenvorschau anzeigen</span></summary>
+      <p class="ui-small">Gespeicherte Textvorschau (höchstens 4000 Zeichen), keine vollständige Nachricht.</p>
       <pre>{{ r.preview }}</pre>
     </details>
+    {% elif r.category == 'too_large' %}
+    <p class="ui-small">Keine Textvorschau erfasst: Die Nachricht überschreitet die Empfangsgrenze.</p>
+    {% else %}
+    <p class="ui-small">Keine Textvorschau erfasst.</p>
+    {% endif %}
     {% if not r.reviewed_at %}
     <form method="post" class="bm-mail-action">
       {% csrf_token %}<input type="hidden" name="receipt" value="{{ r.pk }}">
-      <button class="primary" type="submit">Als geprüft markieren</button>
+      <button class="primary" type="submit" aria-labelledby="mail-review-{{ r.pk }} mail-heading-{{ r.pk }} mail-position-{{ r.pk }}"><span id="mail-review-{{ r.pk }}">Als geprüft markieren</span></button>
     </form>
     {% endif %}
   </article>
@@ -42,9 +50,9 @@
   {% endfor %}
   </div>
   <nav class="bm-task-pagination" aria-label="Eingangsseiten">
-    {% if receipts.has_previous %}<a href="?page={{ receipts.previous_page_number }}">← Zurück</a>{% endif %}
+    {% if receipts.has_previous %}<a href="?page={{ receipts.previous_page_number }}#inbox-title">← Zurück</a>{% endif %}
     <span>Seite {{ receipts.number }} von {{ receipts.paginator.num_pages }}</span>
-    {% if receipts.has_next %}<a href="?page={{ receipts.next_page_number }}">Weiter →</a>{% endif %}
+    {% if receipts.has_next %}<a href="?page={{ receipts.next_page_number }}#inbox-title">Weiter →</a>{% endif %}
   </nav>
 </section>
 {% endblock %}
