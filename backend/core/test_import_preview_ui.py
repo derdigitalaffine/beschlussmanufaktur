@@ -1,6 +1,7 @@
 import csv
 import io
 import os
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -33,10 +34,15 @@ class ImportPreviewUITests(TestCase):
         self.route = reverse("imports")
 
     def post(self, url, data, **kwargs):
-        self.client.get(url)
-        return self.client.post(url, {
-            **data, "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
-        }, **kwargs)
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        token = re.search(r\'name="csrfmiddlewaretoken" value="([^"]+)"\', page.content.decode())
+        # An applied preview intentionally omits the confirmation form; use
+        # the ordinary upload form token for the idempotent retry.
+        if token is None:
+            token = re.search(r\'name="csrfmiddlewaretoken" value="([^"]+)"\', self.client.get(self.route).content.decode())
+        self.assertIsNotNone(token)
+        return self.client.post(url, {**data, "csrfmiddlewaretoken": token.group(1)}, **kwargs)
 
     def upload(self, kind, source):
         response = self.post(self.route, {
