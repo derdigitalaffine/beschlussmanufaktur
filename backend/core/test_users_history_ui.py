@@ -66,6 +66,8 @@ class UsersHistoryUITests(TestCase):
             self.assertContains(response, label)
             self.assertContains(response, "<h3 class=\"ui-item-title\">Übersicht</h3>", html=True, count=size)
             self.assertContains(response, "Entzogen am:", count=size)
+            stamp = timezone.localtime(fixtures[0].revoked_at)
+            self.assertContains(response, f'Entzogen am: <time datetime="{date_format(stamp, "c")}">{date_format(stamp, "d.m.Y, H:i")} Uhr</time>', count=size)
             self.assertNotContains(response, "Rolle bearbeiten:")
             self.assertContains(response, 'action="' + self.route + '#users-title"')
             self.assertContains(response, 'href="' + self.route + '#users-title">Suche löschen')
