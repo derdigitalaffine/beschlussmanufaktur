@@ -32,7 +32,7 @@ class TemplateVersionProjectionTests(TestCase):
         author = User.objects.create_user(
             username=f"synthetic-archive-{number}", email=f"archive-{number}@example.invalid",
             first_name="Fiktiver" if number % 2 == 0 else "",
-            last_name=f"Archivautor {number}" if number % 2 == 0 else "",
+            last_name=f"Archivautor {number:02d}" if number % 2 == 0 else "",
         )
         # Exercise the existing archive service using historical values; the
         # actual current version remains 25 and is not saved from this object.
@@ -40,7 +40,7 @@ class TemplateVersionProjectionTests(TestCase):
         historical.version = number
         historical.markdown = f"FIKTIVER ARCHIVINHALT {number} " + "x" * 99950
         historical.public_markdown = f"FIKTIVER ÖFFENTLICHER ARCHIVTEXT {number} " + "y" * 99950
-        return archive(historical, author, f"Fiktive Begründung {number}")
+        return archive(historical, author, f"Fiktive Begründung {number:02d}")
 
     def get_detail(self, expected):
         with CaptureQueriesContext(connection) as captured:
