@@ -1,0 +1,17 @@
+/* Small reusable enhancement; no layout or validation change outside these formsets. */
+[data-formset-prefix], [data-formset-rows]{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+[data-formset-rows] > fieldset{min-inline-size:0;grid-template-columns:minmax(0,1fr)}
+[data-formset-rows] > fieldset > p{min-inline-size:0}
+[data-formset-rows] :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]){
+  min-inline-size:0;max-inline-size:100%;box-sizing:border-box
+}
+.bm-formset-controls{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-block:1rem;
+  min-inline-size:0;max-inline-size:100%;
+}
+.bm-formset-controls button{min-block-size:44px;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
+.bm-formset-controls [data-formset-status]{min-inline-size:0;font-size:.85rem;color:var(--ui-muted);overflow-wrap:anywhere}
+.bm-formset-controls [hidden]{display:none!important}
+.bm-formset-controls button:focus-visible,[data-formset-rows] :is(input,select,textarea):focus-visible{
+  outline:3px solid var(--bm-reading-ink);outline-offset:3px
+}
