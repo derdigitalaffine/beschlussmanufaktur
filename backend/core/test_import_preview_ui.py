@@ -36,11 +36,11 @@ class ImportPreviewUITests(TestCase):
     def post(self, url, data, **kwargs):
         page = self.client.get(url)
         self.assertEqual(page.status_code, 200)
-        token = re.search(r\'name="csrfmiddlewaretoken" value="([^"]+)"\', page.content.decode())
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page.content.decode())
         # An applied preview intentionally omits the confirmation form; use
         # the ordinary upload form token for the idempotent retry.
         if token is None:
-            token = re.search(r\'name="csrfmiddlewaretoken" value="([^"]+)"\', self.client.get(self.route).content.decode())
+            token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', self.client.get(self.route).content.decode())
         self.assertIsNotNone(token)
         return self.client.post(url, {**data, "csrfmiddlewaretoken": token.group(1)}, **kwargs)
 
