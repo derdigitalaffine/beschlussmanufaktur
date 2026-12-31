@@ -90,14 +90,26 @@ function Dashboard({ fallback }) {
   const secondaryAction = fallback.querySelector('.next-step-action a:not(.primary)');
   const meeting = document.querySelector('.today-work-panel:first-child');
   const decision = document.querySelector('.today-work-panel:nth-child(2)');
-  const meetingLink = meeting?.querySelector('h4 a, .today-work-action');
+  const meetingLink = meeting?.querySelector('h4 a');
+  const meetingAction = meetingLink || meeting?.querySelector('.today-work-action');
+  const meetingTitle = displayLabel(meetingLink?.querySelector('.today-link-title') || meetingLink);
+  const meetingActionLabel = displayLabel(meetingLink?.querySelector('.today-link-cue') || meetingAction);
+  const meetingStatus = displayLabel(meeting?.querySelector('h3')) || 'Nächste Sitzung';
+  const meetingDate = displayLabel(meeting?.querySelector('.today-work-date'));
+  const meetingContext = displayLabel(meeting?.querySelector('.today-meeting-context'));
   const decisionCount = decision?.querySelector('.today-task-count');
+  const summary = displayLabel(decision?.querySelector('.today-task-summary'));
+  const decisionLink = decision?.querySelector('a.today-work-action');
   const tasks = Array.from(decision?.querySelectorAll('.today-task-list li') || []).map((node) => {
     const link = node.querySelector('a[href]');
     return {
-      title: clean(link),
+      title: displayLabel(link?.querySelector('.today-link-title') || link),
+      meeting: displayLabel(link?.querySelector('.today-task-meeting')),
+      action: displayLabel(link?.querySelector('.today-link-cue')),
       url: target(link),
-      detail: clean(node.querySelector('p')),
+      detail: displayLabel(node.querySelector('.today-task-due') || node.querySelector('p')),
+      status: displayLabel(node.querySelector('.today-task-status')),
+      tone: node.querySelector('.today-task-status')?.dataset.tone,
       overdue: Boolean(node.querySelector('.today-overdue')),
     };
   }).filter((task) => task.title);
@@ -137,13 +149,14 @@ function Dashboard({ fallback }) {
               <Group align="flex-start" gap="md" wrap="nowrap">
                 <ThemeIcon variant="light" size="xl" color="blue" radius="lg">{glyph(faCalendarDays)}</ThemeIcon>
                 <div>
-                  <Text className="bm-overview-label">Nächste Sitzung</Text>
-                  <Title order={3} className="bm-overview-title">
-                    {meetingLink ? displayLabel(meetingLink) : 'Noch kein Termin'}
-                  </Title>
-                  <Anchor href={target(meetingLink)} className="bm-overview-action">
-                    Zum Sitzungskalender {glyph(faChevronRight)}
-                  </Anchor>
+                  <Text className="bm-overview-label">{meetingStatus}</Text>
+                  <Title order={3} className="bm-overview-title">{meetingTitle || 'Noch kein Termin'}</Title>
+                  {meetingDate && <Text size="sm" className="bm-task-detail">{meetingDate}</Text>}
+                  {meetingContext && <Text size="sm" className="bm-task-detail">{meetingContext}</Text>}
+                  {meetingAction && <Anchor href={target(meetingAction)} className="bm-overview-action"
+                    aria-label={meetingTitle ? meetingActionLabel + ': ' + meetingTitle : meetingActionLabel}>
+                    {meetingActionLabel} {glyph(faChevronRight)}
+                  </Anchor>}
                 </div>
               </Group>
             </Paper>
@@ -153,9 +166,9 @@ function Dashboard({ fallback }) {
                 <div>
                   <Text className="bm-overview-label">Offene Beschlussaufgaben</Text>
                   <Title order={3} className="bm-overview-count">{clean(decisionCount) || '0'}</Title>
-                  <Anchor href={target(decision.querySelector('a.today-work-action'))} className="bm-overview-action">
-                    Sachstände prüfen {glyph(faChevronRight)}
-                  </Anchor>
+                  {decisionLink && <Anchor href={target(decisionLink)} className="bm-overview-action">
+                    {displayLabel(decisionLink)} {glyph(faChevronRight)}
+                  </Anchor>}
                 </div>
               </Group>
             </Paper>}
@@ -169,18 +182,23 @@ function Dashboard({ fallback }) {
               <ThemeIcon variant="light" size={36} color="orange" radius="md">{glyph(faClipboardCheck)}</ThemeIcon>
               <Title order={3}>Meine nächsten Beschlussaufgaben</Title>
             </Group>
-            <Anchor href={target(decision?.querySelector('a.today-work-action'))}>Alle Aufgaben ansehen</Anchor>
+            {summary && <Text size="sm" className="bm-task-detail">{summary}</Text>}
           </Group>
           <Stack gap={0}>
             {tasks.map((task, index) => (
-              <Group key={task.url + '-' + index} className="bm-task-row" justify="space-between" align="center" wrap="nowrap" gap="sm">
+              <Group key={task.url + '-' + index} className="bm-task-row" justify="space-between" align="center" wrap="wrap" gap="sm">
                 <div>
-                  <Anchor href={task.url} className="bm-task-title">{task.title}</Anchor>
+                  <Anchor href={task.url} className="bm-task-title">
+                    <span>{task.title}</span>
+                    {task.meeting && <span className="bm-task-context">{task.meeting}</span>}
+                    {task.action && <span className="bm-task-cue">{task.action}</span>}
+                  </Anchor>
                   <Text size="sm" className="bm-task-detail">{task.detail}</Text>
                 </div>
-                <Badge variant="light" color={task.overdue ? 'red' : 'gray'} radius="sm">
-                  {task.overdue ? 'Überfällig' : 'Offen'}
-                </Badge>
+                <Group gap="xs" wrap="wrap">
+                  {task.status && <Badge variant="light" color={task.tone === 'attention' ? 'yellow' : task.tone === 'info' ? 'blue' : 'gray'} radius="sm">{task.status}</Badge>}
+                  {task.overdue && <Badge variant="light" color="red" radius="sm">Überfällig</Badge>}
+                </Group>
               </Group>
             ))}
           </Stack>
