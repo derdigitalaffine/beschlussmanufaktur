@@ -184,7 +184,7 @@
 }
 .bm-private-ui #inhalt .bm-import-row summary{
   font-weight:775;display:list-item;
-  padding:1rem .2rem;color:#265451;
+  padding:1rem .2rem;color:#265451;overflow-wrap:anywhere;
 }
 .bm-private-ui #inhalt .bm-import-row summary span{
   font-size:.75rem;color:#668078;font-weight:600;margin-left:.7rem;
