@@ -17,13 +17,21 @@ class Command(BaseCommand):
             raise CommandError("Bootstrap ist nur im internen Fachsystem erlaubt.")
         if User.objects.exists():
             raise CommandError("Bereits eingerichtet. Bootstrap legt keine weiteren Konten an.")
-        email = input("E-Mail-Adresse: ").strip().lower()
-        name = input("Name des Verwaltungsverbunds: ").strip()
-        password = getpass("Passwort (mindestens 12 Zeichen): ")
-        confirmation = getpass("Passwort wiederholen: ")
+        try:
+            email = input("E-Mail-Adresse: ").strip().lower()
+            name = input("Name des Verwaltungsverbunds: ").strip()
+            password = getpass("Passwort (mindestens 12 Zeichen): ")
+            confirmation = getpass("Passwort wiederholen: ")
+        except (EOFError, KeyboardInterrupt):
+            raise CommandError("Einrichtung abgebrochen. Es wurden keine Konten oder Körperschaften angelegt.") from None
         if password != confirmation or not name:
             raise CommandError("Passwörter stimmen nicht überein oder Bezeichnung fehlt.")
         user = User(username=email, email=email)
+        organization = Organization(name=name, kind=Organization.Kind.ADMINISTRATION)
+        try:
+            organization.full_clean()
+        except ValidationError as error:
+            raise CommandError("Name des Verwaltungsverbunds: " + " ".join(error.messages)) from error
         try:
             user.full_clean(exclude=["password"])
             validate_password(password, user)
@@ -35,7 +43,7 @@ class Command(BaseCommand):
                 raise CommandError("Bereits eingerichtet.")
             user.set_password(password)
             user.save()
-            organization = Organization.objects.create(name=name, kind=Organization.Kind.ADMINISTRATION)
+            organization.save()
             membership = Membership.objects.create(user=user, organization=organization, role=Membership.Role.ORGANIZATION_ADMIN)
             user.last_context = membership
             user.save(update_fields=["last_context"])
