@@ -1,6 +1,7 @@
 """Read-only queries over the positive public projection."""
 import re
 import uuid
+from collections import Counter
 from datetime import UTC, date
 from itertools import groupby
 from html.parser import HTMLParser
@@ -198,8 +199,18 @@ def _search_return_url(request, record):
 def _search_display(params, organizations, committees):
     """Describe only submitted choices and the already scoped directory."""
     filters = params.copy()
-    choices = {"organisation": {str(o.pk): o.title for o in organizations},
-               "gremium": {str(o.pk): o.title for o in committees}}
+    organization_titles = {str(o.pk): o.title for o in organizations}
+    title_counts = Counter(o.title for o in committees)
+    # Only distinguish duplicate visible names with an already present public
+    # organization title; absent directory information must not be inferred.
+    committee_labels = {}
+    for committee in committees:
+        title = committee.title
+        organization_title = organization_titles.get(str(committee.organization_id))
+        if title_counts[title] > 1 and organization_title:
+            title = f"{title} · {organization_title}"
+        committee_labels[str(committee.pk)] = title
+    choices = {"organisation": organization_titles, "gremium": committee_labels}
     labels = {"q": "Suchbegriff", "art": "Dokumentart", "organisation": "Körperschaft",
               "gremium": "Gremium", "von": "Sitzungsdatum von", "bis": "Sitzungsdatum bis"}
     unavailable = set()
@@ -230,6 +241,8 @@ def _search_display(params, organizations, committees):
             value = day.strftime("%d.%m.%Y") if day is not None else "Ungültiges Datum"
         elif key == "art":
             value = _RECORD_KIND_LABELS.get(raw, "Unbekannte Dokumentart")
+            if raw not in _RECORD_KIND_LABELS:
+                unavailable.add(key)
         else:
             value = raw
         remaining = params.copy()
@@ -253,6 +266,7 @@ def _search_display(params, organizations, committees):
     return {
         "filters": filters, "active_filters": active, "kind_options": kind_options,
         "unavailable_filters": unavailable, "reversed_range": reversed_range,
+        "committee_options": list(committee_labels.items()),
         "invalid_dates": invalid_dates,
         "invalid_date_target": "public-from" if "von" in invalid_dates else "public-to",
         "advanced_active": any(params.get(key) for key in _ADVANCED_FILTERS),
@@ -475,14 +489,14 @@ class _SearchStart(Func):
 @require_GET
 def index(request):
     records = _portal_records(request)
-    show_upcoming = not any(request.GET.get(key) for key in ("q", "art", *_ADVANCED_FILTERS, "page"))
+    term = request.GET.get("q", "").strip()[:200]
+    show_upcoming = not term and not any(request.GET.get(key) for key in ("art", *_ADVANCED_FILTERS, "page"))
     start = _SearchStart(KeyTextTransform("starts_at", "metadata"))
     hits = _filtered_records(records, request.GET).order_by(
         "kind", start.asc(nulls_last=True), "title", "id",
     )
     page = Paginator(hits, 20).get_page(request.GET.get("page"))
     page.object_list = [_with_public_display(record) for record in page]
-    term = request.GET.get("q", "").strip()[:200]
     _add_search_excerpts(page.object_list, term)
     search_params = request.GET.copy()
     target = search_params.pop(_SEARCH_RETURN_FOCUS, [])
@@ -493,7 +507,7 @@ def index(request):
     query.pop("page", None)
     # Options are navigation, not search hits. If tied to result filters, a
     # search with art=meeting (or a date) removes every organization/committee.
-    directories = records.only("id", "title").order_by("title", "id")
+    directories = records.only("id", "title", "organization_id").order_by("title", "id")
     organizations = list(directories.filter(kind="organization"))
     committees = list(directories.filter(kind="committee"))
     return render(request, "public.html", {
