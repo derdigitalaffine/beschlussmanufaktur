@@ -50,10 +50,10 @@ class GrantWorklistTests(TestCase):
             (boundary, "Abgelaufen"), (past, "Abgelaufen"), (revoked, "Entzogen"),
         ):
             row = self.row(response, grant)
-            self.assertIn(f">{status}</span>", row)
+            self.assertRegex(row, rf'<span class="bm-task-status [^"]+">\s*{status}\s*</span>')
             self.assertIn("Lesen, Prüfen, Exportieren", row)
             self.assertIn(f"Körperschaft / {self.org.pk}", row)
-            self.assertNotIn(">Aktiv</span>", row)
+            self.assertNotRegex(row, r">\s*Aktiv\s*</span>")
             if grant.revoked_at:
                 self.assertIn("Entzogen am", row)
                 self.assertNotIn(f'id="grant-revoke-{grant.pk}"', row)
