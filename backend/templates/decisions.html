@@ -18,28 +18,29 @@
   <section class="ui-summary" aria-label="Beschlüsse in Ihrem Arbeitskontext">
     <div class="ui-metric"><strong>{{ accessible_count }}</strong><span>Zugängliche Beschlüsse</span></div>
     <div class="ui-metric"><strong>{{ active_count }}</strong><span>Mit offenem Umsetzungsstand</span></div>
-    <a class="ui-metric decision-metric-link{% if focus == 'overdue' %} is-selected{% endif %}" href="{{ overdue_focus_url }}"{% if query or state %} aria-describedby="decision-shortcut-scope"{% endif %}{% if focus == 'overdue' %} aria-current="true"{% endif %}>
+    <a class="ui-metric decision-metric-link{% if focus == 'overdue' %} is-selected{% endif %}" href="{{ overdue_focus_url }}#decisions-title"{% if query or state %} aria-describedby="decision-shortcut-scope"{% endif %}{% if focus == 'overdue' %} aria-current="true"{% endif %}>
       <strong>{{ overdue_count }}</strong><span>Überfällige Beschlüsse anzeigen</span>
     </a>
-    <a class="ui-metric decision-metric-link{% if focus == 'mine' %} is-selected{% endif %}" href="{{ mine_focus_url }}"{% if query or state %} aria-describedby="decision-shortcut-scope"{% endif %}{% if focus == 'mine' %} aria-current="true"{% endif %}>
+    <a class="ui-metric decision-metric-link{% if focus == 'mine' %} is-selected{% endif %}" href="{{ mine_focus_url }}#decisions-title"{% if query or state %} aria-describedby="decision-shortcut-scope"{% endif %}{% if focus == 'mine' %} aria-current="true"{% endif %}>
       <strong>{{ mine_count }}</strong><span>Mir zugewiesen anzeigen</span>
     </a>
   </section>
   {% if query or state %}<p id="decision-shortcut-scope" class="ui-small">Die Zahlen bei „Überfällige Beschlüsse“ und „Mir zugewiesen“ berücksichtigen Suche und Bearbeitungsstand.</p>{% endif %}
 
-  <form method="get" action="{% url 'decisions' %}" role="search" aria-label="Beschlüsse suchen und filtern" class="ui-filter decision-filter">
+  <form method="get" action="{% url 'decisions' %}#decisions-title" role="search" aria-label="Beschlüsse suchen und filtern" class="ui-filter decision-filter">
     <div class="ui-filter-field">
       <label for="decision-search">Beschluss, Tagesordnungspunkt oder Sitzung</label>
       <input type="search" id="decision-search" name="q" value="{{ query }}" maxlength="100" placeholder="Wortlaut oder Sitzungstitel">
     </div>
     <div class="ui-filter-field">
       <label for="decision-state">Bearbeitungsstand</label>
-      <select name="state" id="decision-state">
+      <select name="state" id="decision-state" aria-describedby="decision-state-scope">
         <option value="">Alle Bearbeitungsstände</option>
         {% for filter in state_filters %}
         <option value="{{ filter.value }}" {% if state == filter.value %}selected{% endif %}>{{ filter.label }} ({{ filter.count }})</option>
         {% endfor %}
       </select>
+      <small id="decision-state-scope" class="ui-small">Die Zahlen in Klammern beziehen sich auf alle zugänglichen Beschlüsse, unabhängig von Suche und Frist-/Zuständigkeitsfokus.</small>
     </div>
     <div class="ui-filter-field">
       <label for="decision-focus">Zuständigkeit und Frist</label>
@@ -51,7 +52,7 @@
     </div>
     <div class="ui-filter-actions">
       <button class="ui-button" type="submit">Ergebnisse anzeigen</button>
-      {% if query or state or focus %}<a class="ui-button ui-button--subtle" href="{% url 'decisions' %}">Filter zurücksetzen</a>{% endif %}
+      {% if query or state or focus %}<a class="ui-button ui-button--subtle" href="{% url 'decisions' %}#decisions-title">Filter zurücksetzen</a>{% endif %}
     </div>
   </form>
 
@@ -65,11 +66,11 @@
       {% for obj in objects %}
       <li class="ui-item{% if obj.overdue %} decision-overdue{% endif %}">
         <div class="ui-item-main">
-          <span class="ui-kicker">{{ obj.vote.meeting.title }}</span>
+          <span class="ui-kicker" id="decision-meeting-{{ obj.pk }}">{{ obj.vote.meeting.title }} · <time datetime="{{ obj.vote.meeting.starts_at|date:'c' }}">{{ obj.vote.meeting.starts_at|date:"d.m.Y" }}</time></span>
           <h3 class="ui-item-title">
-            <a class="decision-open" href="{% url 'decision' obj.pk %}{{ detail_suffix }}">
-              <span class="decision-title-text">{{ obj.vote.item.title }}</span>
-              <span class="decision-open-cue">Sachstand öffnen <span aria-hidden="true">→</span></span>
+            <a class="decision-open" href="{% url 'decision' obj.pk %}{{ detail_suffix }}" aria-labelledby="decision-item-{{ obj.pk }} decision-action-{{ obj.pk }} decision-meeting-{{ obj.pk }}">
+              <span class="decision-title-text" id="decision-item-{{ obj.pk }}">{{ obj.vote.item.title }}</span>
+              <span class="decision-open-cue" id="decision-action-{{ obj.pk }}">Sachstand öffnen <span aria-hidden="true">→</span></span>
             </a>
           </h3>
           <p class="ui-item-note">{{ obj.wording|truncatechars:220 }}</p>
@@ -92,9 +93,9 @@
     </ul>
     {% if page.paginator.num_pages > 1 %}
     <nav class="decision-pagination" aria-label="Seiten der Beschlussliste">
-      {% if previous_page_url %}<a class="ui-button" href="{{ previous_page_url }}" rel="prev">Vorherige Seite</a>{% endif %}
+      {% if previous_page_url %}<a class="ui-button" href="{{ previous_page_url }}#decisions-title" rel="prev">Vorherige Seite</a>{% endif %}
       <span class="ui-small">Seite {{ page.number }} von {{ page.paginator.num_pages }}</span>
-      {% if next_page_url %}<a class="ui-button" href="{{ next_page_url }}" rel="next">Nächste Seite</a>{% endif %}
+      {% if next_page_url %}<a class="ui-button" href="{{ next_page_url }}#decisions-title" rel="next">Nächste Seite</a>{% endif %}
     </nav>
     {% endif %}
     {% else %}
@@ -102,7 +103,7 @@
       <h3>Keine passenden Beschlüsse</h3>
       {% if query or state or focus %}
       <p>Für Ihre Filterauswahl gibt es keine freigegebenen Treffer. Prüfen Sie Bearbeitungsstand, Frist und Suchbegriff.</p>
-      <a class="ui-button" href="{% url 'decisions' %}">Alle zugänglichen Beschlüsse ansehen</a>
+      <a class="ui-button" href="{% url 'decisions' %}#decisions-title">Alle zugänglichen Beschlüsse ansehen</a>
       {% else %}
       <p>Hier erscheinen nach einer Sitzung die für Sie lesbaren Beschlüsse. Zuständigkeiten, Fristen und Sachstände werden im jeweiligen Beschlussvorgang gepflegt.</p>
       <a class="ui-button" href="{% url 'meetings' %}">Sitzungen ansehen</a>
