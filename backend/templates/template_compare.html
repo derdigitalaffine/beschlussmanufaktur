@@ -15,13 +15,12 @@
       <h2 id="diff-heading">Vorlagentext im Vergleich</h2></div>
     <span class="bm-return-version">Version {{ older.version }} → {{ obj.version }}</span>
   </div>
-  {% if diff %}
-  <pre class="bm-document-diff" tabindex="0" aria-label="Zeilenvergleich: Entfernte Zeilen beginnen mit Minus, hinzugefügte mit Plus">{{ diff }}</pre>
-  {% elif text_available %}
-  <p>Keine Unterschiede in den Textzeilen der Vorlage.</p>
-  {% else %}
-  <p>Für diese Archivfassung fehlt der Vorlagentext. Ein Textvergleich ist nicht möglich.</p>
-  {% endif %}
+  {% include "partials/template_text_diff.html" with comparison=internal_text label="Interner Vorlagentext" same_message="Keine Unterschiede in den Textzeilen der Vorlage." missing_message="Für diese Archivfassung fehlt der Vorlagentext. Ein Textvergleich ist nicht möglich." only %}
+  <section aria-labelledby="public-text-diff-heading">
+    <h3 id="public-text-diff-heading">Gesonderte öffentliche Textfassung</h3>
+    <p>Verglichen werden die im Archiv und in der aktuellen Arbeitsfassung gespeicherten öffentlichen Texte. Das zeigt keinen tatsächlichen Veröffentlichungsstand an.</p>
+    {% include "partials/template_text_diff.html" with comparison=public_text label="Gesonderte öffentliche Textfassung" same_message="Die gesonderten öffentlichen Texte sind unverändert." missing_message="Für diese Archivfassung ist kein öffentlicher Textwert erfasst. Ein Vergleich ist nicht möglich." only %}
+  </section>
   <h3>Betreff und Aktenzeichen</h3>
   {% if metadata_changes %}
   <dl>
