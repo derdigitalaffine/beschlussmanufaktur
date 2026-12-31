@@ -1,7 +1,8 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import AuditEvent, Meeting, SessionReturn
+from .models import AuditEvent, ExchangeState, Meeting, SessionReturn
 from .test_meetings import MeetingFixture
 
 
@@ -74,6 +75,8 @@ class SessionReturnReviewUITests(MeetingFixture, TestCase):
         pending = self.journal()
         self.meeting.permission_snapshot = {str(self.c.pk): ["protocol"]}
         self.meeting.save(update_fields=["permission_snapshot"])
+        # A protected working context requires a fresh synchronized snapshot.
+        ExchangeState.objects.create(channel="protected", revision=1, received_at=timezone.now())
         with override_settings(SERVER_ROLE="protected"):
             response = self.client.get(self.url)
         self.assertContains(response, "Rückgabe lokal vorgelegt")
