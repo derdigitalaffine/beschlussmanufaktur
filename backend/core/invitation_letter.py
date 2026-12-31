@@ -10,6 +10,17 @@ from .letter_layout import DIN_FORM_B, LetterDocument, LetterParagraph, render_d
 LETTER_LAYOUT = DIN_FORM_B
 
 
+def _offset_label(value):
+    offset = value.strftime("%z")
+    seconds = f":{offset[5:]}" if len(offset) > 5 else ""
+    return f"UTC{offset[:3]}:{offset[3:5]}{seconds}"
+
+
+def _ambiguous_local_time(value):
+    # The repeated wall-clock hour has two possible UTC offsets.
+    return value.utcoffset() != value.replace(fold=1 - value.fold).utcoffset()
+
+
 def invitation_time(data):
     when = data["starts_at"]
     try:
@@ -19,7 +30,13 @@ def invitation_time(data):
             when = start.strftime("%d.%m.%Y, %H:%M")
             if ends_at and timezone.is_aware(ends_at):
                 end = timezone.localtime(ends_at)
-                when += " bis " + end.strftime("%H:%M" if end.date() == start.date() else "%d.%m.%Y, %H:%M")
+                end_label = end.strftime("%H:%M" if end.date() == start.date() else "%d.%m.%Y, %H:%M")
+                if (start.utcoffset() != end.utcoffset()
+                        or _ambiguous_local_time(start) or _ambiguous_local_time(end)):
+                    return f"{when} Uhr ({_offset_label(start)}) bis {end_label} Uhr ({_offset_label(end)})"
+                when += " bis " + end_label
+            elif _ambiguous_local_time(start):
+                return f"{when} Uhr ({_offset_label(start)})"
             when += " Uhr"
     except (TypeError, ValueError, OverflowError):
         pass  # Least transform older copies without reliable timezone metadata.
