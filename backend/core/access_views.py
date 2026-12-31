@@ -62,7 +62,7 @@ def grants(request):
     for grant in grant_rows:
         grant.action_labels = [
             GRANT_ACTION_LABELS.get(action, action) if isinstance(action, str) else str(action)
-            for action in grant.actions
+            for action in (grant.actions if isinstance(grant.actions, list) else [])
         ]
     return render(request,'grants.html',{
         'context':context, 'form':form, 'grants':grant_rows,
