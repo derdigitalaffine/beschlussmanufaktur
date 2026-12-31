@@ -44,7 +44,7 @@
       {% if favorites %}
       <ul class="member-compact-list">
         {% for obj in favorites %}
-        <li><a href="{{ obj.url }}">{{ obj.title }}</a><span class="ui-small">{{ obj.status_label|default:obj.subtitle }}</span></li>
+        <li>{% include "partials/member_compact_link.html" with obj=obj only %}<span class="ui-small">{{ obj.status_label|default:obj.subtitle }}</span></li>
         {% endfor %}
       </ul>
       {% else %}
@@ -52,11 +52,11 @@
       {% endif %}
     </section>
     <section class="ui-panel ui-panel--padded" aria-labelledby="recent-heading">
-      <div class="ui-section-heading"><h2 id="recent-heading">Zuletzt geöffnet</h2></div>
+      <div class="ui-section-heading"><h2 id="recent-heading">Zuletzt geöffnet</h2><span class="ui-small">Bis zu 8 Vorgänge{% if query %} in dieser Suche{% endif %}</span></div>
       {% if recent %}
       <ul class="member-compact-list">
         {% for obj in recent %}
-        <li><a href="{{ obj.url }}">{{ obj.title }}</a><span class="ui-small">{{ obj.viewed_at|date:"d.m.Y, H:i" }} Uhr</span></li>
+        <li>{% include "partials/member_compact_link.html" with obj=obj only %}<span class="ui-small">{{ obj.viewed_at|date:"d.m.Y, H:i" }} Uhr</span></li>
         {% endfor %}
       </ul>
       {% else %}
@@ -65,19 +65,19 @@
     </section>
   </section>
 
-  <form method="get" action="{% url 'member_desk' %}" role="search" class="ui-filter member-search" aria-label="Meine berechtigten Sitzungen und Vorlagen suchen">
+  <form method="get" action="{% url 'member_desk' %}#my-resources" role="search" class="ui-filter member-search" aria-label="Meine berechtigten Sitzungen und Vorlagen suchen">
     <div class="ui-filter-field">
       <label for="member-search-input">In Sitzungen und Vorlagen suchen</label>
       <input id="member-search-input" type="search" name="q" maxlength="100" value="{{ query }}" placeholder="Titel, Gremium oder Inhalt">
     </div>
     <div class="ui-filter-actions">
       <button class="ui-button" type="submit">Suchen</button>
-      {% if query %}<a href="{% url 'member_desk' %}" class="ui-button ui-button--subtle">Suche löschen</a>{% endif %}
+      {% if query %}<a href="{% url 'member_desk' %}#my-resources" class="ui-button ui-button--subtle">Suche löschen</a>{% endif %}
     </div>
   </form>
 
   <section aria-labelledby="my-resources">
-    <div class="ui-section-heading"><h2 id="my-resources">Meine verfügbaren Vorgänge</h2><p aria-live="polite">{{ objects|length }} Treffer{% if query %} in der Suche{% endif %}</p></div>
+    <div class="ui-section-heading"><h2 id="my-resources" tabindex="-1">Meine verfügbaren Vorgänge</h2><p aria-live="polite">{{ objects|length }} Treffer{% if query %} in der Suche{% endif %}</p></div>
     {% if objects %}
     <ul class="ui-list">
       {% for obj in objects %}
@@ -119,13 +119,13 @@
     <div class="ui-empty">
       <h3>Keine freigegebenen Treffer</h3>
       <p>Für diesen Arbeitskontext{% if query %} und Suchbegriff{% endif %} sind keine zugänglichen Vorgänge vorhanden. Andere Organisationsrollen können eigene Unterlagen haben.</p>
-      {% if query %}<a class="ui-button" href="{% url 'member_desk' %}">Alle zugänglichen Vorgänge anzeigen</a>{% endif %}
+      {% if query %}<a class="ui-button" href="{% url 'member_desk' %}#my-resources">Alle zugänglichen Vorgänge anzeigen</a>{% endif %}
     </div>
     {% endif %}
   </section>
 
   <aside class="member-notifications" aria-labelledby="member-notices">
-    <div class="ui-section-heading"><h2 id="member-notices">Persönliche Hinweise</h2><p>Benachrichtigungen können mehrere Ihrer Organisationsrollen betreffen.</p></div>
+    <div class="ui-section-heading"><h2 id="member-notices">Persönliche Hinweise</h2><p>Bis zu 20 ungelesene Hinweise, auch aus anderen Ihrer Organisationsrollen.</p></div>
     <div class="ui-panel ui-panel--padded">
       {% for item in notifications %}
       <p class="member-notice"><a href="{{ item.path }}">{{ item.text }}</a></p>
