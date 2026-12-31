@@ -14,22 +14,33 @@ from docx import Document
 from .templates_service import render_markdown
 from .pdf_presentation import document_canvas
 
+QUOTE_INDENT_PT = 14
+MAX_QUOTE_DEPTH = 6
+
 class Blocks(HTMLParser):
-    def __init__(self):super().__init__();self.blocks=[];self.text='';self.tag='p';self.rows=None;self.row=None;self.cell=None
+    def __init__(self):super().__init__();self.blocks=[];self.text='';self.tag='p';self.rows=None;self.row=None;self.cell=None;self.quote_depth=0
     def flush(self):
-        if self.text.strip():self.blocks.append((self.tag,self.text.strip()))
+        if self.text.strip():
+            tag = self.tag
+            if tag == 'p' and self.quote_depth:
+                tag = f'quote:{min(self.quote_depth, MAX_QUOTE_DEPTH)}'
+            self.blocks.append((tag, self.text.strip()))
         self.text=''
     def handle_starttag(self,tag,attrs):
         if tag=='table':self.flush();self.rows=[]
         elif tag=='tr' and self.rows is not None:self.row=[]
         elif tag in ('td','th') and self.rows is not None:self.cell=''
-        elif self.rows is None and tag in ('p','h1','h2','h3','h4','li','blockquote','pre'):self.flush();self.tag=tag
+        elif self.rows is None and tag == 'blockquote':
+            self.flush();self.quote_depth += 1;self.tag='p'
+        elif self.rows is None and tag in ('p','h1','h2','h3','h4','li','pre'):self.flush();self.tag=tag
         elif tag=='br':self.handle_data('\n')
     def handle_endtag(self,tag):
         if tag in ('td','th') and self.cell is not None:self.row.append(self.cell.strip());self.cell=None
         elif tag=='tr' and self.row is not None:self.rows.append(self.row);self.row=None
         elif tag=='table':self.blocks.append(('table',self.rows));self.rows=None
-        elif self.rows is None and tag in ('p','h1','h2','h3','h4','li','blockquote','pre'):self.flush();self.tag='p'
+        elif self.rows is None and tag == 'blockquote':
+            self.flush();self.quote_depth=max(0,self.quote_depth-1);self.tag='p'
+        elif self.rows is None and tag in ('p','h1','h2','h3','h4','li','pre'):self.flush();self.tag='p'
     def handle_data(self,data):
         if self.cell is not None:self.cell+=data
         elif self.rows is None:self.text+=data
@@ -65,7 +76,7 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
         parts = parts[1:]
     if format=='docx':
         doc=Document()
-        from docx.shared import RGBColor
+        from docx.shared import RGBColor, Pt
         doc.sections[0].header.paragraphs[0].text=brand_name
         doc.sections[0].footer.paragraphs[0].text=brand_name
         for name in ('Title','Heading 1','Heading 2','Heading 3','Heading 4'):doc.styles[name].font.color.rgb=RGBColor.from_string(brand_color[1:])
@@ -78,6 +89,9 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
                 for i,row in enumerate(text):
                     for j,cell in enumerate(row):table.cell(i,j).text=cell
             elif tag.startswith('h'):doc.add_heading(text,min(int(tag[1]),4))
+            elif tag.startswith('quote:'):
+                paragraph = doc.add_paragraph(text, style='Quote')
+                paragraph.paragraph_format.left_indent = Pt(QUOTE_INDENT_PT * int(tag.split(':')[1]))
             else:doc.add_paragraph(text,style='List Bullet' if tag=='li' else None)
         if metadata:
             doc.add_heading('Anlagen / Stand',1)
@@ -97,6 +111,9 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
         leading=16,textColor=muted,spaceAfter=9))
     styles.add(ParagraphStyle(name='BMBody',parent=styles['Normal'],fontSize=10,
         leading=15.5,textColor=ink,spaceAfter=8,allowWidows=0,allowOrphans=0))
+    for depth in range(1, MAX_QUOTE_DEPTH + 1):
+        styles.add(ParagraphStyle(name=f'BMQuote{depth}', parent=styles['BMBody'],
+            leftIndent=QUOTE_INDENT_PT * depth, fontName='Helvetica-Oblique'))
     styles.add(ParagraphStyle(name='BMH1',parent=styles['BMBody'],fontName='Helvetica-Bold',
         fontSize=15,leading=19,textColor=ink,spaceBefore=18,spaceAfter=9,keepWithNext=True))
     styles.add(ParagraphStyle(name='BMH2',parent=styles['BMBody'],fontName='Helvetica-Bold',
@@ -167,7 +184,10 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
             ]))
             elements.extend([table,Spacer(1,12)])
         else:
-            style=styles['BMH'+str(min(int(tag[1]),3))] if tag.startswith('h') else styles['BMBody']
+            if tag.startswith('quote:'):
+                style = styles['BMQuote' + tag.split(':')[1]]
+            else:
+                style=styles['BMH'+str(min(int(tag[1]),3))] if tag.startswith('h') else styles['BMBody']
             if tag=='li':
                 content='&#8226;  '+escape(text)
             else:
