@@ -121,4 +121,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
+      - run: node tests/template_kind_guard_browser.cjs
       - run: node tests/passkey_browser.cjs
