@@ -10,7 +10,7 @@ from .models import Mandate, Membership, Organization, RegistryRecord, User
 
 class RegistryMandateQueriesTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username="registry-query-admin")
+        self.user = User.objects.create_user(username="registry-query-admin", email="registry-query@example.org")
         self.org = Organization.objects.create(name="Fiktive Testgemeinde", kind="municipality")
         self.context = Membership.objects.create(
             user=self.user, organization=self.org, role="organization_admin"
