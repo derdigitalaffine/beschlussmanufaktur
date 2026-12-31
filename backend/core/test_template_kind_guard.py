@@ -31,7 +31,7 @@ class TemplateKindGuardTests(TestCase):
         self.assertContains(response, '<form method="post" class="template-editor-form">', html=False)
 
     def csrf_token(self, response):
-        match = re.search(rb\'name="csrfmiddlewaretoken" value="([^"]+)"\', response.content)
+        match = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', response.content)
         self.assertIsNotNone(match)
         return match.group(1).decode("ascii")
 
