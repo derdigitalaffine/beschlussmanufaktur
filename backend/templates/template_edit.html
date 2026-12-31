@@ -20,6 +20,7 @@
   <details class="ui-panel ui-panel--padded template-kind-choice">
     <summary>Andere Vorlagenart wählen</summary>
     <form method="get" action="{% url 'template_new' %}" class="template-kind-form">
+      <p class="ui-note template-kind-warning" id="template-kind-warning"><strong>Ungespeicherte Eingaben gehen beim Wechsel verloren.</strong> Das Formular wird mit den Vorgaben der anderen Vorlagenart neu geladen. Das betrifft auch den Vorlagentext, die öffentliche Fassung und weitere Fachangaben. Bleiben Sie bei der aktuellen Vorlagenart, wenn Sie Ihre Eingaben weiterbearbeiten möchten.</p>
       <label for="template-kind">Vorlagenart</label>
       <select name="kind" id="template-kind">
         {% for name in default_kinds %}
@@ -29,7 +30,11 @@
         <option value="{{ item.pk }}" {% if selection == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>
         {% endfor %}
       </select>
-      <button class="ui-button" type="submit">Vorlagenart übernehmen</button>
+      <label class="template-kind-confirmation" for="template-kind-confirm">
+        <input type="checkbox" id="template-kind-confirm" required aria-describedby="template-kind-warning">
+        <span>Meine Eingaben sind gesichert oder dürfen verworfen werden.</span>
+      </label>
+      <button class="ui-button" type="submit">Vorlagenart wechseln und Eingaben verwerfen</button>
     </form>
   </details>
   {% endif %}
