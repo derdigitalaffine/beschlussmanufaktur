@@ -40,11 +40,21 @@ class HiddenFormFeedbackTests(TestCase):
             source=self.org, target=self.other, description="Fiktive Beziehung",
         )
 
+    def task_form_markup(self, response):
+        markup = re.search(
+            r'<form[^>]*class="bm-task-form"[^>]*>(.*?)</form>',
+            response.content.decode(response.charset), re.DOTALL,
+        )
+        self.assertIsNotNone(markup)
+        return markup.group(1)
+
     def token(self, response):
-        return re.search(
-            r'name="csrfmiddlewaretoken" value="([^"]+)"',
-            response.content.decode(response.charset),
-        ).group(1)
+        # The global shell has its own POST; require exactly one token in
+        # the edited form, not in the entire page.
+        markup = self.task_form_markup(response)
+        tokens = re.findall(r'name="csrfmiddlewaretoken" value="([^"]+)"', markup)
+        self.assertEqual(len(tokens), 1)
+        return tokens[0]
 
     def form_page(self, url):
         response = self.client.get(url)
@@ -77,7 +87,7 @@ class HiddenFormFeedbackTests(TestCase):
         for key in ("reason", "name", "description"):
             if key in submitted:
                 self.assertEqual(form[key].value(), submitted[key])
-        self.assertContains(response, 'name="csrfmiddlewaretoken"', count=1)
+        self.assertTrue(self.token(response))
 
     def cases(self):
         return [
