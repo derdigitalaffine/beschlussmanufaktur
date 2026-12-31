@@ -35,7 +35,7 @@ class KindConfigurationSummaryTests(TestCase):
         TemplateKind.objects.create(organization=other, name="Nicht in dieser Liste")
 
     def assert_custom_summary(self, response):
-        self.assertContains(response, "<dt>Zusatzfelder</dt><dd>2</dd>", count=1, html=True)
+        self.assertContains(response, "<dt>Zusatzfelder</dt><dd>2</dd>", count=1)
         self.assertContains(response, "Eigener Prüfweg · 3 konfigurierte Schritte", count=1)
         self.assertContains(response, "Besonderer Bedarf · Pflichtfeld", count=1)
         self.assertContains(response, "Hinweis · Optional", count=1)
@@ -46,8 +46,8 @@ class KindConfigurationSummaryTests(TestCase):
 
     def test_list_has_one_open_target_and_two_truthful_configuration_modes(self):
         response = self.client.get(reverse("kind_list"))
-        self.assertContains(response, "<dt>Zusatzfelder</dt><dd>0</dd>", count=1, html=True)
-        self.assertContains(response, "<dd>Standardprüfweg</dd>", count=1, html=True)
+        self.assertContains(response, "<dt>Zusatzfelder</dt><dd>0</dd>", count=1)
+        self.assertContains(response, "<dd>Standardprüfweg</dd>", count=1)
         self.assert_custom_summary(response)
         self.assertContains(response, "Vieraugenprinzip aktiv", count=1)
         self.assertNotContains(response, "Nicht in dieser Liste")
