@@ -139,7 +139,7 @@ def create_organization(request):
     context = active_context(request)
     if not may_manage_organization(context):
         return HttpResponseForbidden("Für diese Aktion fehlt die Organisationsberechtigung.")
-    form = OrganizationForm(request.POST or None)
+    form = OrganizationForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             organization = form.save(commit=False)
