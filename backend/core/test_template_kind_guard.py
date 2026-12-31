@@ -1,3 +1,5 @@
+import re
+
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -28,6 +30,11 @@ class TemplateKindGuardTests(TestCase):
         self.assertContains(response, '<form method="get" action="/vorlagen/neu/" class="template-kind-form">', html=False)
         self.assertContains(response, '<form method="post" class="template-editor-form">', html=False)
 
+    def csrf_token(self, response):
+        match = re.search(rb\'name="csrfmiddlewaretoken" value="([^"]+)"\', response.content)
+        self.assertIsNotNone(match)
+        return match.group(1).decode("ascii")
+
     def test_new_and_invalid_post_warn_without_saving_or_losing_failed_post(self):
         first = self.client.get(self.url)
         self.assert_guard(first)
@@ -36,7 +43,7 @@ class TemplateKindGuardTests(TestCase):
             "subject": "", "classification": "internal", "reference": "REF-TEST",
             "markdown": "Eigener interner Entwurf", "public_markdown": "Eigener öffentlicher Entwurf",
             "reason": "Eigener Änderungsgrund", "expected_version": 1,
-            "kind": str(self.kind.pk), "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+            "kind": str(self.kind.pk), "csrfmiddlewaretoken": self.csrf_token(first),
         }
         rejected = self.client.post(self.url, data)
         self.assert_guard(rejected)
@@ -52,12 +59,12 @@ class TemplateKindGuardTests(TestCase):
         self.assertEqual(TemplateVersion.objects.count(), 0)
 
     def test_normal_save_has_no_kind_confirm_requirement_and_edit_has_no_switch(self):
-        self.client.get(self.url, {"kind": str(self.kind.pk)})
+        first = self.client.get(self.url, {"kind": str(self.kind.pk)})
         data = {
             "subject": "Normale Fachvorlage", "classification": "internal",
             "markdown": "Gespeicherter Testtext", "public_markdown": "Gesonderter Text",
             "reason": "Testentwurf", "expected_version": 1, "kind": str(self.kind.pk),
-            "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+            "csrfmiddlewaretoken": self.csrf_token(first),
         }
         result = self.client.post(self.url, data)
         self.assertEqual(result.status_code, 302)
