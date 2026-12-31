@@ -12,13 +12,21 @@ from .session_transfer import prepare_return,accept
 def returns(request,meeting_id):
     obj=get_object_or_404(Meeting,pk=meeting_id);context=active_context(request)
     if not meeting_access(context,'protocol',obj):raise PermissionDenied
-    error=None
+    error=None; rejected_return_id=None; rejected_reason=''
     if request.method=='POST':
+        change=None
         try:
             if settings.SERVER_ROLE=='protected':prepare_return(context,obj,int(request.POST.get('expected_version',0)))
             else:
                 change=get_object_or_404(SessionReturn,pk=request.POST.get('return_id'),meeting=obj)
                 accept(context,change.pk,request.POST.get('reason',''))
-        except (ValidationError,ValueError) as e:error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Stand prüfen.'
+        except (ValidationError,ValueError) as e:
+            error=' '.join(e.messages) if isinstance(e,ValidationError) else 'Stand prüfen.'
+            # Retain the rejected note only for the already loaded journal.
+            # It is not a recorded reason and never transfers to another action.
+            if change is not None:
+                rejected_return_id=change.pk
+                rejected_reason=request.POST.get('reason','')[:1000]
         else:return redirect('session_returns',meeting_id=obj.pk)
-    return render(request,'session_returns.html',{'context':context,'obj':obj,'returns':obj.returns.all(),'external':settings.SERVER_ROLE=='protected','error':error})
+    return render(request,'session_returns.html',{'context':context,'obj':obj,'returns':obj.returns.all(),'external':settings.SERVER_ROLE=='protected','error':error,
+        'rejected_return_id':rejected_return_id,'rejected_reason':rejected_reason})
