@@ -1,0 +1,15 @@
+/* Public detail: keep each existing attachment link a generous touch target.
+   No fixed height: long filenames and enlarged text can wrap. */
+.bm-public-ui #inhalt .bm-public-attachment-list a {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  padding: .5rem .25rem;
+  overflow-wrap: anywhere;
+}
+.bm-public-ui #inhalt .bm-public-attachment-list a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
