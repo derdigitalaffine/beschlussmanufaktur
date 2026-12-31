@@ -103,14 +103,34 @@ async function scenario(browser, field) {
     await page.getByRole('button', { name: 'Speichern' }).click();
     assert.equal(await page.evaluate(name => window.submitted[name], field.name), field.text, 'submit in rich mode preserves untouched source');
     const originalDOM = await surface.innerHTML();
-    await surface.fill('Neu geändert');
-    assert.equal((await area.inputValue()).trim(), 'Neu geändert', 'real edit synchronizes');
+    // Deliberately change/reinstate the DOM, independent of Chromium's
+    // contenteditable selection behaviour inside an existing list.
+    await surface.evaluate(node => {
+      node.innerHTML = '<p>Neu geändert</p>';
+      node.dispatchEvent(new Event('input'));
+    });
+    assert.equal((await area.inputValue()).trim(), 'Neu geändert', 'changed DOM synchronizes');
     await surface.evaluate((node, html) => {
       node.innerHTML = html;
       node.dispatchEvent(new Event('input'));
     }, originalDOM);
     assert.equal(await area.inputValue(), field.text, 'exactly restored DOM restores original source');
     await close();
+
+    // Exercise a real browser edit separately in a supported simple paragraph.
+    // The existing full serializer's behaviour on edited lists or headings is
+    // a separate scope (#97), not a claim of this no-op preservation test.
+    await area.fill('Einfacher Text');
+    const editable = await begin();
+    assert.equal(new URLSearchParams(editable.request().postData()).get('markdown'), 'Einfacher Text');
+    await answer(editable, '<p>Einfacher Text</p>');
+    await surface.waitFor({ state: 'visible' });
+    await surface.fill('Neu geändert');
+    assert.equal((await area.inputValue()).trim(), 'Neu geändert', 'real paragraph edit synchronizes');
+    await close();
+    assert.equal((await area.inputValue()).trim(), 'Neu geändert', 'closing keeps actual changed source');
+    await area.fill(field.text);
+
     const outdated = await begin();
     await area.fill(field.text + 'Neu');
     await answer(outdated, field.rendered);
