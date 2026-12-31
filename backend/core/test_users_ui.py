@@ -44,6 +44,7 @@ class UsersWorkspaceUITests(SimpleTestCase):
     def test_membership_status_and_explicit_revocation_paths(self):
         person = SimpleNamespace(
             first_name="Alex", last_name="Beispiel", email="alex@example.invalid",
+            get_full_name=lambda: "Alex Beispiel",
         )
         member = SimpleNamespace(
             pk=uuid4(), user=person, get_role_display=lambda: "Sachbearbeitung",
