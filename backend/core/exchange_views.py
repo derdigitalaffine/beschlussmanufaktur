@@ -34,7 +34,16 @@ def index(request):
             try:queue_snapshot(channel)
             except (PermissionDenied,ValidationError,ValueError):messages.warning(request,'Freigabe gespeichert. Dienstschlüssel und Quelle müssen vor der Übertragung konfiguriert werden.')
         return redirect('exchange')
-    return render(request,'exchange.html',{'context':context,'form':form,'batches':TransferBatch.objects.defer('payload').order_by('-created_at')[:20],'changes':RemoteChange.objects.filter(organization_id=context.organization_id,state='pending')})
+    # The worklist never renders proposal content (the full text belongs to the
+    # existing detail view). Keep the current scope and fetch only displayed
+    # fields, with a deterministic tie breaker for identical creation times.
+    changes = RemoteChange.objects.filter(
+        organization_id=context.organization_id, state='pending',
+    ).only('id', 'reason', 'created_at').order_by('-created_at', 'pk')
+    batches = TransferBatch.objects.defer('payload').order_by('-created_at', 'pk')[:20]
+    return render(request, 'exchange.html', {
+        'context': context, 'form': form, 'batches': batches, 'changes': changes,
+    })
 
 class ChangeForm(forms.Form):
     content=forms.CharField(label='Änderungsvorschlag',max_length=100000,widget=forms.Textarea)
