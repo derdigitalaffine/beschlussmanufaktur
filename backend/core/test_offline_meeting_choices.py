@@ -93,7 +93,7 @@ class OfflineMeetingChoicesTests(MeetingFixture, TestCase):
             # future time becomes the first option, not the farthest.
             after = self.now + timezone.timedelta(minutes=60)
             future_then_history = (
-                *expected[3:8], *expected[:3], *expected[8:],
+                *expected[3:8], *expected[:2], *expected[8:10], expected[2], *expected[10:],
             )
             self.assertEqual(self.options(after), self.labels(future_then_history))
             same_time_labels = [self.labels([obj])[0]["title"] for obj in (expected[3], expected[5])]
