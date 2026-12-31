@@ -14,11 +14,19 @@ from .pdf_presentation import DOCUMENT_LANGUAGE
 from .agenda_numbering import display_label
 from .invitation_letter import LETTER_LAYOUT, invitation_time, render_invitation_letter
 
-def calendar(data):
+def calendar(data, *, revision=None):
     from django.utils.dateparse import parse_datetime
+    # The archive's revision is one-based; VEVENT SEQUENCE starts at zero.
+    # The explicit record revision also covers old snapshots without a letter.
+    if revision is None:
+        letter = data.get('letter')
+        revision = letter.get('revision', 1) if isinstance(letter, dict) else 1
+    if type(revision) is not int or not 1 <= revision <= 2**31:
+        raise ValidationError('Ungültige Einladungsrevision.')
+    sequence = revision - 1
     def esc(value):return str(value).replace('\\','\\\\').replace('\r','').replace('\n','\\n').replace(';','\\;').replace(',','\\,')
     def utc(value):return parse_datetime(value).astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')
-    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beschlussmanufaktur//Sitzung//DE','BEGIN:VEVENT','UID:'+esc(data['id'])+'@beschlussmanufaktur','DTSTAMP:'+utc(data['starts_at']),'DTSTART:'+utc(data['starts_at']),'DTEND:'+utc(data['ends_at']),'SUMMARY:'+esc(data['title']),'LOCATION:'+esc(data['location']),'END:VEVENT','END:VCALENDAR']
+    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beschlussmanufaktur//Sitzung//DE','BEGIN:VEVENT','UID:'+esc(data['id'])+'@beschlussmanufaktur','DTSTAMP:'+utc(data['starts_at']),f'SEQUENCE:{sequence}','DTSTART:'+utc(data['starts_at']),'DTEND:'+utc(data['ends_at']),'SUMMARY:'+esc(data['title']),'LOCATION:'+esc(data['location']),'END:VEVENT','END:VCALENDAR']
     # Fold by UTF-8 byte lengths; CRLF injection is escaped above.
     folded=[]
     for line in lines:
