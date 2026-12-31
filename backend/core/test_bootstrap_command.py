@@ -51,7 +51,7 @@ class BootstrapCommandValidationTests(TestCase):
         self.assert_rejected([self.email, "X" * 201], valid, "Name des Verwaltungsverbunds:")
         self.assert_rejected([self.email, "   "], valid, "Bezeichnung fehlt")
         self.assert_rejected([self.email, "Testverwaltung"], [self.password, "different"], "Passwörter stimmen nicht")
-        self.assert_rejected([self.email, "Testverwaltung"], ["short", "short"], "")
+        self.assert_rejected([self.email, "Testverwaltung"], ["short", "short"], "12")
 
     def test_valid_organization_at_limit_keeps_existing_bootstrap_behavior(self):
         name = "Testverwaltung " + "X" * (200 - len("Testverwaltung "))
