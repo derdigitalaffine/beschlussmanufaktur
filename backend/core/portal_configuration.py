@@ -98,7 +98,8 @@ def configure(request):
     ratio = contrast_against_white(form['color'].value())
     color_context = ('Übermittelter, nicht gespeicherter Farbwert' if form.is_bound else
                      'Gespeicherte Hauptfarbe' if has_saved_configuration else 'Vorgabewert für neue Konfiguration')
-    return render(request,'portal_configuration.html',{
+    return render(request,'admin_form.html',{
+        'portal_guidance':True,
         'form':form, 'context':context, 'title':'Bürgerportal und Erscheinungsbild',
         'description':'Eigene Domains verwenden zentrale freigegebene Daten. Ohne Domainzuordnung bleibt das gemeinsame Portal bestehen.',
         'button':'Speichern', 'color_ratio':ratio,
