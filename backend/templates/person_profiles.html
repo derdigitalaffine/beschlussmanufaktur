@@ -12,10 +12,22 @@
 <div class="bm-task-grid">
   <section class="card bm-task-main" aria-labelledby="person-heading">
     <div class="bm-task-caption"><span class="bm-task-step">01</span><span>Personenangaben</span></div>
-    <h2 id="person-heading">Person erfassen oder bearbeiten</h2>
+    <h2 id="person-heading" tabindex="-1">{% if editing_profile %}Person bearbeiten{% else %}Neue Person erfassen{% endif %}</h2>
     <form method="post" class="bm-task-form" enctype="multipart/form-data">
       {% csrf_token %}
-      {% if form.non_field_errors %}<div class="bm-task-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% if form.errors %}
+      <div class="bm-task-error" role="alert">
+        <p><strong>Änderungen nicht gespeichert. Bitte korrigieren Sie:</strong></p>
+        <ul>
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+          {% for field in form %}
+            {% for error in field.errors %}
+            <li>{% if field.id_for_label and not field.is_hidden %}<a href="#{{ field.id_for_label }}">{{ field.label }}</a>{% else %}{{ field.label }}{% endif %}: {{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
       {% for field in form %}
         {% if field.is_hidden %}{{ field }}{% else %}
         <div class="bm-task-field{% if field.errors %} bm-task-field-error{% endif %}">
@@ -25,7 +37,10 @@
         </div>
         {% endif %}
       {% endfor %}
-      <div class="bm-task-actions"><button class="primary" type="submit">Geprüft speichern</button></div>
+      <div class="bm-task-actions">
+        <button class="primary" type="submit">Geprüft speichern</button>
+        {% if editing_profile %}<a class="bm-task-secondary" href="{% url 'person_profiles' %}#profiles-title">Bearbeitung verlassen</a>{% endif %}
+      </div>
     </form>
   </section>
   <aside class="card bm-task-aside" aria-labelledby="person-guide-title">
@@ -34,23 +49,25 @@
     <ol class="bm-task-guidance">
       <li><strong>Datentrennung</strong><span>Login- und Kontaktdaten bleiben vom öffentlichen Profil getrennt.</span></li>
       <li><strong>Bild/Angaben</strong><span>Porträt und sichtbare Inhalte gezielt prüfen.</span></li>
-      <li><strong>Freigabe</strong><span>Der Server entscheidet über öffentliche Bereitstellung.</span></li>
+      <li><strong>Freigabe</strong><span>Hier wird die Freigabe gespeichert. Ob sie bereits im Bürgerportal angekommen ist, wird in dieser Übersicht nicht geprüft.</span></li>
     </ol>
   </aside>
 </div>
 <section class="bm-task-section" aria-labelledby="profiles-title">
-  <div class="bm-task-section-title"><div><span class="eyebrow">Öffentliche Profile</span><h2 id="profiles-title">Personen im Überblick</h2></div></div>
+  <div class="bm-task-section-title"><div><span class="eyebrow">Öffentliche Profile</span><h2 id="profiles-title" tabindex="-1">Personen im Überblick</h2></div></div>
+  <p class="ui-small">Der Status zeigt die gespeicherte Freigabe, nicht den aktuellen Stand im Bürgerportal.</p>
   <div class="bm-record-list">
   {% for p in profiles %}
     <article class="card bm-record">
-      <div><span class="bm-task-status {% if p.published %}bm-status-active{% else %}bm-status-muted{% endif %}">{% if p.published %}Öffentlich freigegeben{% else %}Nur intern{% endif %}</span>
-        <h3><a href="{% url 'person_profile' p.id %}">{{ p.name }}</a></h3></div>
-      <a class="bm-record-action" href="{% url 'person_profile' p.id %}">Profil prüfen →</a>
+      <div><span class="bm-task-status {% if p.published %}bm-status-active{% else %}bm-status-muted{% endif %}">{% if p.published %}Zur Veröffentlichung freigegeben{% else %}Nur intern{% endif %}</span>
+        <h3><a id="profile-link-{{ p.id }}" href="{% url 'person_profile' p.id %}#person-heading" aria-labelledby="profile-link-{{ p.id }} profile-context-{{ p.id }}">{{ p.name }}<span class="visually-hidden"> – Profil prüfen</span></a></h3>
+        <p id="profile-context-{{ p.id }}" class="ui-small">{% if p.function %}{{ p.function }}{% else %}Funktion nicht hinterlegt{% endif %}{% if p.faction %} · {{ p.faction }}{% endif %}{% if p.starts_on or p.ends_on %} · Amtszeit: {% if p.starts_on %}ab {{ p.starts_on|date:"d.m.Y" }}{% endif %}{% if p.ends_on %} bis {{ p.ends_on|date:"d.m.Y" }}{% endif %}{% endif %}</p>
+      </div>
     </article>
   {% empty %}
     <section class="card bm-task-empty"><h3>Keine Personen erfasst</h3><p>Neue Profile legen Sie im Formular oberhalb an.</p></section>
   {% endfor %}
   </div>
-  <a class="bm-task-secondary bm-kind-new" href="{% url 'person_profiles' %}">Neue Person anlegen</a>
+  <a class="bm-task-secondary bm-kind-new" href="{% url 'person_profiles' %}#person-heading">Neue Person anlegen</a>
 </section>
 {% endblock %}
