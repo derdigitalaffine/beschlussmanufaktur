@@ -27,3 +27,10 @@
  .today-work-panel { padding:1rem; }
  .today-task-list li { align-items:flex-start; flex-direction:column; gap:.3rem; }
 }
+
+.today-work-panel .today-primary-link{display:inline-flex;flex-direction:column;justify-content:center;gap:.2rem;min-height:44px;max-width:100%;overflow-wrap:anywhere;color:var(--bm-reading-ink)}
+.today-work-panel .today-primary-link:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.today-link-cue{font-size:.83rem;font-weight:750;text-decoration:underline;text-underline-offset:.18em}
+.today-task-meeting{font-size:.8rem;font-weight:500;overflow-wrap:anywhere}
+.today-task-list li>div{min-width:0}
+.today-task-status{max-width:100%;white-space:normal;overflow-wrap:anywhere}
