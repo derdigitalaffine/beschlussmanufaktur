@@ -23,9 +23,12 @@
   if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('Anmeldung oder Rechteprüfung fehlgeschlagen. Lokale Daten bleiben erhalten.');
   const result=await r.json();if(!r.ok)throw Error(result.error||'Aktuelle Rechte oder Sitzungshoheit geändert. Lokal exportieren und fachlich prüfen.');return result;
  }
+ // The prepared copy already carries the authorized, frozen TOP label.
+ // Older stored copies use their historical position; do not renumber locally.
+ function agendaLabel(item){const label=typeof item.display_label==='string'&&item.display_label?item.display_label:`TOP ${item.position}`;return `${label} · ${item.title}`;}
  function selected(){const item=data?.meeting.items.find(i=>i.id===$('item').value);if(!item)throw Error('TOP auswählen.');return item;}
  function showItem(){if(!data)return;const item=data.meeting.items.find(i=>i.id===$('item').value);$('material').replaceChildren();if(!item)return;
-  $('material').append(text('h3',`${item.position} · ${item.title}`));$('material').append(text('pre',item.markdown||''));
+  $('material').append(text('h3',agendaLabel(item)));$('material').append(text('pre',item.markdown||''));
   if(item.template){$('material').append(text('h4',`${item.template.number} · ${item.template.subject}`));$('material').append(text('pre',item.template.markdown||''));}
   $('item-note').value=data.drafts?.[item.id]??data.notes[item.id]??'';
  }
@@ -36,7 +39,7 @@
   $('offline-body').hidden=expired;$('sync-note').disabled=expired;
   $('writer-controls').hidden=!writer;$('readonly').hidden=writer;$('sync').hidden=!writer;$('packet').hidden=!data.packet||expired;
   $('personal-note').value=data.personal_note.markdown;
-  const previous=$('item').value;$('item').replaceChildren();for(const item of data.meeting.items){const option=text('option',`${item.position} · ${item.title}`);option.value=item.id;$('item').append(option);}if(data.meeting.items.some(i=>i.id===previous))$('item').value=previous;
+  const previous=$('item').value;$('item').replaceChildren();for(const item of data.meeting.items){const option=text('option',agendaLabel(item));option.value=item.id;$('item').append(option);}if(data.meeting.items.some(i=>i.id===previous))$('item').value=previous;
   $('people').replaceChildren();$('conflict-person').replaceChildren();$('eligibility-person').replaceChildren();
   for(const p of data.roster){const row=document.createElement('div');row.append(text('p',`${p.name} · ${p.present?'lokal anwesend':'lokal abwesend'} · ${p.voting?'lokal stimmberechtigt':'lokal ohne Stimmrecht'}`));if(writer){const button=text('button',p.present?'Austritt lokal erfassen':'Eintritt lokal erfassen');button.type='button';button.addEventListener('click',action(async()=>{await queue('presence',{participant_id:p.id,present:!p.present});}));row.append(button);}$('people').append(row);const option=text('option',p.name);option.value=p.id;$('conflict-person').append(option);$('eligibility-person').append(option.cloneNode(true));}
   $('queue').replaceChildren();for(const e of data.queue)$('queue').append(text('pre',`${new Date(e.occurred_at).toLocaleString('de-DE')} · ${e.kind}\n${JSON.stringify(e.payload,null,2)}`));showItem();
