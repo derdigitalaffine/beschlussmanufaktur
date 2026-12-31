@@ -1,0 +1,14 @@
+{% for field in form.hidden_fields %}
+  {% if field.errors %}
+    <div class="bm-task-error bm-hidden-field-feedback" role="alert">
+      {% if field.name == 'expected_version' or field.name == 'base_version' %}
+        <strong>Der Formularstand fehlt oder ist ungültig.</strong>
+        <p>Sichern Sie Ihre eingegebenen Angaben, bevor Sie das Formular erneut öffnen. Prüfen Sie danach den aktuellen Stand. Ihre Eingaben wurden nicht gespeichert.</p>
+      {% else %}
+        <strong>Eine technische Formularangabe ist ungültig: {{ field.label }}.</strong>
+        <p>Sichern Sie Ihre eingegebenen Angaben, bevor Sie das Formular erneut öffnen und prüfen.</p>
+      {% endif %}
+      {{ field.errors }}
+    </div>
+  {% endif %}
+{% endfor %}
