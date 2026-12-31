@@ -28,9 +28,16 @@
 .member-desk .member-compact-list li { display:flex; flex-direction:column; gap:.2rem; padding:.7rem 0; }
 .member-desk .member-compact-list li + li { border-top:1px solid var(--ui-border); }
 .member-desk .member-compact-list a { font-size:.91rem; font-weight:700; overflow-wrap:anywhere; }
+#inhalt .member-desk :is(.member-compact-list,.member-notice) a {
+  display:flex; flex-direction:column; justify-content:center;
+  box-sizing:border-box; min-height:44px; max-width:100%;
+  color:var(--bm-reading-ink); padding:.25rem .15rem;
+  text-decoration:underline; text-underline-offset:.18em; overflow-wrap:anywhere;
+}
+.member-desk .member-compact-context { font-size:.82rem; font-weight:500; line-height:1.5; }
 .member-desk .member-search { margin:1.5rem 0 0; grid-template-columns:minmax(0,1fr) auto; }
 .bm-private-ui #inhalt .member-desk #member-search-input { border-color:var(--bm-reading-field-edge); background:#fff; }
-.bm-private-ui #inhalt .member-desk :is(.member-open,.member-upcoming-links a,.ui-item-meta a,.ui-button,#member-search-input):focus-visible {
+.bm-private-ui #inhalt .member-desk :is(.member-open,.member-upcoming-links a,.ui-item-meta a,.ui-button,#member-search-input,.member-compact-list a,.member-notice a,#my-resources):focus-visible {
   outline:3px solid var(--bm-reading-ink); outline-offset:3px;
 }
 .member-desk .member-favorite-form { margin:0; }
