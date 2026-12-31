@@ -157,7 +157,7 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
                     panel_rows = []
                     for index, row in enumerate(text):
                         padded = row + [''] * (cols - len(row))
-                        row_label = str(index) if index else f"Zeile\\nTeil {part}/{panel_count}"
+                        row_label = str(index) if index else f"Zeile\nTeil {part}/{panel_count}"
                         panel_rows.append([row_label, *padded[start:end]])
                     row_width = 55
                     widths = [row_width] + [(usable - row_width) / (end - start)] * (end - start)
@@ -171,7 +171,7 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
                 for index,row in enumerate(panel_rows):
                     style = styles['BMTableHead'] if index == 0 else styles['BMTableCell']
                     # Preserve explicit cell line breaks without interpreting cell text as markup.
-                    cells = [Paragraph(escape(cell).replace("\\n", "<br/>"), style) for cell in row]
+                    cells = [Paragraph(escape(cell).replace("\n", "<br/>"), style) for cell in row]
                     rows.append(cells + [''] * (len(widths) - len(row)))
                 # Prefer whole rows, but allow a single oversized row to continue
                 # on later pages with the same column headings.
