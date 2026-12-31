@@ -33,3 +33,6 @@
  outline:2px solid currentColor;
  outline-offset:3px;
 }
+
+.meeting-worklist .meeting-pagination { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem 1rem; margin-top:1rem; }
+.meeting-worklist .meeting-pagination a { max-width:100%; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
