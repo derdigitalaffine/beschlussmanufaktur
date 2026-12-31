@@ -9,9 +9,17 @@ from .models import AccessGrant, Membership, AuditEvent, RegistryRecord,Template
 from .user_views import admin_context
 from .invitations import lock_admin
 
+# Labels only; stored action codes and permission checks remain unchanged.
+GRANT_ACTION_LABELS = {
+    'read': 'Lesen', 'edit': 'Bearbeiten', 'review': 'Prüfen',
+    'release': 'Freigeben', 'publish': 'Veröffentlichen',
+    'export': 'Exportieren', 'delegate': 'Delegieren',
+}
+
+
 class GrantForm(forms.ModelForm):
     resource=forms.ChoiceField(label='Geltungsbereich und Objekt')
-    actions=forms.MultipleChoiceField(label='Einzelrechte',choices=[(x,x) for x in ['read','edit','review','release','publish','export','delegate']],widget=forms.CheckboxSelectMultiple)
+    actions=forms.MultipleChoiceField(label='Einzelrechte',choices=list(GRANT_ACTION_LABELS.items()),widget=forms.CheckboxSelectMultiple)
     class Meta:
         model=AccessGrant
         fields=['membership','actions','expires_at','reason']
@@ -47,7 +55,20 @@ def grants(request):
             grant=form.save()
             AuditEvent.objects.create(actor=request.user,action='access.granted',object_id=str(grant.pk),metadata={'actions':grant.actions,'reason':grant.reason,'resource':str(grant.resource_id),'membership':str(grant.membership_id)})
         return redirect('grants')
-    return render(request,'grants.html',{'context':context,'form':form,'grants':AccessGrant.objects.filter(organization=context.organization).select_related('membership__user'),'records':RegistryRecord.objects.filter(organization=context.organization)})
+    # This status describes a stored grant, not the effective permission:
+    # underlying role, context and resource restrictions are unchanged.
+    grant_rows = AccessGrant.objects.filter(organization=context.organization).select_related('membership__user')
+    grant_list_now = timezone.now()
+    for grant in grant_rows:
+        grant.action_labels = [
+            GRANT_ACTION_LABELS.get(action, action) if isinstance(action, str) else str(action)
+            for action in grant.actions
+        ]
+    return render(request,'grants.html',{
+        'context':context, 'form':form, 'grants':grant_rows,
+        'grant_list_now':grant_list_now,
+        'records':RegistryRecord.objects.filter(organization=context.organization),
+    })
 
 @login_required
 @require_POST
