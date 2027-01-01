@@ -34,7 +34,7 @@
   </nav>
 
   <section class="ui-summary" aria-label="Umfang der Daten im aktuellen Verwaltungsbereich">
-    <div class="ui-metric"><strong>{{ records|length }}</strong><span>Stammdatensätze</span></div>
+    <div class="ui-metric"><strong>{% if record_filters_active %}{{ record_total }}{% else %}{{ records|length }}{% endif %}</strong><span>Stammdatensätze insgesamt</span></div>
     <div class="ui-metric"><strong>{{ mandates|length }}</strong><span>Besetzungen und Mandate</span></div>
     <div class="ui-metric"><strong>{{ relations|length }}</strong><span>Weitere Organisationsbeziehungen</span></div>
   </section>
@@ -68,6 +68,37 @@
       <div><span class="ui-kicker">Fachliches Register</span><h2 id="records-title" tabindex="-1">Stammdaten</h2></div>
       <a class="ui-button" href="{% url 'registry_new' 'record' %}">Stammdatensatz hinzufügen</a>
     </div>
+    <form method="get" action="{% url 'registry' %}#records-title" class="ui-filter" role="search" aria-label="Stammdaten durchsuchen und filtern">
+      <div class="ui-filter-field">
+        <label for="record-search">Bezeichnung</label>
+        <input id="record-search" name="record_q" type="search" maxlength="100" value="{{ record_query }}" placeholder="z. B. Ratssaal">
+      </div>
+      <div class="ui-filter-field">
+        <label for="record-kind">Datensatzart</label>
+        <select id="record-kind" name="record_kind">
+          <option value="">Alle Arten</option>
+          {% for value, label in record_kinds %}
+          <option value="{{ value }}"{% if record_kind == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ui-filter-field">
+        <label for="record-archive">Archivkennzeichen</label>
+        <select id="record-archive" name="record_archive">
+          <option value="">Alle Datensätze</option>
+          <option value="unarchived"{% if record_archive == 'unarchived' %} selected{% endif %}>Nicht archiviert</option>
+          <option value="archived"{% if record_archive == 'archived' %} selected{% endif %}>Historisch archiviert</option>
+        </select>
+      </div>
+      <div class="ui-filter-actions">
+        <button type="submit" class="ui-button">Stammdaten filtern</button>
+        {% if record_filters_active or record_filter_errors %}<a class="ui-button ui-button--subtle" href="{% url 'registry' %}#records-title">Filter zurücksetzen</a>{% endif %}
+      </div>
+    </form>
+    {% if record_filter_errors %}
+    <div class="ui-note" role="status">{% for error in record_filter_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% endif %}
+    <p class="ui-small" aria-live="polite">{{ records|length }}{% if record_filters_active %} von {{ record_total }}{% endif %} Stammdatensätze angezeigt. Das Archivkennzeichen beschreibt den gespeicherten Stand, nicht automatisch die rechtliche Gültigkeit.</p>
     {% if records %}
     <ul class="ui-list registry-list">
       {% for record in records %}
@@ -89,6 +120,12 @@
       </li>
       {% endfor %}
     </ul>
+    {% elif record_filters_active and record_total %}
+    <div class="ui-empty">
+      <h3>Keine passenden Stammdatensätze</h3>
+      <p>Ändern Sie die Suche oder die Filter, um vorhandene Datensätze wieder anzuzeigen.</p>
+      <a class="ui-button" href="{% url 'registry' %}#records-title">Alle Stammdatensätze ansehen</a>
+    </div>
     {% else %}
     <div class="ui-empty">
       <h3>Das Register ist noch leer</h3>
