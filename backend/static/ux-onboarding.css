@@ -307,7 +307,7 @@
 }
 .bm-public-ui #inhalt .bm-public-result-meta{
   display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;
-  color:#68817a;font-size:.76rem;font-weight:680;
+  color:var(--muted);font-size:.76rem;font-weight:680;
 }
 .bm-public-ui #inhalt .bm-public-result-meta > span:not(.bm-public-kind){
   min-width:0;max-width:100%;overflow-wrap:anywhere;
@@ -372,7 +372,7 @@
   margin:.8rem 0 1rem;text-wrap:balance;
 }
 .bm-public-ui #inhalt .bm-public-document-heading p{
-  font-size:.86rem;line-height:1.55;color:#718480;margin:0;
+  font-size:.86rem;line-height:1.55;color:var(--muted);margin:0;
 }
 .bm-public-ui #inhalt .bm-public-portrait{
   display:flex;justify-content:flex-start;margin:0 0 1.8rem;
