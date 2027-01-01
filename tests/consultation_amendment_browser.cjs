@@ -87,7 +87,8 @@ async function submit(page,target,touch,expectedStatus){
         let posts=0;page.on('request',req=>{if(req.method()==='POST')posts++;});
         await open(page,data.edit);
         await reflow(page,width,enlarged);
-        assert.equal(await page.getByRole('heading',{name:'Gremienbezogene Ergänzung',exact:true}).count(),1);
+        await page.getByRole('heading',{name:'Gremienbezogene Ergänzung',exact:true}).waitFor();
+        assert.equal(await page.getByRole('heading',{name:'Gremienbezogene Ergänzung',exact:true}).count(),1,'Amendment heading');
         assert.equal(await markdown(page).inputValue(),'Bisherige lokale Ergänzung');
         assert.equal(await form(page).locator('[name="expected_version"]').inputValue(),'4');
         assert(await form(page).locator('[name="csrfmiddlewaretoken"]').inputValue());
@@ -111,7 +112,7 @@ async function submit(page,target,touch,expectedStatus){
         await keyboardFocus(page,markdown(page));
         await activate(cancel,touch);
         await page.waitForURL(base+(data.canRead?data.detail:data.list));
-        if(data.canRead)assert.equal(await page.locator('#beratungsfolge').count(),1);
+        if(data.canRead){await page.locator('#beratungsfolge').waitFor();assert.equal(await page.locator('#beratungsfolge').count(),1,'Existing consultation anchor');}
         assert.equal(posts,0,'Native return not a POST');
         await open(page,data.edit);
         const draft='Eigener fiktiver Entwurf <b> &\nZweite Zeile';
@@ -126,7 +127,8 @@ async function submit(page,target,touch,expectedStatus){
         await peer.waitForURL(base+data.list);
         await submit(page,data.edit,touch,200);
         const conflict=form(page).getByRole('alert');
-        assert.equal(await conflict.count(),1);
+        await conflict.waitFor();
+        assert.equal(await conflict.count(),1,'Visible version conflict alert');
         assert((await conflict.textContent()).includes('Lokale Ergänzung wurde geändert. Bitte neu laden.'));
         assert.equal(await markdown(page).inputValue(),draft);
         assert.equal(await reason(page).inputValue(),explanation);
@@ -158,4 +160,4 @@ async function submit(page,target,touch,expectedStatus){
       }finally{await primary.close();await concurrent.close();await reader.close();}
     }
   }finally{if(browser)await browser.close();server.kill();}
-})().catch(err=>{console.error(err.message);if(logs)console.error(logs.slice(-3000));process.exitCode=1;});
+})().catch(err=>{console.error(err.stack||err.message);if(logs)console.error(logs.slice(-3000));process.exitCode=1;});
