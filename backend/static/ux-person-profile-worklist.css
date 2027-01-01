@@ -1,0 +1,9 @@
+/* Single native link per profile, with room for touch and keyboard use. */
+.bm-private-ui #inhalt section[aria-labelledby="profiles-title"] .bm-record h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

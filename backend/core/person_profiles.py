@@ -71,7 +71,15 @@ def profiles(request,profile_id=None):
                 AuditEvent.objects.create(actor=request.user,action='person_profile.saved',object_id=str(obj.pk),metadata={'public_fields':obj.public_fields,'published':obj.published,'reason':form.cleaned_data['reason']})
         except ValidationError as error:form.add_error(None,error)
         else:return redirect('person_profiles')
-    return render(request,'person_profiles.html',{'form':form,'context':context,'profiles':PersonProfile.objects.filter(organization=context.organization).order_by('name')})
+    # The worklist never displays photos or account/contact data. Avoid loading
+    # their full payload for every profile; the selected form keeps its instance.
+    worklist = PersonProfile.objects.filter(organization=context.organization).only(
+        'id', 'name', 'function', 'faction', 'starts_on', 'ends_on', 'published',
+    ).order_by('name', 'id')
+    return render(request,'person_profiles.html',{
+        'form':form, 'context':context, 'profiles':worklist,
+        'editing_profile':profile_id is not None,
+    })
 
 @require_GET
 def portrait(request,record_id):
