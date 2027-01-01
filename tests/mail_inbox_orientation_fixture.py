@@ -32,7 +32,7 @@ for i in range(3):
     context=Membership.objects.create(user=admin,organization=org,role="organization_admin")
     receipts=[]
     def add(uid,**data):
-        item=MailReceipt.objects.create(organization=org,mailbox="synthetic",uidvalidity=1,uid=uid,**data)
+        item=MailReceipt.objects.create(organization=org,mailbox=f"synthetic-{i}",uidvalidity=1,uid=uid,**data)
         MailReceipt.objects.filter(pk=item.pk).update(received_at=datetime(2026,12,1,10,tzinfo=UTC)-timedelta(minutes=uid))
         receipts.append(str(item.pk))
     if i<2:
