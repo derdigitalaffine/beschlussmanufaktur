@@ -17,6 +17,7 @@ from .meetings_service import meeting_access,meeting_snapshot
 from .live_views import device
 from .live_service import claim,write
 from .member_views import save_note
+from .invitation_letter import invitation_time
 
 GRANT_FIELDS=('meeting_id','user_id','context_id','version','epoch','device','expires_at')
 
@@ -36,8 +37,24 @@ def identity(request):
 def meetings(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    objects=[{'id':str(obj.pk),'title':obj.title+' · '+obj.starts_at.isoformat()} for obj in Meeting.objects.filter(organization=context.organization).order_by('-starts_at') if meeting_access(context,'read',obj)]
-    return JsonResponse({'meetings':objects})
+    # Only the planned times determine list priority; do not infer a live or
+    # attendance state. Keep every previously authorized choice and its ID.
+    now = timezone.now()
+    current, upcoming, history = [], [], []
+    objects = Meeting.objects.filter(organization=context.organization).select_related('committee').order_by('-starts_at', 'pk')
+    for obj in objects:
+        if not meeting_access(context, 'read', obj):
+            continue
+        when = invitation_time({'starts_at': obj.starts_at.isoformat(), 'ends_at': obj.ends_at.isoformat()})
+        choice = {'id': str(obj.pk), 'title': f'{when} · {obj.committee.name} · {obj.title}'}
+        if obj.starts_at > now:
+            upcoming.append((obj.starts_at, str(obj.pk), choice))
+        elif obj.ends_at > now:
+            current.append(choice)
+        else:
+            history.append(choice)
+    future = [choice for _, _, choice in sorted(upcoming, key=lambda value: value[:2])]
+    return JsonResponse({'meetings': current + future + history})
 
 @login_required
 @require_POST
