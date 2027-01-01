@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.conf import settings
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -48,7 +49,13 @@ class RegistryRecordFiltersTests(TestCase):
         return section
 
     def test_all_seven_types_combined_name_and_archive_filters_stay_in_active_org(self):
-        rows = [self.record(kind, f"Gemeinsam {kind}") for kind in RegistryRecord.Kind.values]
+        rows = [
+            self.record(kind, f"Gemeinsam {kind}", **(
+                {"starts_on": date(2027, 1, 1), "ends_on": date(2030, 12, 31)}
+                if kind == "term" else {}
+            ))
+            for kind in RegistryRecord.Kind.values
+        ]
         duplicate = self.record("room", "Gemeinsam room", archived=True)
         special = self.record("room", "Ratssaal & Bühne")
         outsider = RegistryRecord.objects.create(
@@ -116,7 +123,7 @@ class RegistryRecordFiltersTests(TestCase):
         self.assertContains(page, reverse("registry_edit", args=["mandate", mandate.pk]))
         self.assertContains(page, "Andere Gemeinde")
         # Actual CSRF-protected POST to the current filtered URL.
-        token = self.client.cookies["csrftoken"].value
+        token = self.client.cookies[settings.CSRF_COOKIE_NAME].value
         data = {"target": str(self.other.pk), "description": "Gemeinsame Verwaltung",
                 "responsibility": "Teststelle", "starts_on": "2030-07-14",
                 "ends_on": "2030-07-12", "csrfmiddlewaretoken": token}
