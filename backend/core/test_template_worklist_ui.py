@@ -45,7 +45,7 @@ class TemplateWorklistUITests(SimpleTestCase):
             patch("core.template_views.Template.objects.select_related") as queryset,
             patch("core.template_views.Notification.objects.filter") as notifications,
         ):
-            queryset.return_value.filter.return_value.__getitem__.return_value = rows
+            queryset.return_value.filter.return_value.only.return_value.__getitem__.return_value = rows
             notifications.return_value.order_by.return_value.__getitem__.return_value = []
             return index(request)
 
@@ -118,7 +118,7 @@ class TemplateWorklistUITests(SimpleTestCase):
             patch("core.template_views.Template.objects.select_related") as queryset,
             patch("core.template_views.Notification.objects.filter") as notifications,
         ):
-            queryset.return_value.filter.return_value.__getitem__.return_value = [row]
+            queryset.return_value.filter.return_value.only.return_value.__getitem__.return_value = [row]
             notifications.return_value.order_by.return_value.__getitem__.return_value = []
             response = index(request)
             self.assertContains(response, "Zugänglicher Vorgang")

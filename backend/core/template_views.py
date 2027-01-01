@@ -60,8 +60,14 @@ def index(request):
     lookup = (
         Q(subject__icontains=query) | Q(number__icontains=query) | Q(reference__icontains=query)
     ) if query else Q()
-    candidates = Template.objects.select_related('kind','organization','author','unit').filter(
+    # Only list metadata and fields read by the existing access predicate.
+    # Detailed text, configuration, and author accounts belong to the detail view.
+    candidates = Template.objects.select_related('kind', 'unit').filter(
         lookup, organization=context.organization,
+    ).only(
+        'id', 'organization_id', 'author_id', 'kind_id', 'unit_id',
+        'subject', 'number', 'reference', 'classification', 'state', 'version',
+        'updated_at', 'kind__name', 'unit__name', 'unit__organization_id',
     )[:500]
     accessible=[obj for obj in candidates if template_access(context,'read',obj)]
     counts={key:0 for key in TEMPLATE_LIST_STATES}
