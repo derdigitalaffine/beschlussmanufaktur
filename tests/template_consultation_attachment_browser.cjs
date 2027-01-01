@@ -121,8 +121,8 @@ async function download(page,link,touch,digest){
           assert(metadata&&!metadata.removed);
           ordered.push(metadata);
           await size(link,'Attachment download');
-          assert.equal(await card.getByText(metadata.checked?'Inhalt geprüft':'Inhalt ungeprüft',{exact:true}).count(),1);
-          assert.equal(await card.getByText(metadata.public?'Für Veröffentlichung vorgesehen':'Geschützt',{exact:true}).count(),1);
+          assert.equal(await card.locator('.template-attachment-facts').getByText(metadata.checked?'Inhalt geprüft':'Inhalt ungeprüft',{exact:true}).count(),1);
+          assert.equal(await card.locator('.template-attachment-facts').getByText(metadata.public?'Für Veröffentlichung vorgesehen':'Geschützt',{exact:true}).count(),1);
           assert.equal(await card.locator('details.template-attachment-edit').count(),data.editor?1:0);
         }
         const nav=page.getByRole('navigation',{name:'Bereiche dieser Vorlage'});
@@ -169,7 +169,7 @@ async function download(page,link,touch,digest){
           await consultation(page,data);
           assert.equal(await attachmentRows(page).count(),2);
           const current=page.locator('.template-attachment-list > li').filter({has:page.locator('a[href="'+row.download+'"]')});
-          assert.equal(await current.getByText('Inhalt geprüft',{exact:true}).count(),1);
+          assert.equal(await current.locator('.template-attachment-facts').getByText('Inhalt geprüft',{exact:true}).count(),1);
           await page.reload();
           await page.getByText('Fassung 8',{exact:true}).first().waitFor();
           const control=await reader.newPage();
