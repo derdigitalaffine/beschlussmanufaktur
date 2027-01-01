@@ -58,7 +58,7 @@
         <div class="bm-task-field">
           {{ field.label_tag }} {{ field }}
           {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="bm-task-help">{{ field.help_text }}</p>{% endif %}
-          {% if field.errors %}<div class="bm-task-error" id="{{ field.auto_id }}_error">{{ field.errors }}</div>{% endif %}
+          {% if field.errors %}<div class="bm-task-error">{{ field.errors }}</div>{% endif %}
         </div>
         {% endif %}
       {% endfor %}
