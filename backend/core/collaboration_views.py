@@ -143,17 +143,43 @@ def amendment(request,consultation_id):
     return render(request,'registry_form.html',{'context':context,'form':form,'title':'Gremienbezogene Ergänzung'})
 
 @login_required
-@require_POST
+@require_http_methods(['GET','POST'])
 def link(request,template_id):
     context=active_context(request)
+    if request.method=='GET':
+        from django.db.models import Q
+        obj=get_object_or_404(Template,pk=template_id)
+        # Editing alone does not grant permission to disclose the source metadata.
+        if not template_access(context,'read',obj) or not template_access(context,'edit',obj):raise PermissionDenied
+        query=request.GET.get('q','')[:100].strip()
+        lookup=Q(subject__icontains=query)|Q(number__icontains=query)|Q(reference__icontains=query) if query else Q()
+        candidates=Template.objects.filter(lookup,organization_id=context.organization_id).exclude(pk=obj.pk).select_related(
+            'kind','organization','unit',
+        ).defer('markdown','public_markdown','fields').order_by('-updated_at','pk')[:100]
+        readable=[candidate for candidate in candidates if template_access(context,'read',candidate)]
+        existing=[relation for relation in obj.links.select_related(
+            'target__organization','target__kind','target__unit',
+        ).defer('target__markdown','target__public_markdown','target__fields').order_by('pk')
+            if template_access(context,'read',relation.target)]
+        return render(request,'template_links.html',{'context':context,'obj':obj,'query':query,
+            'candidates':readable,'links':existing})
+    destination='template_link' if request.POST.get('return_picker')=='1' else 'template_detail'
     with transaction.atomic():
         try:obj=lock_template(context,template_id,'edit',int(request.POST.get('expected_version',0)))
-        except (ValidationError,ValueError) as e:messages.error(request,str(e));return redirect('template_detail',template_id=template_id)
-        other=get_object_or_404(Template,pk=request.POST.get('target'))
-        if not template_access(context,'read',other):raise PermissionDenied
-        if obj.pk==other.pk:raise PermissionDenied
+        except (ValidationError,ValueError) as e:
+            if destination=='template_link':
+                messages.error(request,'Verknüpfung nicht gespeichert. Die Vorlagenfassung wurde geändert oder ist ungültig. Bitte prüfen Sie die Ausgangsvorlage und wählen Sie die Beziehung erneut aus; die Eingabe wurde nicht übernommen.')
+            else:
+                messages.error(request,str(e))
+            return redirect(destination,template_id=template_id)
+        try:
+            other=Template.objects.filter(pk=request.POST.get('target')).first()
+        except (ValidationError,ValueError,TypeError):
+            other=None
+        if other is None or obj.pk==other.pk or not template_access(context,'read',other):
+            raise PermissionDenied('Diese Vorlage steht für die Verknüpfung nicht zur Verfügung.')
         TemplateLink.objects.create(source=obj,target=other,description=request.POST.get('description','')[:200]);touch(obj,request.user,'Vorgangsverknüpfung ergänzt')
-    return redirect('template_detail',template_id=template_id)
+    return redirect(destination,template_id=template_id)
 
 @login_required
 @require_http_methods(['GET'])
