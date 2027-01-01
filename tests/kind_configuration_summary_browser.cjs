@@ -90,7 +90,8 @@ async function keyboardFocus(page,target){
         await keyboardFocus(page,custom.locator('summary'));
         await verifySummary(custom);
         const link=custom.getByRole('link',{name:'Konfiguration öffnen: Eigene Art',exact:true});
-        await Promise.all([page.waitForURL(base+data.custom),activate(link,touch)]);
+        console.log('Kind configuration browser checkpoint: '+width+' initial list disclosure passed, opening native editor.');
+        await Promise.all([page.waitForURL(url=>url.pathname===data.custom),activate(link,touch)]);
         await page.getByRole('heading',{name:'Vorlagenart konfigurieren',exact:true}).waitFor();
         await reflow(page,width,enlarged);
         const form=page.locator('.bm-task-main form');
@@ -117,11 +118,13 @@ async function keyboardFocus(page,target){
           const cancel=form.getByRole('link',{name:'Abbrechen',exact:true});
           await size(save,'Save configuration');await size(cancel,'Cancel');
           await name.fill('Eigene Art umbenannt');
-          await Promise.all([page.waitForURL(base+fixture.list),activate(save,touch)]);
+          console.log('Kind configuration browser checkpoint: '+width+' simple editor summary passed, saving synthetic rename.');
+          await Promise.all([page.waitForURL(url=>url.pathname===fixture.list),activate(save,touch)]);
           assert.equal(writes,1);
           assert.equal(await custom.locator('h3').textContent(),'Eigene Art umbenannt');
           await verifySummary(custom);
-          await Promise.all([page.waitForURL(base+data.custom),activate(custom.locator('a'),touch)]);
+          console.log('Kind configuration browser checkpoint: '+width+' post-save summary passed, reopening.');
+          await Promise.all([page.waitForURL(url=>url.pathname===data.custom),activate(custom.locator('a'),touch)]);
           assert.equal(await name.inputValue(),'Eigene Art umbenannt');
           assert.equal(await text.inputValue(),'## Vorlage');
           assert.equal(await eyes.isChecked(),true);
