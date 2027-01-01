@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Vorlagenverknüpfungen · Beschlussmanufaktur{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block content %}
+<a class="ui-back bm-work-back" href="{% url 'template_detail' obj.pk %}#verknuepfung">← Zur Ausgangsvorlage</a>
+<section class="page-heading">
+  <span class="eyebrow">{{ context.organization.name }} · Vorlagenverknüpfungen</span>
+  <h1>Vorlagen finden und verknüpfen</h1>
+  <p>Ausgangsvorlage: {{ obj.subject }} · {{ obj.number|default:"Ohne endgültige Nummer" }} · Fassung {{ obj.version }}.</p>
+  <p>Eine neue Beziehung wird im aktuellen Vorlagenstand dokumentiert; sie veröffentlicht keine Vorlage.</p>
+</section>
+<section class="bm-task-section" aria-labelledby="linked-title">
+  <div class="bm-task-section-title"><div><h2 id="linked-title">Aktuell gespeicherte lesbare Verknüpfungen</h2>
+  <p>Gezeigt werden die Beziehungen zu Vorlagen, die Sie in Ihrem Arbeitskontext lesen dürfen; keine archivierte Beziehungsliste.</p></div></div>
+  <div class="bm-record-list">
+  {% for relation in links %}
+    <article class="card bm-record">
+      <div>
+        <span class="bm-task-status">{{ relation.target.organization.name }} · {{ relation.target.kind.name }}</span>
+        <h3>{{ relation.target.subject }}</h3>
+        <p>{{ relation.target.number|default:"Ohne endgültige Nummer" }} · aktuelle Fassung {{ relation.target.version }}</p>
+        {% if relation.description %}<p>{{ relation.description|linebreaksbr }}</p>{% endif %}
+      </div>
+      <a class="bm-record-action" href="{% url 'template_detail' relation.target.pk %}">Verknüpfte Vorlage {{ forloop.counter }} öffnen →</a>
+    </article>
+  {% empty %}
+    <section class="card bm-task-empty"><h3>Keine lesbaren Verknüpfungen vorhanden</h3></section>
+  {% endfor %}
+  </div>
+</section>
+<div class="bm-task-grid">
+  <section class="card bm-task-main" aria-labelledby="link-find-title">
+    <h2 id="link-find-title">Vorlage in dieser Körperschaft finden</h2>
+    <form method="get" action="#link-results" class="bm-task-form" role="search" aria-label="Vorlagen für die Verknüpfung suchen">
+      <div class="bm-task-field">
+        <label for="link-search">Betreff, Vorlagennummer oder Aktenzeichen</label>
+        <input id="link-search" name="q" type="search" maxlength="100" value="{{ query }}">
+      </div>
+      <div class="bm-task-actions"><button type="submit" class="primary">Vorlagen suchen</button></div>
+    </form>
+    <div id="link-results" tabindex="-1">
+      <p class="bm-task-help">Die Suche berücksichtigt bis zu 100 zuletzt geänderte Kandidaten dieser Körperschaft und zeigt ausschließlich lesbare Vorlagen.</p>
+      {% if candidates %}
+      <form method="post" class="bm-task-form">
+        {% csrf_token %}
+        <input type="hidden" name="expected_version" value="{{ obj.version }}">
+        <input type="hidden" name="return_picker" value="1">
+        <div class="bm-task-field">
+          <label for="link-target">Vorlage auswählen</label>
+          <select id="link-target" name="target" required>
+            <option value="">Bitte auswählen</option>
+            {% for candidate in candidates %}
+            <option value="{{ candidate.pk }}">{{ candidate.number|default:"Ohne Nummer" }} · {{ candidate.subject }} · Fassung {{ candidate.version }}{% if candidate.reference %} · AZ {{ candidate.reference }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="bm-task-field"><label for="link-description">Beziehung / Anlass (optional)</label><input id="link-description" name="description" maxlength="200"></div>
+        <div class="bm-task-actions"><button type="submit" class="primary">Ausgewählte Vorlage verknüpfen</button></div>
+      </form>
+      {% else %}
+      <p>Keine passende lesbare Vorlage. Ändern Sie den Suchbegriff.</p>
+      {% endif %}
+    </div>
+  </section>
+  <aside class="card bm-task-aside" aria-labelledby="link-exact-title">
+    <h2 id="link-exact-title">Bekannte Vorlagen-ID</h2>
+    <p>Wenn Sie bereits eine konkrete ID einer lesbaren Vorlage kennen, können Sie diese wie bisher direkt eingeben.</p>
+    <details>
+      <summary>Vorlagen-ID direkt eingeben</summary>
+      <form method="post" class="bm-task-form">
+        {% csrf_token %}
+        <input type="hidden" name="expected_version" value="{{ obj.version }}">
+        <input type="hidden" name="return_picker" value="1">
+        <div class="bm-task-field"><label for="link-exact">Vorlagen-ID</label><input id="link-exact" name="target" required></div>
+        <div class="bm-task-field"><label for="link-exact-description">Beziehung / Anlass (optional)</label><input id="link-exact-description" name="description" maxlength="200"></div>
+        <div class="bm-task-actions"><button type="submit" class="primary">Bekannte Vorlage verknüpfen</button></div>
+      </form>
+    </details>
+  </aside>
+</div>
+{% endblock %}
