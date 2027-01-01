@@ -1,0 +1,6 @@
+@charset "UTF-8";
+/* The read-only prerequisite link is distinct from the destructive action. */
+.bm-private-ui #inhalt .bm-sample-card a.bm-task-secondary{
+  display:inline-flex;min-height:44px;align-items:center;justify-content:center;
+  max-width:100%;text-align:center;white-space:normal;
+}
