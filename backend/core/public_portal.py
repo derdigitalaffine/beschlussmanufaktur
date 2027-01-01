@@ -342,7 +342,20 @@ def calendar_month(request):
     return_params = {"kalendermonat": month.isoformat()[:7]}
     if org and not unavailable:
         return_params["kalenderorganisation"] = org
+    # The existing feed already understands local inclusive date filters.
+    # Construct the URL only from the same validated, nonempty month selection.
+    month_export_url = ""
+    if groups and not invalid_month and not unavailable:
+        from calendar import monthrange
+        last_day = month.replace(day=monthrange(month.year, month.month)[1])
+        export_params = {"von": month.isoformat(), "bis": last_day.isoformat()}
+        if org:
+            export_params["organisation"] = org
+        month_export_url = reverse("public_calendar") + "?" + urlencode(export_params)
     return render(request, "public_calendar.html", {
+        "month_export_url": month_export_url,
+        "calendar_export_limit": _ICS_EVENT_LIMIT,
+        "calendar_candidate_limit": _ICS_CANDIDATE_LIMIT,
         "month": month, "month_input": month.isoformat()[:7], "groups": groups,
         "calendar_return_query": urlencode(return_params),
         "previous": month_link(_adjacent_month(month, -1)),

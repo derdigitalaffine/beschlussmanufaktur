@@ -11,7 +11,9 @@
   <nav class="bm-public-filter-actions" aria-label="Zur Bürgerinformation">
     <a href="/#public-search-heading">Veröffentlichungen recherchieren</a>
     <a href="{% url 'public_calendar' %}">Alle Termine als Kalenderdatei (ICS)</a>
+    {% if month_export_url %}<a href="{{ month_export_url }}">Sitzungstermine der Monatsauswahl als Kalenderdatei (ICS)</a>{% endif %}
   </nav>
+  <p class="ui-small">Pro Kalenderdatei werden höchstens {{ calendar_export_limit }} gültige Termine aus bis zu {{ calendar_candidate_limit }} passenden Einträgen aufgenommen. Bei sehr großen Beständen kann die Datei unvollständig sein.</p>
 </header>
 <section class="bm-public-search-region" aria-labelledby="public-month-heading">
   <div class="bm-public-section-heading"><h2 id="public-month-heading" tabindex="-1">{{ month|date:"F Y" }}</h2></div>
