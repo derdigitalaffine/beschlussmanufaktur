@@ -89,7 +89,8 @@ async function keyboardFocus(page,target){
         await size(custom.locator('a'),'Open own');
         await keyboardFocus(page,custom.locator('summary'));
         await verifySummary(custom);
-        const link=custom.getByRole('link',{name:'Konfiguration öffnen: Eigene Art',exact:true});
+        const link=custom.locator('a');
+        assert.equal(await custom.getByRole('link',{name:/Konfiguration öffnen\\s*:\\s*Eigene Art/}).count(),1,'Contextual open link: '+await link.ariaSnapshot());
         console.log('Kind configuration browser checkpoint: '+width+' initial list disclosure passed, opening native editor.');
         await Promise.all([page.waitForURL(url=>url.pathname===data.custom),activate(link,touch)]);
         await page.getByRole('heading',{name:'Vorlagenart konfigurieren',exact:true}).waitFor();
