@@ -85,6 +85,7 @@ async function keyboardFocus(page,target){
             // Long diff may wrap or scroll locally; no page-level horizontal overflow.
             if(scroll.scrollHeight>scroll.height){
               await page.keyboard.press('End');
+              await page.waitForFunction(el=>el.scrollTop>0,await publicDiff.elementHandle(),{timeout:3000});
               assert(await publicDiff.evaluate(el=>el.scrollTop>0),'Keyboard scrolls long diff locally');
             }
           }else if(d.key==='internal-change'){
