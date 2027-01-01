@@ -122,3 +122,6 @@ jobs:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
       - run: node tests/passkey_browser.cjs
+      - name: Diagnose downstream protected proposal GET (known issue 314, not form acceptance)
+        run: python tests/replica_document_orientation_fixture.py --diagnose-proposal
+      - run: node tests/replica_document_orientation_browser.cjs

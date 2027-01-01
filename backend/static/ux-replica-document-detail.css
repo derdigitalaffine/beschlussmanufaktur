@@ -1,0 +1,42 @@
+/* Only the protected document detail; no shared shell or reader style change. */
+.bm-private-ui #inhalt .bm-document-jump {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.5rem;
+  margin:0 0 1rem;
+}
+.bm-private-ui #inhalt .bm-document-jump a,
+.bm-private-ui #inhalt .bm-replica-detail .bm-document-return {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  min-width:44px;
+  max-width:100%;
+  box-sizing:border-box;
+  padding:.5rem .85rem;
+  border:1px solid #c8e0d2;
+  border-radius:10px;
+  color:#1b685e;
+  background:#edf6f0;
+  overflow-wrap:anywhere;
+  text-decoration:underline;
+}
+.bm-private-ui #inhalt .bm-replica-detail .bm-document-exports a,
+.bm-private-ui #inhalt .bm-replica-detail .bm-document-attachments a,
+.bm-private-ui #inhalt .bm-replica-detail .bm-document-action a {
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  min-width:44px;
+  box-sizing:border-box;
+  overflow-wrap:anywhere;
+}
+.bm-private-ui #inhalt .bm-replica-detail [tabindex="-1"] {
+  scroll-margin-block-start:5rem;
+}
+.bm-private-ui #inhalt .bm-document-jump a:focus-visible,
+.bm-private-ui #inhalt .bm-replica-detail :where(a, [tabindex="-1"]):focus-visible {
+  outline:3px solid #1b685e;
+  outline-offset:3px;
+}
