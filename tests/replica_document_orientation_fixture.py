@@ -67,13 +67,13 @@ if "--diagnose-proposal" in sys.argv:
     case=cases[2]
     diagnostic=Client(raise_request_exception=False)
     diagnostic.cookies[case["cookieName"]]=case["cookieValue"]
-    response=diagnostic.get(case["proposal"])
+    response=diagnostic.get(case["proposal"],HTTP_HOST="127.0.0.1")
     if response.status_code==200:
         print("Protected proposal downstream diagnostic: HTTP 200; complete browser form acceptance remains #314 scope.")
     else:
         exc=response.exc_info[1] if response.exc_info else None
         if response.status_code!=500 or not isinstance(exc,NoReverseMatch) or "registry" not in str(exc):
-            raise AssertionError("Unexpected protected proposal GET result") from exc
+            raise AssertionError(f"Unexpected protected proposal GET result: HTTP {response.status_code}, {type(exc).__name__}") from exc
         print("OPEN #314 downstream blocker: actual HTTP 500, NoReverseMatch registry; no passing proposal-form acceptance claimed.")
     sys.exit(0)
 from wsgiref.simple_server import make_server,WSGIRequestHandler
