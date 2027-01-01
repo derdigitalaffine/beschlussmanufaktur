@@ -56,6 +56,7 @@ class MeetingDetailUITests(SimpleTestCase):
                 "data":SimpleNamespace(items=[item, next_item]),
                 "agenda_groups":grouped_agenda([item,next_item]),
                 "can_return":True,"can_plan":True,"can_invite":True,"can_chair":True,
+                "can_read_minutes":True,"is_followup":False,
                 "amendments":[],"deliveries":[],"memberships":[],
             }, request=request)
         for marker in (
