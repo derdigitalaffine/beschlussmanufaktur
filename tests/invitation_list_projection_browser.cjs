@@ -78,7 +78,7 @@ const seen=(card,revision)=>card.getByRole('button',{name:'Kenntnisnahme vermerk
       try{
         const page=await primary.newPage();
         let writes=0;page.on('request',req=>{if(req.method()==='POST')writes++;});
-        await open(page,data.detail+'#einladungen');
+        await open(page,data.detail);
         await reflow(page,width,enlarged);
         const section=page.locator('#einladungen'),cards=section.locator('.meeting-invitation');
         assert.equal(await cards.count(),24);
