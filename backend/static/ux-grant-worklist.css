@@ -1,0 +1,5 @@
+/* Local target size: the later generic workbench button rule uses 42px. */
+.bm-private-ui #inhalt section[aria-labelledby="grant-current-title"] .bm-access-list .bm-access-item .bm-access-revoke button.bm-danger-button {
+  min-height: 48px;
+  min-block-size: 48px;
+}
