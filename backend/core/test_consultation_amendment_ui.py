@@ -107,7 +107,7 @@ class ConsultationAmendmentUITests(TestCase):
                     self.assertContains(response, 'name="expected_version" value="3"')
                 else:
                     self.assertContains(response, "Fassung der lokalen Ergänzung konnte nicht geprüft werden.")
-                    self.assertTrue(response.context["form"].expected_version.errors)
+                    self.assertTrue(response.context["form"]["expected_version"].errors)
                 self.assertEqual(self.stored(), before)
         response = self.post(expected_version="4", markdown="", reason="")
         self.assertContains(response, 'class="bm-task-field bm-task-field-error"', count=2)
