@@ -91,7 +91,8 @@ async function keyboardFocus(page,target){
             const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'article.bm-mail-item:has(#mail-heading-'+data.ids[index]+') summary'});
             const {nodes}=await cdp.send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});
             const name=nodes[0]?.name?.value,role=nodes[0]?.role?.value;
-            assert.equal(name,'Nachrichtenvorschau anzeigen Gleicher Betreff Eingang '+(index+1),'Actual Chromium AX disclosure name; role '+role+' name '+name);
+            assert.equal(role,'DisclosureTriangle');
+            assert.equal(name,'Nachrichtenvorschau anzeigen Gleicher Betreff EINGANG '+(index+1),'Actual Chromium AX disclosure name; role '+role+' name '+name);
             await cdp.detach();
             assert.equal(await row.locator('input[name=receipt]').inputValue(),data.ids[index]);
             assert.equal(await row.locator('details').getAttribute('open'),null);
