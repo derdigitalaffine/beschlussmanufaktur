@@ -1,0 +1,19 @@
+@charset "UTF-8";
+/* The shared list layout is retained; only protected document cards need
+   long source titles/numbers and a single comfortably sized action. */
+.bm-private-ui #inhalt .bm-replica-results .bm-record>div{
+  min-width:0;overflow-wrap:anywhere;
+}
+.bm-private-ui #inhalt .bm-replica-results .bm-record-action{
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  gap:.35rem;white-space:normal;text-align:center;max-width:100%;
+}
+.bm-private-ui #inhalt .bm-replica-search .bm-search-controls>*{
+  min-width:0;max-width:100%;
+}
+.bm-private-ui #inhalt .bm-replica-search .bm-search-controls>a{
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+}
+.bm-private-ui #inhalt :where(.bm-replica-results,.bm-replica-search) :is(a,button,input):focus-visible{
+  outline:3px solid currentColor;outline-offset:3px;
+}

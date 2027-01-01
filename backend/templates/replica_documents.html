@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Bereitgestellte Vorlagen · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-replica-documents.css' %}">{% endblock %}
 {% block content %}
 <section class="page-heading">
   <span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span>
@@ -9,23 +9,23 @@
   <p>Nur die im geschützten Bereich für Ihren Arbeitskontext zugänglichen Fassungen werden angezeigt.</p>
   <a class="bm-work-back" href="{% url 'home' %}">← Zum Arbeitsplatz</a>
 </section>
-<form class="bm-task-search card" method="get" role="search" aria-label="Bereitgestellte Vorlagen durchsuchen">
+<form class="bm-task-search card bm-replica-search" method="get" action="{% url 'replica_documents' %}#replica-results-title" role="search" aria-label="Bereitgestellte Vorlagen durchsuchen">
   <label for="replica-search">Vorlagen durchsuchen</label>
   <div class="bm-search-controls">
     <input id="replica-search" type="search" name="q" value="{{ query }}" maxlength="200" placeholder="Nummer oder Titel eingeben">
     <button class="primary" type="submit">Suchen</button>
-    <a href="{% url 'replica_documents' %}">Zurücksetzen</a>
+    <a href="{% url 'replica_documents' %}#replica-results-title">Zurücksetzen</a>
   </div>
 </form>
-<section class="bm-task-section" aria-labelledby="replica-results-title">
-  <div class="bm-task-section-title"><div><span class="eyebrow">Lesebereich</span><h2 id="replica-results-title">Vorlagen im Überblick</h2></div></div>
+<section class="bm-task-section bm-replica-results" aria-labelledby="replica-results-title">
+  <div class="bm-task-section-title"><div><span class="eyebrow">Lesebereich</span><h2 id="replica-results-title" tabindex="-1">Vorlagen im Überblick</h2><p>{{ objects|length }} zugängliche Vorlage{{ objects|length|pluralize:"n" }}{% if query %} zu Ihrer Suche{% endif %}</p></div></div>
   <div class="bm-record-list">
     {% for obj in objects %}
     <article class="card bm-record">
       <div><span class="bm-task-status bm-status-muted">Fassung {{ obj.version }}</span>
-        <h3><a href="{% url 'replica_document' obj.pk %}">{{ obj.title }}</a></h3>
-        <p>Vorlagennummer {{ obj.number }}</p></div>
-      <a class="bm-record-action" href="{% url 'replica_document' obj.pk %}">Unterlagen öffnen →</a>
+        <h3>{{ obj.title }}</h3>
+        <p>{% if obj.number %}Vorlagennummer {{ obj.number }}{% else %}Keine Vorlagennummer angegeben{% endif %}</p></div>
+      <a class="bm-record-action" href="{% url 'replica_document' obj.pk %}" aria-label="Unterlagen öffnen: {{ obj.title }}{% if obj.number %}, {{ obj.number }}{% endif %}, Fassung {{ obj.version }}">Unterlagen öffnen <span aria-hidden="true">→</span></a>
     </article>
     {% empty %}
     <section class="card bm-task-empty"><h3>Keine passenden Vorlagen</h3>
