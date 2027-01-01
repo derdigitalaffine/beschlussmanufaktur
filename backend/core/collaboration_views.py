@@ -166,7 +166,12 @@ def link(request,template_id):
     destination='template_link' if request.POST.get('return_picker')=='1' else 'template_detail'
     with transaction.atomic():
         try:obj=lock_template(context,template_id,'edit',int(request.POST.get('expected_version',0)))
-        except (ValidationError,ValueError) as e:messages.error(request,str(e));return redirect(destination,template_id=template_id)
+        except (ValidationError,ValueError) as e:
+            if destination=='template_link':
+                messages.error(request,'Verknüpfung nicht gespeichert. Die Vorlagenfassung wurde geändert oder ist ungültig. Bitte prüfen Sie die Ausgangsvorlage und wählen Sie die Beziehung erneut aus; die Eingabe wurde nicht übernommen.')
+            else:
+                messages.error(request,str(e))
+            return redirect(destination,template_id=template_id)
         try:
             other=Template.objects.filter(pk=request.POST.get('target')).first()
         except (ValidationError,ValueError,TypeError):
