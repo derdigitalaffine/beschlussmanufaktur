@@ -43,6 +43,69 @@ export PATH="$work/bin:$PATH"
 envfile="$work/config for external.env"
 printf '\n\n\nn\n\n' | bash setup.sh --stack external --env-file "$envfile" --config-only >"$work/config.log" 2>&1
 cp "$envfile" "$work/snapshot"
+# Invalid late validation input must not publish a final .env. Both
+# invalid drafts and the corrected config-only run must never reach Docker.
+BM_SCENARIO=draft-validation
+export BM_SCENARIO
+: >"$BM_TRACE"
+staged="$work/staged external.env"
+# Synthetic fixture values only; never output their contents.
+synthetic_a="$(printf 'a%.0s' {1..40})"
+synthetic_b="$(printf 'b%.0s' {1..40})"
+synthetic_source=00000000-0000-4000-8000-000000000001
+for case_name in invalid-uuid short-key; do
+  source="$synthetic_source" key="$synthetic_a"
+  if [[ "$case_name" == invalid-uuid ]]; then
+    source=not-a-uuid
+    diagnostic='EXCHANGE_SOURCE muss eine UUID sein'
+  else
+    key=short-synthetic-key
+    diagnostic='Wert fehlt oder ist zu kurz: EXCHANGE_PROTECTED_KEY'
+  fi
+  rc=0
+  printf '\n\n\nj\n%s\n%s\n%s\n\n' "$source" "$key" "$synthetic_b" |
+    bash setup.sh --stack external --env-file "$staged" --config-only >"$work/staged-$case_name.log" 2>&1 || rc=$?
+  [[ "$rc" == 1 && ! -e "$staged" && ! -L "$staged" ]] || fail 'late invalid draft published a final file'
+  grep -Fq "$diagnostic" "$work/staged-$case_name.log" || fail 'missing original validation diagnostic'
+  grep -Fq 'Keine endgültige .env angelegt' "$work/staged-$case_name.log" || fail 'missing draft diagnostic'
+  ! compgen -G "$work/.bm-setup.*" >/dev/null || fail 'temporary draft remains'
+done
+printf '\n\n\nj\n%s\n%s\n%s\n\n' "$synthetic_source" "$synthetic_a" "$synthetic_b" |
+  bash setup.sh --stack external --env-file "$staged" --config-only >"$work/staged-valid.log" 2>&1
+[[ "$(stat -c '%a' "$staged")" == 600 ]] || fail 'corrected draft mode'
+[[ "$(grep -c 'Konfiguration geprüft;' "$work/staged-valid.log")" == 1 ]] || fail 'duplicate success message'
+hash="$(sha256sum "$staged")"
+bash setup.sh --stack external --env-file "$staged" --config-only >"$work/staged-reuse.log" 2>&1
+[[ "$(sha256sum "$staged")" == "$hash" ]] || fail 'valid config changed on reuse'
+mkdir "$work/no-docker"
+for tool in bash python3 dirname rm; do ln -s "$(command -v "$tool")" "$work/no-docker/$tool"; done
+PATH="$work/no-docker" bash setup.sh --stack external --env-file "$staged" --check >"$work/staged-check.log" 2>&1
+[[ "$(sha256sum "$staged")" == "$hash" ]] || fail 'check modified configuration'
+[[ ! -s "$BM_TRACE" ]] || fail 'Docker accessed during configuration'
+existing="$work/existing invalid external.env"
+printf "BM_SETUP_STACK='external'\n" >"$existing"
+chmod 600 "$existing"
+existing_hash="$(sha256sum "$existing")"
+rc=0
+bash setup.sh --stack external --env-file "$existing" --config-only >"$work/staged-existing.log" 2>&1 || rc=$?
+[[ "$rc" == 1 && "$(sha256sum "$existing")" == "$existing_hash" ]] || fail 'invalid existing file changed'
+[[ ! -s "$BM_TRACE" ]] || fail 'Docker accessed for invalid existing config'
+python3 - "$staged" "$work" <<'PY'
+from pathlib import Path
+import sys
+config=Path(sys.argv[1]).read_text()
+logs="\n".join(p.read_text() for p in Path(sys.argv[2]).glob("staged-*.log"))
+for line in config.splitlines():
+    name, value=line.split("=", 1)
+    if name in {"PROTECTED_SECRET_KEY","PUBLIC_SECRET_KEY","PROTECTED_DB_PASSWORD","PUBLIC_DB_PASSWORD",
+                "PROTECTED_DATA_ENCRYPTION_KEY","TLS_EXTERNAL_AGENT_KEY","EXCHANGE_PROTECTED_KEY","EXCHANGE_PUBLIC_KEY"}:
+        assert value[1:-1] not in logs, "secret output in staged configuration"
+assert "short-synthetic-key" not in logs, "synthetic input exposed"
+PY
+unset synthetic_a synthetic_b key
+printf 'staged-external: 2 rejected drafts absent, corrected 0600, byte-stable reuse/check, existing invalid unchanged, no Docker.\n'
+BM_SCENARIO=configuration
+export BM_SCENARIO
 # Existing installations (including stopped containers) and uncertainty
 # about their existence must stop before any mutating Docker command.
 for spec in \
