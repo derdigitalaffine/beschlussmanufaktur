@@ -6,7 +6,7 @@
 <a class="ui-back bm-work-back" href="{% url 'kind_list' %}">← Zu den Vorlagenarten</a>
 <section class="page-heading">
   <span class="eyebrow">Vorlagen / Konfiguration</span><h1>Vorlagenart konfigurieren</h1>
-  <p>{{ context.organization }} · Standardprüfweg: Sachbearbeitung → Fachbereichsleitung → Sitzungsdienst. Im einfachen Modus bleiben bestehende erweiterte Einstellungen erhalten.</p>
+  <p>{{ context.organization }} · Ist kein eigener Prüfweg hinterlegt, gilt der Standardprüfweg. Im einfachen Modus bleiben bestehende erweiterte Einstellungen erhalten.</p>
 </section>
 <div class="bm-task-grid">
   <section class="card bm-task-main" aria-labelledby="kind-settings-title">
@@ -57,6 +57,13 @@
       <li><strong>Prüfweg</strong><span>Reihenfolge und gegebenenfalls parallele Schritte festlegen.</span></li>
       <li><strong>Freigabe</strong><span>Die Rechte- und Freigabeprüfung erfolgt unverändert im Backend.</span></li>
     </ol>
+    {% if not advanced %}
+    <section aria-labelledby="kind-summary-title">
+      <h3 id="kind-summary-title">Im einfachen Modus erhaltene Einstellungen</h3>
+      {% include "partials/kind_configuration_summary.html" with kind=form.instance only %}
+      <p class="bm-task-hint">Zusatzfelder und eigene Prüfschritte werden hier nur angezeigt und beim einfachen Speichern nicht geändert.</p>
+    </section>
+    {% endif %}
     {% if advanced %}
     <details class="bm-kind-counts">
       <summary>Erweiterte Zeilenanzahl anpassen</summary>

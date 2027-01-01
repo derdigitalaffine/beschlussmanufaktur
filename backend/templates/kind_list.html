@@ -19,10 +19,10 @@
         <span class="bm-task-status {% if kind.four_eyes %}bm-status-active{% else %}bm-status-attention{% endif %}">
           {% if kind.four_eyes %}Vieraugenprinzip aktiv{% else %}Vieraugenprinzip aus{% endif %}
         </span>
-        <h3><a href="{% url 'kind_edit' kind.pk %}">{{ kind.name }}</a></h3>
-        <p>Prüfweg und Aufbau bearbeiten</p>
+        <h3>{{ kind.name }}</h3>
+        {% include "partials/kind_configuration_summary.html" with kind=kind only %}
       </div>
-      <a class="bm-record-action" href="{% url 'kind_edit' kind.pk %}">Konfiguration öffnen →</a>
+      <a class="bm-record-action" href="{% url 'kind_edit' kind.pk %}">Konfiguration öffnen<span class="visually-hidden">: {{ kind.name }}</span> <span aria-hidden="true">→</span></a>
     </article>
     {% empty %}
     <section class="card bm-task-empty"><h3>Noch keine zusätzlichen Vorlagenarten</h3>
