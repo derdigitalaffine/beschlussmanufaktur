@@ -86,8 +86,13 @@ async function keyboardFocus(page,target){
           for(let index=0;index<2;index++){
             const row=rows.nth(index),summary=row.locator('summary'),review=row.getByRole('button',{name:'Als geprüft markieren Gleicher Betreff Eingang '+(index+1),exact:true});
             assert.equal(await review.count(),1);
-            const snapshot=await summary.ariaSnapshot();
-            assert(snapshot.includes('Nachrichtenvorschau anzeigen Gleicher Betreff Eingang '+(index+1)),'Unique native disclosure name');
+            const cdp=await ctx.newCDPSession(page);
+            const {root}=await cdp.send('DOM.getDocument',{depth:0});
+            const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'article.bm-mail-item:has(#mail-heading-'+data.ids[index]+') summary'});
+            const {nodes}=await cdp.send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});
+            const name=nodes[0]?.name?.value,role=nodes[0]?.role?.value;
+            assert.equal(name,'Nachrichtenvorschau anzeigen Gleicher Betreff Eingang '+(index+1),'Actual Chromium AX disclosure name; role '+role+' name '+name);
+            await cdp.detach();
             assert.equal(await row.locator('input[name=receipt]').inputValue(),data.ids[index]);
             assert.equal(await row.locator('details').getAttribute('open'),null);
             await size(summary,'Preview disclosure');await size(review,'Review action');
