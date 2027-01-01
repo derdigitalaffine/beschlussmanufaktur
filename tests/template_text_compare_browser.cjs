@@ -86,8 +86,8 @@ async function keyboardFocus(page,target){
             if(scroll.scrollHeight>scroll.height){
               await page.keyboard.press('ArrowDown');
               await page.keyboard.press('PageDown');
-              try {await page.waitForFunction(el=>el.scrollTop>0,await publicDiff.elementHandle(),{timeout:3000});}
-              catch {throw new Error('Keyboard diff scroll failed '+JSON.stringify(await publicDiff.evaluate(el=>({focused:document.activeElement===el,top:el.scrollTop,height:el.clientHeight,scrollHeight:el.scrollHeight,overflowY:getComputedStyle(el).overflowY,pageY:window.scrollY}))));}
+              // External test-process polling also works when page scripts are disabled.
+              for(let n=0;n<30 && !await publicDiff.evaluate(el=>el.scrollTop>0);n++)await new Promise(r=>setTimeout(r,100));
               assert(await publicDiff.evaluate(el=>el.scrollTop>0),'Keyboard scrolls long diff locally');
             }
           }else if(d.key==='internal-change'){
