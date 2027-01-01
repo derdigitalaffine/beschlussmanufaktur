@@ -105,21 +105,23 @@ class PortalTests(TestCase):
         # Identical visible titles still get distinct accessible names in both lists.
         # The same public record can also occur in both lists on the home page.
         home_html = home.content.decode()
-        home_ids = re.findall(r' id="(public-(?:upcoming|result)-(?:link|time)-[^"]+)"', home_html)
+        home_ids = re.findall(r' id="(public-(?:upcoming|result)-(?:link|kind|time)-[^"]+)"', home_html)
         self.assertEqual(len(home_ids), len(set(home_ids)))
         search_html = search.content.decode()
         for record, offset in ((first, "+02:00"), (second, "+01:00")):
             timestamp = f'<time datetime="2026-10-25T02:30:00{offset}">25.10.2026, 02:30 Uhr (UTC{offset})</time>'
             for prefix, rendered in (("public-upcoming", home_html), ("public-result", search_html)):
                 link_id = f"{prefix}-link-{record.pk}"
+                kind_id = f"{prefix}-kind-{record.pk}"
                 time_id = f"{prefix}-time-{record.pk}"
                 self.assertIn(f'id="{link_id}"', rendered)
-                self.assertIn(f'aria-labelledby="{link_id} {time_id}">{record.title}</a>', rendered)
+                self.assertIn(f'aria-labelledby="{link_id} {kind_id} {time_id}">{record.title}</a>', rendered)
+                self.assertIn(f'<span class="bm-public-kind" id="{kind_id}">Sitzung</span>', rendered)
                 self.assertIn(f'<span id="{time_id}">{timestamp} · Ratssaal</span>', rendered)
 
         returned = page("/", {"q": first.title, "art": "meeting", "zum_treffer": str(first.pk)})
         self.assertContains(returned, 'id="public-search-return"', count=1)
-        self.assertContains(returned, f'aria-labelledby="public-search-return public-result-time-{first.pk}"')
+        self.assertContains(returned, f'aria-labelledby="public-search-return public-result-kind-{first.pk} public-result-time-{first.pk}"')
         self.assertNotContains(returned, f'id="public-result-link-{first.pk}"')
 
         self.assertNotContains(month, foreign.title)
@@ -446,7 +448,8 @@ class PortalTests(TestCase):
         for url, params in urls:
             with self.subTest(url=url):
                 response = self.client.get(url, params)
-                self.assertContains(response, '<span class="bm-public-kind">Sitzung</span>', html=True)
+                kind_id = f' id="public-result-kind-{self.record.pk}"' if url == "/" else ""
+                self.assertContains(response, f'<span class="bm-public-kind"{kind_id}>Sitzung</span>', html=True)
                 self.assertContains(
                     response, '<time datetime="2026-10-08T00:30:00+02:00">08.10.2026, 00:30 Uhr</time>', html=True,
                 )
