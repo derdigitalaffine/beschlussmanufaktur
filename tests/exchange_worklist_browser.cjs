@@ -113,7 +113,7 @@ async function verifyRows(page,expected,excluded){
         await reflow(page,width,enlarged,'section[aria-labelledby="remote-changes-title"]');
         await verifyTransfers(page,fixture);
         await verifyRows(page,fixture.rows,[fixture.other,fixture.accepted]);
-        assert.equal(await page.getByText('Freigabe ist nicht Übertragung',{exact:true}).count(),1);
+        assert.equal(await page.locator('#transfer-guide-title').textContent(),'Freigabe ist nicht Übertragung');
         const first=fixture.rows[0];
         const link=list(page).locator('a[href="'+first.review+'"]');
         await size(link,'Proposal review');
