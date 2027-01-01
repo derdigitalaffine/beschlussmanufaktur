@@ -1,23 +1,37 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Bereitgestellte Unterlagen · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-external-records.css' %}">{% endblock %}
 {% block content %}
 <section class="page-heading">
   <span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span>
   <h1>Bereitgestellte Unterlagen</h1>
-  <p>Freigegebene Unterlagen und zulässige Änderungsvorschläge bleiben vom internen Fachsystem getrennt.</p>
+  <p>Freigegebene Unterlagen und zulässige Änderungsvorschläge bleiben vom internen Fachsystem getrennt. Vorschläge werden dort geprüft und ändern den bereitgestellten Stand nicht unmittelbar.</p>
   <a class="bm-work-back" href="{% url 'home' %}">← Zum Arbeitsplatz</a>
 </section>
-<section class="bm-task-section" aria-labelledby="external-results-title">
-  <div class="bm-task-section-title"><div><span class="eyebrow">Zugängliche Einträge</span><h2 id="external-results-title">Unterlagen im Überblick</h2></div></div>
+<section class="bm-task-section bm-external-records" aria-labelledby="external-results-title">
+  <div class="bm-task-section-title"><div><span class="eyebrow">Zugängliche Einträge</span><h2 id="external-results-title">Unterlagen im Überblick ({{ records|length }})</h2></div></div>
   <div class="bm-record-list">
     {% for record in records %}
     <article class="card bm-record">
-      <div><span class="bm-task-status bm-status-active">Bereitgestellt</span>
+      <div class="bm-external-record-body">
+        <span class="bm-task-status bm-status-active">Bereitgestellt</span>
         <h3>{{ record.name }}</h3>
-        <p>{{ record.details|linebreaksbr }}</p></div>
-      <a href="{% url 'propose' record.pk %}" class="bm-record-action">Änderung vorschlagen →</a>
+        <p class="bm-external-record-meta">Eintrag {{ forloop.counter }} · {{ record.get_kind_display }} · Fassung {{ record.version }}</p>
+        {% if record.details %}
+        <details class="bm-external-record-description">
+          <summary>Beschreibung zu Eintrag {{ forloop.counter }} lesen</summary>
+          <div>{{ record.details|linebreaksbr }}</div>
+        </details>
+        {% else %}
+        <p>Keine Beschreibung hinterlegt.</p>
+        {% endif %}
+      </div>
+      {% if record.may_propose %}
+      <a href="{% url 'propose' record.pk %}" class="bm-record-action">Änderung zu Eintrag {{ forloop.counter }} vorschlagen: {{ record.name }} →</a>
+      {% else %}
+      <p class="bm-external-record-readonly">Nur lesen · kein Vorschlagsrecht in diesem Arbeitskontext</p>
+      {% endif %}
     </article>
     {% empty %}
     <section class="card bm-task-empty"><h3>Derzeit keine freigegebenen Unterlagen</h3>
