@@ -48,7 +48,7 @@ def propose_document(request,document_id):
     if request.method=='POST' and form.is_valid():
         RemoteChange.objects.create(organization_id=obj.organization_id,resource_id=obj.pk,resource_kind='template',context_id=active_context(request).pk,actor_id=request.user.pk,base_version=form.cleaned_data['version'],content=form.cleaned_data['content'],reason=form.cleaned_data['reason'])
         messages.success(request,'Vorschlag wartet auf interne Abholung und Prüfung.');return redirect('replica_document',document_id=obj.pk)
-    return render(request,'registry_form.html',{'context':active_context(request),'form':form,'title':'Vorlagenänderung vorschlagen'})
+    return render(request,'registry_form.html',{'context':active_context(request),'form':form,'title':'Vorlagenänderung vorschlagen','change_proposal':True,'proposal_document_id':obj.pk})
 
 @require_http_methods(['GET'])
 def asset(request,document_id,asset_id):
