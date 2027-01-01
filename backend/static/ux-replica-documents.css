@@ -11,6 +11,9 @@
 .bm-private-ui #inhalt .bm-replica-search .bm-search-controls>*{
   min-width:0;max-width:100%;
 }
+.bm-private-ui #inhalt .bm-replica-search .bm-search-controls>a{
+  min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+}
 .bm-private-ui #inhalt :where(.bm-replica-results,.bm-replica-search) :is(a,button,input):focus-visible{
   outline:3px solid currentColor;outline-offset:3px;
 }
