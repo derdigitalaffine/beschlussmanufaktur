@@ -60,9 +60,10 @@ async function keyboardFocus(page,target){
         const page=await ctx.newPage();let writes=0;page.on('request',req=>{if(req.method()==='POST')writes++;});
         await open(page,fixture.url);
         await page.getByRole('heading',{name:'Bereitgestellte Vorlagen',exact:true}).waitFor();
-        const field=page.getByRole('searchbox',{name:'Vorlagen durchsuchen',exact:true});
-        const submit=page.getByRole('button',{name:'Suchen',exact:true});
-        const reset=page.getByRole('link',{name:'Zurücksetzen',exact:true});
+        const searchForm=page.getByRole('search',{name:'Bereitgestellte Vorlagen durchsuchen',exact:true});
+        const field=searchForm.getByRole('searchbox',{name:'Vorlagen durchsuchen',exact:true});
+        const submit=searchForm.getByRole('button',{name:'Suchen',exact:true});
+        const reset=searchForm.getByRole('link',{name:'Zurücksetzen',exact:true});
         const rows=page.locator('.bm-replica-results article');
         async function verify(expected){
           const expectedRows=expected.map(x=>x.url).sort();
