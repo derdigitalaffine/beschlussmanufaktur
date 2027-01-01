@@ -41,16 +41,18 @@
 </div>
 <section class="bm-task-section" aria-labelledby="transfer-status-title">
   <div class="bm-task-section-title"><div><span class="eyebrow">Auslieferungsnachweis</span><h2 id="transfer-status-title">Übertragungsstatus</h2></div></div>
+  <p class="muted">Bis zu 20 zuletzt angelegte, systemweite Übertragungsaufträge je Übersicht (kanalbezogen, nicht nur für die angezeigte Körperschaft). Die Angaben zeigen den gespeicherten Stand, nicht eine aktuelle Erreichbarkeitsprüfung.</p>
   <div class="bm-record-list">
   {% for batch in batches %}
     <article class="card bm-record">
       <div>
         <span class="bm-task-status {% if batch.delivered_at %}bm-status-active{% else %}bm-status-attention{% endif %}">
-          {% if batch.delivered_at %}Übertragen{% else %}Ausstehend{% endif %}
+          {% if batch.delivered_at %}Übertragung bestätigt{% elif batch.error %}Nicht bestätigt · Fehler vermerkt{% else %}Bestätigung ausstehend{% endif %}
         </span>
-        <h3>{{ batch.channel }}</h3>
+        <h3>{% if batch.channel == 'protected' %}Geschützter Bereich{% elif batch.channel == 'public' %}Öffentlicher Bereich{% else %}{{ batch.channel }}{% endif %}</h3>
         <p>Revision {{ batch.revision }}</p>
-        {% if batch.delivered_at %}<p>Bestätigte Übertragung: {{ batch.delivered_at }}</p>{% elif batch.error %}<div role="alert" class="bm-task-error">{{ batch.error }}</div>{% endif %}
+        <p>Angelegt: {{ batch.created_at|date:"d.m.Y, H:i" }} Uhr · Erfasste Versuche: {{ batch.attempts }}</p>
+        {% if batch.delivered_at %}<p>Bestätigte Übertragung: {{ batch.delivered_at|date:"d.m.Y, H:i" }} Uhr</p>{% elif batch.error %}<div role="alert" class="bm-task-error">{{ batch.error }}</div>{% endif %}
       </div>
     </article>
   {% empty %}
@@ -65,7 +67,7 @@
     <article class="card bm-record">
       <div><span class="bm-task-status bm-status-attention">Prüfung erforderlich</span>
         <h3>{{ change.reason }}</h3>
-        <p>Vorgeschlagen {{ change.created_at }}</p></div>
+        <p>Vorgeschlagen {{ change.created_at|date:"d.m.Y, H:i" }} Uhr</p></div>
       <a href="{% url 'review_remote' change.pk %}" class="bm-record-action">Vorschlag prüfen →</a>
     </article>
   {% empty %}
