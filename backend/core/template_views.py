@@ -165,6 +165,22 @@ def heartbeat(request,template_id):
     EditPresence.objects.update_or_create(template=obj,user=request.user,defaults={'seen_at':timezone.now()})
     return JsonResponse({'people':[p.user.get_full_name() or p.user.email for p in EditPresence.objects.filter(template=obj,seen_at__gte=timezone.now()-timezone.timedelta(seconds=90)).select_related('user')]})
 
+def _archive_text_compare(archived, current, older_version, current_version):
+    """Compare one stored text field without substituting a missing archive value."""
+    if not isinstance(archived, str):
+        return {'available': False, 'diff': ''}
+    lines = list(difflib.unified_diff(
+        archived.splitlines(), current.splitlines(),
+        fromfile=f'Fassung {older_version}', tofile=f'Fassung {current_version}', lineterm='',
+    ))
+    return {
+        'available': True, 'diff': '\n'.join(lines),
+        'added': sum(line.startswith('+') for line in lines[2:]),
+        'removed': sum(line.startswith('-') for line in lines[2:]),
+        'identical': archived == current, 'both_empty': not archived and not current,
+    }
+
+
 @login_required
 @require_http_methods(['GET'])
 def compare(request,template_id,version):
@@ -172,12 +188,8 @@ def compare(request,template_id,version):
     if not template_access(context,'read',obj):raise PermissionDenied
     older=get_object_or_404(TemplateVersion,template=obj,version=version)
     snapshot = older.snapshot if isinstance(older.snapshot, dict) else {}
-    archived_text = snapshot.get('markdown')
-    text_available = isinstance(archived_text, str)
-    diff = '\n'.join(difflib.unified_diff(
-        archived_text.splitlines(), obj.markdown.splitlines(),
-        fromfile=f'Fassung {older.version}', tofile=f'Fassung {obj.version}', lineterm='',
-    )) if text_available else ''
+    internal_text = _archive_text_compare(snapshot.get('markdown'), obj.markdown, older.version, obj.version)
+    public_text = _archive_text_compare(snapshot.get('public_markdown'), obj.public_markdown, older.version, obj.version)
     metadata_changes = []
     missing_metadata = []
     for field, label in (('subject', 'Betreff'), ('reference', 'Aktenzeichen')):
@@ -188,8 +200,10 @@ def compare(request,template_id,version):
         elif before != after:
             metadata_changes.append({'label': label, 'before': before, 'after': after})
     return render(request, 'template_compare.html', {
-        'context': context, 'obj': obj, 'older': older, 'diff': diff,
-        'text_available': text_available, 'metadata_changes': metadata_changes,
+        'context': context, 'obj': obj, 'older': older,
+        'internal_text': internal_text, 'public_text': public_text,
+        'diff': internal_text['diff'], 'text_available': internal_text['available'],
+        'metadata_changes': metadata_changes,
         'missing_metadata': missing_metadata,
     })
 

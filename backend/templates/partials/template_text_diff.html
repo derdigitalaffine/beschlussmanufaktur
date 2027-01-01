@@ -1,0 +1,12 @@
+{% if not comparison.available %}
+<p>{{ missing_message }}</p>
+{% elif comparison.diff %}
+<p class="ui-small">Hinzugefügte Zeilen: {{ comparison.added }} · Entfernte Zeilen: {{ comparison.removed }}</p>
+<pre class="bm-document-diff" tabindex="0" aria-label="{{ label }} – Zeilenvergleich: Entfernte Zeilen beginnen mit Minus, hinzugefügte mit Plus">{{ comparison.diff }}</pre>
+{% elif comparison.both_empty %}
+<p>Beide gespeicherten Textfelder sind leer.</p>
+{% elif comparison.identical %}
+<p>{{ same_message }}</p>
+{% else %}
+<p>Keine Unterschiede in den sichtbaren Textzeilen, aber die gespeicherten Texte unterscheiden sich bei Zeilenumbrüchen oder Zeilenenden.</p>
+{% endif %}
