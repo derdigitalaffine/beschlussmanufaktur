@@ -110,3 +110,35 @@
 .meeting-detail .agenda-edit {display:inline-flex;align-items:center;gap:.55rem;min-height:44px}
 .meeting-detail .agenda-reading-row .agenda-edit {background:#e8f1f8;color:#003762;border:1px solid #9db5c8;border-radius:4px;padding:.55rem .85rem}
 .meeting-detail .agenda-edit:hover {text-decoration:underline}
+
+/* Stored amendment values are a readable, complete list, without resolving IDs. */
+.meeting-detail .meeting-amendment-values {
+  display:grid;
+  gap:.35rem;
+  margin:0;
+  padding:.55rem .75rem .85rem;
+  min-inline-size:0;
+}
+.meeting-detail .meeting-amendment-values > div {
+  display:grid;
+  grid-template-columns:minmax(0, .8fr) minmax(0, 1.8fr);
+  gap:.35rem .65rem;
+  border-top:1px solid var(--bm-reading-divider);
+  padding:.6rem 0;
+  min-inline-size:0;
+}
+.meeting-detail .meeting-amendment-values dt {
+  color:var(--bm-reading-ink);
+  font-weight:710;
+  overflow-wrap:anywhere;
+}
+.meeting-detail .meeting-amendment-values dd {
+  margin:0;
+  min-inline-size:0;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+}
+.meeting-detail .meeting-decision-form .ui-button {min-block-size:44px}
+@media(max-width:720px) {
+  .meeting-detail .meeting-amendment-values > div {grid-template-columns:minmax(0,1fr)}
+}

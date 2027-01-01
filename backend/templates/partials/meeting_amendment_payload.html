@@ -1,0 +1,6 @@
+{% load amendment_display %}
+<dl class="meeting-amendment-values">
+  {% for row in payload|amendment_rows %}
+  <div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+  {% endfor %}
+</dl>
