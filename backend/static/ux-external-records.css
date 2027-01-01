@@ -1,0 +1,51 @@
+/* Reuse the native administration worklist; constrain long text locally. */
+.bm-private-ui #inhalt .bm-external-records .bm-record {
+  align-items: start;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.bm-private-ui #inhalt .bm-external-record-body {
+  flex: 1 1 20rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.bm-private-ui #inhalt .bm-external-records .bm-record-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  flex: 0 1 20rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bm-private-ui #inhalt .bm-external-record-description {
+  margin-top: .75rem;
+}
+.bm-private-ui #inhalt .bm-external-record-description summary {
+  min-height: 44px;
+  padding: .65rem .5rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.bm-private-ui #inhalt .bm-external-record-description > div {
+  padding: .65rem .5rem;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.bm-private-ui #inhalt .bm-external-records :is(summary, .bm-record-action):focus-visible {
+  outline: 3px solid #214e70;
+  outline-offset: 3px;
+}
+.bm-private-ui #inhalt .bm-external-record-meta {
+  color: #496275;
+}
+.bm-private-ui #inhalt .bm-external-record-readonly {
+  flex: 0 1 20rem;
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  .bm-private-ui #inhalt .bm-external-records :is(.bm-external-record-body,.bm-record-action,.bm-external-record-readonly) {
+    flex-basis: auto;
+    align-self: stretch;
+  }
+}
