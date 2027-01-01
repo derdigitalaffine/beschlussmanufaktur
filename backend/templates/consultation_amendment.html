@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Gremienbezogene Ergänzung · Beschlussmanufaktur{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block content %}
+{% if source %}
+  {% url 'template_detail' source.pk as source_url %}
+  <a class="ui-back bm-work-back" href="{{ source_url }}#beratungsfolge">← Zur Beratungsfolge der Vorlage</a>
+{% else %}
+  <a class="ui-back bm-work-back" href="{% url 'templates' %}">← Zur Vorlagenübersicht</a>
+{% endif %}
+<section class="page-heading">
+  <span class="eyebrow">{{ context.organization.name }} · Lokale Ergänzung</span>
+  <h1>Gremienbezogene Ergänzung</h1>
+  {% if source %}
+  <p>{{ source.subject }} · {{ source.number|default:"Ohne endgültige Nummer" }} · {{ committee_name }}</p>
+  {% endif %}
+  <p>Nur der ergänzende Text dieser Beratung wird bearbeitet. Die Ausgangsvorlage und ihre archivierten Fassungen bleiben unverändert.</p>
+</section>
+<div class="bm-task-grid">
+  <section class="card bm-task-main" aria-labelledby="amendment-form-title">
+    <div class="bm-task-caption"><span class="bm-task-step">01</span><span>Lokale Angaben</span></div>
+    <h2 id="amendment-form-title">Ergänzung und Begründung</h2>
+    <form method="post" class="bm-task-form" aria-labelledby="amendment-form-title">
+      {% csrf_token %}
+      {{ form.expected_version }}
+      {% if form.expected_version.errors %}
+      <div class="bm-task-error" role="alert">
+        <strong>Fassung der lokalen Ergänzung konnte nicht geprüft werden.</strong>
+        {{ form.expected_version.errors }}
+        <p>Sichern Sie Ihren eingegebenen Text bei Bedarf separat und öffnen Sie das Formular erneut. Erst nach Abgleich der Fassung erneut speichern.</p>
+      </div>
+      {% endif %}
+      {% if form.non_field_errors %}
+      <div class="bm-task-error" role="alert">
+        {{ form.non_field_errors }}
+        <p>Sichern Sie Ihren eingegebenen Text bei Bedarf separat und vergleichen Sie ihn mit dem neu geöffneten Stand.</p>
+      </div>
+      {% endif %}
+      {% for field in form.visible_fields %}
+      <div class="bm-task-field{% if field.errors %} bm-task-field-error{% endif %}">
+        {{ field.label_tag }}{{ field }}
+        {% if field.errors %}<div class="bm-task-error" role="alert">{{ field.errors }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="bm-task-actions">
+        {% if source %}
+        <a class="bm-task-cancel" href="{{ source_url }}#beratungsfolge">Abbrechen</a>
+        {% else %}
+        <a class="bm-task-cancel" href="{% url 'templates' %}">Abbrechen</a>
+        {% endif %}
+        <button class="primary" type="submit">Lokale Ergänzung speichern</button>
+      </div>
+    </form>
+  </section>
+  <aside class="card bm-task-aside" aria-labelledby="amendment-guide-title">
+    <span class="eyebrow">Arbeitsablauf</span>
+    <h2 id="amendment-guide-title">Vor dem Speichern</h2>
+    <ol class="bm-task-guidance">
+      <li><strong>Ergänzen</strong><span>Den lokalen Text erfassen. Der Wortlaut der Ausgangsvorlage wird nicht ersetzt.</span></li>
+      <li><strong>Begründen</strong><span>Den Anlass der Ergänzung nachvollziehbar festhalten.</span></li>
+      <li><strong>Speichern</strong><span>Erst die Serverantwort bestätigt den gespeicherten Stand der Ergänzung. Dies ist keine Veröffentlichung.</span></li>
+    </ol>
+    <p class="bm-task-hint">Bei einem Versionskonflikt bleibt Ihre Eingabe im Formular; sie wird nicht automatisch in die neue Fassung übernommen.</p>
+  </aside>
+</div>
+{% endblock %}
