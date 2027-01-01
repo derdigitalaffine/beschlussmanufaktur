@@ -39,6 +39,13 @@
 .meeting-detail .meeting-checkbox input { width:auto; }
 .meeting-detail .meeting-invitation form { margin-top:1rem; }
 .meeting-detail .meeting-invitation .ui-inline-links { margin-top:1rem; }
+.meeting-detail .meeting-invitation .ui-inline-links a {
+ display:inline-flex; align-items:center; min-block-size:44px; min-inline-size:44px;
+ max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; padding-block:.35rem;
+}
+.meeting-detail .meeting-invitation .ui-inline-links a:focus-visible {
+ outline:3px solid var(--bm-reading-ink); outline-offset:3px;
+}
 .meeting-detail .meeting-invitation .meeting-amendment-header > div { min-width:0; }
 .meeting-detail .meeting-invitation .ui-button { max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; text-align:left; }
 .meeting-detail #zustand,.meeting-detail #nachtraege,.meeting-detail #einladungen { margin:2rem 0; }

@@ -146,9 +146,15 @@ def detail(request,meeting_id):
     if not meeting_access(context,'read',obj):raise PermissionDenied
     data=meeting_snapshot(obj,context)
     groups=grouped_agenda(data['items'])
+    # Only the revision and creation date of the immutable global
+    # invitation are displayed here. Keep the personal snapshot intact
+    # for the existing letter-availability condition in the template.
     deliveries = personal_invitation_deliveries(context, request.user).filter(
         invitation__meeting=obj,
-    ).select_related('invitation').order_by('-invitation__revision')
+    ).select_related('invitation').only(
+        'id', 'invitation_id', 'snapshot', 'delivered_at', 'seen_at', 'error',
+        'invitation__revision', 'invitation__created_at',
+    ).order_by('-invitation__revision')
     from .member_views import remember
     remember(context,'meeting',obj.pk)
     obj.ui_status,obj.ui_tone=MEETING_LIST_STATES.get(obj.state,('Weiterer Sitzungsstand','neutral'))
