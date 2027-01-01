@@ -78,14 +78,14 @@ async function option(select,id,label){
         await Promise.all([page.waitForURL(base+data.add),activate(add,touch)]);
         await reflow(page,width,enlarged);
         const form=page.locator('.meeting-task form.card');
-        const parent=form.getByLabel('Unterpunkt zu',{exact:true});
-        const template=form.getByLabel('Bereitgestellte Vorlage',{exact:true});
-        const position=form.getByLabel('Reihenfolge innerhalb des Sitzungsteils',{exact:true});
-        const title=form.getByLabel('Interner / öffentlicher Betreff',{exact:true});
-        const publicTitle=form.getByLabel('Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP',{exact:true});
-        const publicCheck=form.getByLabel('Öffentlicher Teil',{exact:true});
-        const body=form.getByLabel('Weitere Sitzungsunterlage (Markdown)',{exact:true});
-        const minutes=form.getByLabel('Geplante Minuten',{exact:true});
+        const parent=form.getByLabel(/^Unterpunkt zu:?$/);
+        const template=form.getByLabel(/^Bereitgestellte Vorlage:?$/);
+        const position=form.getByLabel(/^Reihenfolge innerhalb des Sitzungsteils:?$/);
+        const title=form.getByLabel(/^Interner \/ öffentlicher Betreff:?$/);
+        const publicTitle=form.getByLabel(/^Unverfänglicher Bekanntmachungstitel bei nichtöffentlichem TOP:?$/);
+        const publicCheck=form.getByLabel(/^Öffentlicher Teil:?$/);
+        const body=form.getByLabel(/^Weitere Sitzungsunterlage \(Markdown\):?$/);
+        const minutes=form.getByLabel(/^Geplante Minuten:?$/);
         const submit=form.getByRole('button',{name:'TOP speichern',exact:true});
         for(const [locator,label] of [[parent,'Parent select'],[template,'Template select'],[title,'Title'],[position,'Position'],[submit,'Save']]){
           await size(locator,label);
