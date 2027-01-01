@@ -335,13 +335,22 @@ read_value() {
   python3 - "$ENV_FILE" "$1" <<'PY'
 import sys
 from pathlib import Path
-for raw in Path(sys.argv[1]).read_text().splitlines():
-    if raw.startswith(sys.argv[2]+"="):
-        value=raw.split("=",1)[1]
-        if len(value)>=2 and value[0]==value[-1]=="'":
-            value=value[1:-1].replace("\\'","'")
-        print(value)
-        break
+# Match the existing private-env check's ordinary scalar normalization.
+# This is not a Compose interpolation or complete dotenv parser.
+for raw in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    line=raw.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    key,value=line.split("=",1)
+    if key.strip()!=sys.argv[2]:
+        continue
+    value=value.strip()
+    if value.startswith("'") and value.endswith("'"):
+        value=value[1:-1].replace("\\'","'")
+    elif value.startswith('"') and value.endswith('"'):
+        value=value[1:-1]
+    print(value)
+    break
 PY
 }
 compose() {
