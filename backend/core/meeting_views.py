@@ -60,7 +60,15 @@ class AgendaForm(forms.ModelForm):
         super().__init__(*args,**kwargs);self.instance.meeting=meeting;self.instance.proposed_by=context.user
         self.fields['parent'].queryset=AgendaItem.objects.filter(meeting=meeting,removed=False).exclude(pk=self.instance.pk)
         ids=[t.pk for t in Template.objects.filter(state='ready').select_related('kind','organization','unit') if template_access(context,'read',t)]
-        self.fields['template'].queryset=Template.objects.filter(pk__in=ids)
+        self.fields['template'].queryset=Template.objects.filter(pk__in=ids).select_related('kind','organization')
+        def template_label(template):
+            identity = template.number or 'Ohne Vorlagennummer'
+            parts = [template.subject, template.organization.name, template.kind.name,
+                     identity, f'Fassung {template.version}', template.get_classification_display()]
+            if template.reference:
+                parts.append(f'AZ {template.reference}')
+            return ' · '.join(parts)
+        self.fields['template'].label_from_instance=template_label
 
 MEETING_LIST_STATES = {
     'preparation': ('In Vorbereitung', 'attention'),
@@ -233,7 +241,16 @@ def agenda(request,meeting_id,item_id=None):
         initial['position'] = (obj.items.aggregate(last=Max('position'))['last'] or 0) + 1
     form = AgendaForm(request.POST if request.method == 'POST' else None,
                       meeting=obj, context=context, instance=item, initial=initial)
-    form.fields['parent'].label_from_instance = lambda top: f"{top.position} · {top.title}"
+    # Include the edited item itself in numbering, even though it cannot
+    # appear as its own parent choice. Match the current visible agenda order.
+    labels = agenda_numbers(obj.items.filter(removed=False).values('id', 'public', 'position'))
+    def parent_label(top):
+        part = 'Öffentlicher Teil' if top.public else 'Nichtöffentlicher Teil'
+        label = labels.get(str(top.pk), {}).get('display_label')
+        prefix = label or f'Reihenfolge {top.position}'
+        return f'{prefix} · {part} · {top.title}'
+    form.fields['parent'].label_from_instance = parent_label
+    form.fields['parent'].help_text = 'TOP-Nummern entsprechen dem aktuellen Entwurf im jeweiligen Sitzungsteil.'
     form.fields['position'].help_text = 'Kleinere Werte stehen weiter oben. Die TOP-Nummer ergibt sich aus der Reihenfolge im jeweiligen Sitzungsteil.'
     form.fields['public_title'].help_text = 'Bei nichtöffentlichen Punkten erforderlich. Keine vertraulichen Angaben eintragen.'
     if not item_id:
