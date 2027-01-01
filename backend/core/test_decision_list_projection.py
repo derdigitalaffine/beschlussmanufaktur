@@ -41,8 +41,6 @@ class DecisionListProjectionTests(MeetingFixture, TestCase):
             response = self.client.get(reverse("decisions"), params or {})
         self.assertEqual(response.status_code, 200)
         queries = [q["sql"] for q in capture.captured_queries if q["sql"].lstrip().upper().startswith("SELECT")]
-        candidates = [s for s in queries if re.search(r'\bFROM\s+"core_decision"\b', s)]
-        # The closing quote is not a word character; match the table explicitly.
         candidates = [s for s in queries if 'FROM "core_decision"' in s]
         self.assertEqual(len(candidates), 1)
         projection = candidates[0].split(' FROM ', 1)[0]
