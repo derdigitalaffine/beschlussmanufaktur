@@ -48,7 +48,7 @@ class DecisionWorklistUITests(SimpleTestCase):
             patch("core.decision_views.access", side_effect=lambda ctx, item: allowed is None or item in allowed),
             patch("core.decision_views.Decision.objects.select_related") as queryset,
         ):
-            queryset.return_value.filter.return_value = decisions
+            queryset.return_value.only.return_value.filter.return_value = decisions
             return index(request)
 
     def test_overdue_focus_excludes_nonpermitted_decisions_from_counts(self):

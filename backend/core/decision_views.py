@@ -85,9 +85,22 @@ def index(request):
     if not context:raise PermissionDenied
     query, state, focus = _list_filters(request.GET)
     # Erst Rechte und Arbeitskontext, danach Filter, Kennzahlen und Sortierung.
-    accessible=[d for d in Decision.objects.select_related('vote__meeting','vote__item','responsible').filter(
-        vote__meeting__organization=context.organization
-    ) if access(context,d)]
+    # Keep the complete decision wording for search. The other large document,
+    # vote and account fields are not read by this worklist. Include every
+    # relation/field used by the existing access predicates, including the
+    # committee's identity for mandate checks and the protected snapshot.
+    candidates=Decision.objects.select_related(
+        'vote__meeting__committee','vote__item','responsible',
+    ).only(
+        'id','vote','wording','responsible','due_on','status','version',
+        'vote__id','vote__meeting','vote__item','vote__item__id','vote__item__title',
+        'vote__meeting__id','vote__meeting__organization','vote__meeting__committee',
+        'vote__meeting__chair','vote__meeting__scribe','vote__meeting__state',
+        'vote__meeting__permission_snapshot','vote__meeting__title','vote__meeting__starts_at',
+        'vote__meeting__committee__id',
+        'responsible__id','responsible__first_name','responsible__last_name','responsible__email',
+    ).filter(vote__meeting__organization=context.organization)
+    accessible=[d for d in candidates if access(context,d)]
     today=timezone.localdate()
     counts={key:0 for key in DECISION_LIST_STATES}
     for obj in accessible:
