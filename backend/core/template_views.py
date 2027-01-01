@@ -91,6 +91,12 @@ def index(request):
         'notifications':Notification.objects.filter(user=request.user,read_at__isnull=True).order_by('-created_at')[:20],
     })
 
+def _creation_kind_state(kind):
+    # All configuration used by a newly created template must be reviewed
+    # consistently with the bound input, not silently replaced at save time.
+    return (kind.name, kind.fields, kind.workflow, kind.initial_markdown, kind.four_eyes)
+
+
 @login_required
 @require_http_methods(['GET','POST'])
 def edit(request,template_id=None):
@@ -106,8 +112,12 @@ def edit(request,template_id=None):
     if not kind:
         default=selection.removeprefix('default:') if selection else DEFAULT_KINDS[0]
         if default not in DEFAULT_KINDS:raise Http404
-        kind=TemplateKind(organization=context.organization,name=default,initial_markdown=DEFAULT_TEXT)
-        selection='default:'+default
+        kind = kinds.filter(name=default).first()
+        if kind:
+            selection = str(kind.pk)
+        else:
+            kind = TemplateKind(organization=context.organization, name=default, initial_markdown=DEFAULT_TEXT)
+            selection = 'default:' + default
     initial={name:getattr(obj,name) for name in ['subject','reference','classification','markdown','public_markdown','unit','fields']} if obj else {'markdown':kind.initial_markdown,'classification':'internal'}
     initial['expected_version']=obj.version if obj else 1
     form=TemplateForm(request.POST if request.method=='POST' else None,organization=context.organization,kind=kind,initial=initial)
@@ -117,7 +127,24 @@ def edit(request,template_id=None):
                 if obj:obj=lock_template(context,obj.pk,'edit',form.cleaned_data['expected_version'])
                 else:
                     if not available_contexts(request.user).filter(pk=context.pk).exists():raise PermissionDenied
-                    if kind._state.adding:kind,_=TemplateKind.objects.get_or_create(organization=context.organization,name=kind.name,defaults={'initial_markdown':kind.initial_markdown})
+                    if kind._state.adding:
+                        current_kind, created = TemplateKind.objects.get_or_create(
+                            organization=context.organization, name=kind.name,
+                            defaults={'initial_markdown': kind.initial_markdown},
+                        )
+                        changed = not created
+                    else:
+                        current_kind = kinds.select_for_update().filter(pk=kind.pk).first()
+                        if current_kind is None:
+                            raise ValidationError('Vorlagenart ist nicht mehr verfügbar. Bitte wählen Sie eine andere Art.')
+                        changed = _creation_kind_state(current_kind) != _creation_kind_state(kind)
+                    if changed:
+                        kind = current_kind
+                        selection = str(kind.pk)
+                        form = TemplateForm(request.POST, organization=context.organization, kind=kind, initial=initial)
+                        form.is_valid()
+                        raise ValidationError('Die Vorlagenart wurde zwischenzeitlich geändert. Bitte prüfen Sie die aktuellen Fachangaben und speichern Sie erneut.')
+                    kind = current_kind
                     obj=Template(organization=context.organization,kind=kind,author=request.user)
                 for name in ['subject','reference','classification','markdown','public_markdown','unit']:setattr(obj,name,form.cleaned_data[name])
                 obj.fields=form.field_values();obj.full_clean()
@@ -125,7 +152,10 @@ def edit(request,template_id=None):
                 else:obj.save();archive(obj,request.user,form.cleaned_data['reason'])
         except ValidationError as e:form.add_error(None,ValidationError(e.messages))
         else:return redirect('template_detail',template_id=obj.pk)
-    return render(request,'template_edit.html',{'context':context,'form':form,'obj':obj,'kind':kind,'selection':selection,'kinds':kinds,'default_kinds':DEFAULT_KINDS})
+    kind_options = list(kinds) if not obj else kinds
+    configured_names = {item.name for item in kind_options} if not obj else set()
+    default_options = [name for name in DEFAULT_KINDS if name not in configured_names]
+    return render(request,'template_edit.html',{'context':context,'form':form,'obj':obj,'kind':kind,'selection':selection,'kinds':kind_options,'default_kinds':default_options})
 
 @login_required
 @require_http_methods(['GET'])
