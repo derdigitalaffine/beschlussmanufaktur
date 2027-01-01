@@ -15,12 +15,20 @@ from .user_views import admin_context
 
 FIELDS=['id','organization_id','title','introduction','color','domains','organizations','frame_origins','version']
 
-def validate(obj):
-    if not re.fullmatch(r'#[0-9a-fA-F]{6}',obj.color):raise ValidationError('Farbe als #RRGGBB angeben.')
-    # White foreground must remain readable on the chosen primary color.
-    rgb=[int(obj.color[i:i+2],16)/255 for i in (1,3,5)]
+def contrast_against_white(color):
+    """Existing portal color validation ratio, also used for the admin explanation."""
+    if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+        return None
+    rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
     luminance=sum((v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4)*w for v,w in zip(rgb,[.2126,.7152,.0722]))
-    if 1.05/(luminance+.05)<4.5:raise ValidationError('Farbe benötigt mindestens 4,5:1 Kontrast zu Weiß.')
+    return 1.05/(luminance+.05)
+
+
+def validate(obj):
+    contrast = contrast_against_white(obj.color)
+    if contrast is None:raise ValidationError('Farbe als #RRGGBB angeben.')
+    # White foreground must remain readable on the chosen primary color.
+    if contrast<4.5:raise ValidationError('Farbe benötigt mindestens 4,5:1 Kontrast zu Weiß.')
     for collection in (obj.domains,obj.organizations,obj.frame_origins):
         if not isinstance(collection,list) or len(collection)>40 or len(set(collection))!=len(collection):raise ValidationError('Ungültige oder doppelte Portalzuordnung.')
     for domain in obj.domains:
@@ -56,6 +64,10 @@ class PortalForm(forms.ModelForm):
     def __init__(self,*args,context,**kwargs):
         super().__init__(*args,**kwargs)
         self.fields['scope'].queryset=Organization.objects.filter(pk__in=available_contexts(context.user).filter(role='organization_admin').values('organization_id'))
+        self.fields['color'].help_text = 'Sechsstelliger Farbwert, z. B. #245846. Für weiße Schrift ist mindestens 4,5:1 Kontrast erforderlich.'
+        self.fields['domains_text'].help_text = 'Nur jeweiliger Domainname, ohne Protokoll und Pfad. Die Zuordnung richtet DNS und TLS nicht ein.'
+        self.fields['frames_text'].help_text = 'Nur vollständige erlaubte HTTPS-Origins ohne Port oder Pfad. Keine Veröffentlichung durch die Einbettungsfreigabe.'
+        self.fields['scope'].help_text = 'Nur Körperschaften mit Verwaltungsberechtigung wählen. Die Auswahl ersetzt keine fachliche Veröffentlichungsfreigabe.'
         if not self.is_bound:self.initial.update(domains_text='\n'.join(self.instance.domains),frames_text='\n'.join(self.instance.frame_origins),scope=self.instance.organizations,expected_version=self.instance.version)
     def clean(self):
         cleaned=super().clean()
@@ -69,6 +81,7 @@ class PortalForm(forms.ModelForm):
 def configure(request):
     context=admin_context(request)
     obj=PortalConfiguration.objects.filter(organization_id=context.organization_id).first() or PortalConfiguration(organization_id=context.organization_id,organizations=[str(context.organization_id)])
+    has_saved_configuration = not obj._state.adding
     form=PortalForm(request.POST or None,instance=obj,context=context)
     if request.method=='POST' and form.is_valid():
         try:
@@ -82,7 +95,16 @@ def configure(request):
                 AuditEvent.objects.create(actor=request.user,action='portal.configured',object_id=str(obj.pk),metadata={'version':obj.version})
         except ValidationError as error:form.add_error(None,error)
         else:messages.success(request,'Portalkonfiguration gespeichert. Bereitstellung erfolgt mit dem nächsten öffentlichen Abgleich. Domainrouting/TLS muss zusätzlich eingerichtet werden.');return redirect('portal_configure')
-    return render(request,'admin_form.html',{'form':form,'context':context,'title':'Bürgerportal und Erscheinungsbild','description':'Eigene Domains verwenden zentrale freigegebene Daten. Ohne Domainzuordnung bleibt das gemeinsame Portal bestehen.','button':'Speichern'})
+    ratio = contrast_against_white(form['color'].value())
+    color_context = ('Übermittelter, nicht gespeicherter Farbwert' if form.is_bound else
+                     'Gespeicherte Hauptfarbe' if has_saved_configuration else 'Vorgabewert für neue Konfiguration')
+    return render(request,'admin_form.html',{
+        'portal_guidance':True,
+        'form':form, 'context':context, 'title':'Bürgerportal und Erscheinungsbild',
+        'description':'Eigene Domains verwenden zentrale freigegebene Daten. Ohne Domainzuordnung bleibt das gemeinsame Portal bestehen.',
+        'button':'Speichern', 'color_ratio':ratio,
+        'color_passes':ratio is not None and ratio >= 4.5, 'color_context':color_context,
+    })
 
 @require_GET
 def stylesheet(request):

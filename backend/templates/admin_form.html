@@ -31,6 +31,7 @@
       </div>
     </form>
   </section>
+  {% if portal_guidance %}{% include 'partials/portal_configuration_guidance.html' %}{% else %}
   <aside class="card bm-task-aside" aria-labelledby="admin-guide-heading">
     <span class="eyebrow">Arbeitsablauf</span>
     <h2 id="admin-guide-heading">Daten sorgfältig prüfen</h2>
@@ -41,5 +42,6 @@
     </ol>
     <p class="bm-task-hint">Es werden keine zusätzlichen Berechtigungen durch diese Ansicht vergeben.</p>
   </aside>
+  {% endif %}
 </div>
 {% endblock %}
