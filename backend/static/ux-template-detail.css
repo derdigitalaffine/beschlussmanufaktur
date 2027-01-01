@@ -63,6 +63,7 @@
 .template-detail .template-attachment-edit summary { display:list-item; width:fit-content; max-width:100%; min-height:44px; padding:.65rem .15rem; overflow-wrap:anywhere; }
 .template-detail .template-attachment-edit form { grid-template-columns:minmax(0,1fr); min-width:0; padding-inline:0; padding-bottom:0; }
 .template-detail .template-attachment-edit form p { margin:0; }
+.template-detail .template-attachment-edit form button { min-block-size:46px; min-inline-size:44px; }
 .template-detail .template-attachment-edit form :where(label,p,button) { min-width:0; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
 
 /* Existing detail sections: stable visible context, no new action contracts. */
