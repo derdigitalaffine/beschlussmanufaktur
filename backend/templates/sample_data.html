@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Beispieldaten · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-sample-data.css' %}">{% endblock %}
 {% block content %}
 <a class="ui-back bm-work-back" href="{% url 'home' %}">← Zum Arbeitsplatz</a>
 <section class="page-heading">
@@ -9,6 +9,7 @@
   <p>Ein nachvollziehbares Datenpaket aus separater Testkörperschaft, Rat, Raum und Legislaturperiode. Keine künstlichen Benutzer und keine Standardpasswörter.</p>
 </section>
 {% if error %}<div role="alert" class="bm-task-error">{{ error }}</div>{% endif %}
+{% if preview_error %}<p role="status" class="bm-task-error">{{ preview_error }}</p>{% endif %}
 <section class="bm-task-section" aria-labelledby="sample-title">
   <div class="bm-task-section-title">
     <div><span class="eyebrow">Verwaltete Testpakete</span><h2 id="sample-title">Vorhandene Beispieldaten</h2></div>
@@ -16,17 +17,36 @@
   {% for b in bundles %}
   <article class="card bm-sample-card">
     <div class="bm-sample-details">
-      <span class="bm-task-status bm-status-muted">Testdaten</span>
+      <span class="bm-task-status {% if b.organization.is_test_data %}bm-status-muted{% else %}bm-status-attention{% endif %}">{% if b.organization.is_test_data %}Testdaten{% else %}Testdatenmarkierung fehlt{% endif %}</span>
       <h3>{{ b.organization.name }}</h3>
-      <p>Eine Testkörperschaft, {{ b.record_ids|length }} Stammdatensätze und Ihre ausdrückliche Verwaltungsrolle.</p>
+      <p>Hinterlegtes Paket: eine Körperschaft, {{ b.record_ids|length }} ursprünglich erfasste Stammdatensätze und eine Verwaltungsrolle für die erzeugende Person.</p>
       <p class="bm-task-hint">Bei neuen Fachreferenzen ist das Löschen gesperrt.</p>
     </div>
-    <form method="post" class="bm-access-revoke">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="remove">
-      <input type="hidden" name="bundle" value="{{ b.pk }}">
-      <button type="submit" class="bm-danger-button">Markierte Beispieldaten vollständig löschen</button>
-    </form>
+    <div>
+      <a class="bm-task-secondary" href="{% url 'sample_data' %}?check={{ b.pk }}#sample-preview-{{ b.pk }}">Entfernungsvoraussetzungen prüfen</a>
+      {% if preview.bundle_id == b.pk %}
+      <div id="sample-preview-{{ b.pk }}" tabindex="-1" role="status">
+        {% if preview.ok %}
+        <p><strong>Vorprüfung: keine Sperre festgestellt.</strong></p>
+        {% else %}
+        <p class="bm-task-error"><strong>Vorprüfung: Entfernung gesperrt.</strong> {{ preview.message }}</p>
+        {% endif %}
+        <p class="bm-task-hint">Nur eine lesende Momentaufnahme. Beim tatsächlichen Löschen werden alle Voraussetzungen erneut serverseitig geprüft.</p>
+      </div>
+      {% endif %}
+      {% if preview.bundle_id != b.pk or preview.ok %}
+      <details>
+        <summary>Testpaket entfernen</summary>
+        <p>Die hinterlegte Testkörperschaft, ihre ursprünglich angelegten Stammdatensätze und die zugehörige Verwaltungsrolle werden bei erfolgreicher Prüfung entfernt. Die Aktion ist nicht rückgängig zu machen.</p>
+        <form method="post" class="bm-access-revoke">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="remove">
+          <input type="hidden" name="bundle" value="{{ b.pk }}">
+          <button type="submit" class="bm-danger-button">Markierte Beispieldaten vollständig löschen</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
   </article>
   {% empty %}
   <div class="bm-task-grid">

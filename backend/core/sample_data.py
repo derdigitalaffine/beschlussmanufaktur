@@ -56,4 +56,23 @@ def workspace(request):
         except ValidationError as exc:error=' '.join(exc.messages)
         else:return redirect('sample_data')
     bundles=SampleBundle.objects.filter(parent=context.organization).select_related('organization')
-    return render(request,'sample_data.html',{'context':context,'bundles':bundles,'error':error})
+    # Optional review of the existing removal prerequisites. The selection
+    # comes only from the already authorized bundle list; no changes or locks
+    # are performed, and remove() must still recheck everything at execution.
+    preview = None
+    preview_error = ''
+    requested = request.GET.get('check') if request.method == 'GET' else None
+    if requested is not None:
+        selected = next((bundle for bundle in bundles if str(bundle.pk) == requested), None)
+        if selected is None:
+            preview_error = 'Für diese Auswahl ist kein Testpaket vorhanden.'
+        else:
+            preview = {'bundle_id': selected.pk, 'ok': True, 'message': ''}
+            try:
+                check(selected)
+            except ValidationError as exc:
+                preview.update(ok=False, message=' '.join(exc.messages))
+    return render(request,'sample_data.html',{
+        'context':context, 'bundles':bundles, 'error':error,
+        'preview':preview, 'preview_error':preview_error,
+    })
