@@ -54,7 +54,8 @@
   <ul class="template-attachment-list" role="list">
     {% for a in attachments %}
     <li>
-      <a class="ui-button template-attachment-download" href="{% url 'attachment_download' a.pk %}">
+      <h3 class="template-attachment-position">Anlage {{ forloop.counter }}</h3>
+      <a class="ui-button template-attachment-download" href="{% url 'attachment_download' a.pk %}" aria-label="Herunterladen: {{ a.name }} · Anlage {{ forloop.counter }}">
         {% include "partials/reading_icon.html" with icon="documents" only %}
         <span>Herunterladen: {{ a.name }}</span>
       </a>
@@ -65,15 +66,15 @@
       </div>
       {% if can_edit %}
       <details class="template-attachment-edit">
-        <summary>Anlage bearbeiten<span class="visually-hidden">: {{ a.name }}</span></summary>
+        <summary>Anlage bearbeiten<span class="visually-hidden">: {{ a.name }} · Anlage {{ forloop.counter }}</span></summary>
         <form method="post" action="{% url 'attachment_change' a.pk %}">
           {% csrf_token %}
           <input type="hidden" name="expected_version" value="{{ obj.version }}">
           <label><input type="checkbox" name="checked" {% if a.checked %}checked{% endif %}> Inhalt geprüft</label>
           <label><input type="checkbox" name="public" {% if a.public %}checked{% endif %}> Für Veröffentlichung vorgesehen</label>
           <p class="ui-small">Diese Auswahl veröffentlicht die Anlage nicht.</p>
-          <button name="action" value="status">Status speichern</button>
-          <button name="action" value="remove">Aus neuer Fassung entfernen</button>
+          <button name="action" value="status" aria-label="Status speichern: {{ a.name }} · Anlage {{ forloop.counter }}">Status speichern</button>
+          <button name="action" value="remove" aria-label="Aus neuer Fassung entfernen: {{ a.name }} · Anlage {{ forloop.counter }}">Aus neuer Fassung entfernen</button>
         </form>
       </details>
       {% endif %}
@@ -146,7 +147,34 @@
   {% endif %}
 </section>
 <section class="card template-section" id="ausgaben" tabindex="-1"><h2>Ausgaben und Veröffentlichung</h2><p><a href="{% url 'template_export' obj.pk 'pdf' %}">PDF herunterladen</a> · <a href="{% url 'template_export' obj.pk 'docx' %}">DOCX herunterladen</a></p>{% if can_publish %}<p>Öffentlich wird ausschließlich die gesonderte öffentliche Textfassung dieses geprüften Stands übertragen. Prüfen Sie auch den Betreff auf vertrauliche Angaben.</p><form method="post" action="{% url 'template_action' obj.pk %}">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ obj.version }}"><button name="action" value="publish">Öffentliche Fassung ausdrücklich freigeben</button><button name="action" value="withdraw">Öffentliche Freigabe zurücknehmen</button></form>{% endif %}</section>
-<section class="card template-section" id="beratungsfolge" tabindex="-1"><h2>Beratungsfolge</h2>{% for c in consultations %}<p>{{ c.position }} · {{ c.committee }} · {% if c.deciding %}Entscheidung{% else %}Vorberatung{% endif %} · {{ c.amendment|linebreaksbr }}{% if c.may_amend %} · <a href="{% url 'consultation_amendment' c.pk %}">Lokale Ergänzung</a>{% endif %}</p>{% endfor %}{% if can_edit %}<form method="post" action="{% url 'template_consultation' obj.pk %}">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ obj.version }}"><label>Gremium <select name="committee">{% for c in committees %}<option value="{{ c.pk }}">{{ c.organization }} · {{ c.name }}</option>{% endfor %}</select></label><label>Reihenfolge <input name="position" type="number" min="1" value="1"></label><label><input type="checkbox" name="deciding">Entscheidendes Gremium</label><label><input type="checkbox" name="public" checked>Öffentliche Beratung</label><label><input type="checkbox" name="may_amend">Lokale Ergänzungen ausdrücklich erlauben</label><button>Beratung hinzufügen</button></form>{% endif %}</section>
+<section class="card template-section" id="beratungsfolge" tabindex="-1" aria-labelledby="template-consultations-title">
+  <h2 id="template-consultations-title">Beratungsfolge</h2>
+  {% if consultations %}
+    <ul class="template-consultation-list" role="list">
+      {% for c in consultations %}
+        <li>
+          <span class="ui-small">Eintrag {{ forloop.counter }}</span>
+          <h3>Position {{ c.position }} · {{ c.committee }}</h3>
+          <div class="template-consultation-facts">
+            <span class="ui-tag" data-tone="neutral">{% if c.deciding %}Entscheidung{% else %}Vorberatung{% endif %}</span>
+            <span class="ui-tag" data-tone="neutral">{% if c.public %}Öffentliche Beratung vorgesehen{% else %}Nichtöffentliche Beratung vorgesehen{% endif %}</span>
+          </div>
+          <div class="template-consultation-amendment">
+            <h4>Lokale Ergänzung</h4>
+            {% if c.amendment %}<p>{{ c.amendment|linebreaksbr }}</p>{% else %}<p class="ui-small">Keine lokale Ergänzung vermerkt.</p>{% endif %}
+            {% if c.may_amend %}
+              <a class="ui-button template-consultation-link" href="{% url 'consultation_amendment' c.pk %}" aria-label="Lokale Ergänzung: {{ c.committee }} · Position {{ c.position }} · Eintrag {{ forloop.counter }}">Lokale Ergänzung</a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Es ist noch keine Beratungsfolge vermerkt.</p>
+  {% endif %}
+  {% if can_edit %}<h3 class="template-consultation-add-title">Beratung hinzufügen</h3>{% endif %}
+  {% if can_edit %}<form method="post" action="{% url 'template_consultation' obj.pk %}">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ obj.version }}"><label>Gremium <select name="committee">{% for c in committees %}<option value="{{ c.pk }}">{{ c.organization }} · {{ c.name }}</option>{% endfor %}</select></label><label>Reihenfolge <input name="position" type="number" min="1" value="1"></label><label><input type="checkbox" name="deciding">Entscheidendes Gremium</label><label><input type="checkbox" name="public" checked>Öffentliche Beratung</label><label><input type="checkbox" name="may_amend">Lokale Ergänzungen ausdrücklich erlauben</label><button>Beratung hinzufügen</button></form>{% endif %}
+</section>
 <section class="card template-section" id="zusammenarbeit" tabindex="-1"><h2>Zusammenarbeit und Aufgaben</h2>{% for note in comments %}<p>{{ note.author.get_full_name|default:note.author.email }} · Version {{ note.version }} · {{ note.created_at }}</p><p>{{ note.text|linebreaksbr }}</p>{% if note.task_assignee %}<p>Aufgabe an {{ note.task_assignee.get_full_name|default:note.task_assignee.email }} · {% if note.completed_at %}Erledigt{% else %}Offen{% endif %}</p><form method="post" action="{% url 'template_task_complete' note.pk %}">{% csrf_token %}<button>Aufgabe als erledigt markieren</button></form>{% endif %}{% endfor %}<form method="post" action="{% url 'template_comment' obj.pk %}">{% csrf_token %}<label>Kommentar / Aufgabe <textarea name="text" maxlength="4000" required></textarea></label><label>Optional Aufgabe zuweisen <select name="assignee"><option value="">Keine Aufgabe</option>{% for m in eligible %}<option value="{{ m.pk }}">{{ m.user.email }} · {{ m.get_role_display }}</option>{% endfor %}</select></label><button>Kommentar speichern</button></form></section>
 {% if can_delegate %}<details {% if user.advanced_mode %}open{% endif %}><summary>Beteiligte und Einzelrechte</summary><section class="card"><form method="post" action="{% url 'template_participant' obj.pk %}">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ obj.version }}"><label>Person und Arbeitskontext <select name="membership">{% for m in eligible %}<option value="{{ m.pk }}">{{ m.user.email }} · {{ m.get_role_display }}</option>{% endfor %}</select></label><label><input type="checkbox" name="rights" value="read">Lesen</label><label><input type="checkbox" name="rights" value="edit">Bearbeiten</label><label><input type="checkbox" name="rights" value="export">Exportieren</label><label><input type="checkbox" name="rights" value="review">Prüfen</label><button>Eigene vergebbare Rechte zuweisen (keine Auswahl = Entzug)</button></form></section></details>{% endif %}
 {% if can_edit %}<details><summary>Frühere Vorlage verknüpfen</summary><section class="card"><form method="post" action="{% url 'template_link' obj.pk %}">{% csrf_token %}<input type="hidden" name="expected_version" value="{{ obj.version }}"><label>Vorlagen-ID <input name="target" required></label><label>Beziehung <input name="description" maxlength="200"></label><button>Verknüpfen</button></form></section></details>{% endif %}</div>

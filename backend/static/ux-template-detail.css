@@ -63,4 +63,22 @@
 .template-detail .template-attachment-edit summary { display:list-item; width:fit-content; max-width:100%; min-height:44px; padding:.65rem .15rem; overflow-wrap:anywhere; }
 .template-detail .template-attachment-edit form { grid-template-columns:minmax(0,1fr); min-width:0; padding-inline:0; padding-bottom:0; }
 .template-detail .template-attachment-edit form p { margin:0; }
+/* The shared workbench's #inhalt button minimum is 42px; keep this specific
+   attachment form's larger local hit target without changing other actions. */
+.bm-private-ui #inhalt #anlagen .template-attachment-edit form button { min-height:46px; min-width:44px; }
 .template-detail .template-attachment-edit form :where(label,p,button) { min-width:0; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+
+/* Existing detail sections: stable visible context, no new action contracts. */
+.template-detail .template-attachment-position { margin:0 0 .45rem; font-size:1rem; }
+.template-detail .template-consultation-list { display:grid; gap:.75rem; padding:0; margin:0; list-style:none; }
+.template-detail .template-consultation-list > li { min-width:0; padding:clamp(10px,2.4vw,16px); border:1px solid var(--ui-border); border-radius:10px; overflow-wrap:anywhere; }
+.template-detail .template-consultation-list h3 { margin:.25rem 0 .6rem; font-size:1.08rem; }
+.template-detail .template-consultation-facts { display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center; }
+.template-detail .template-consultation-facts .ui-tag { max-width:100%; white-space:normal; }
+.template-detail .template-consultation-amendment { margin-top:.85rem; padding-top:.7rem; border-top:1px solid var(--ui-border); }
+.template-detail .template-consultation-amendment h4 { margin:0 0 .4rem; font-size:.95rem; }
+.template-detail .template-consultation-amendment p { margin:.25rem 0 .6rem; overflow-wrap:anywhere; }
+.template-detail .template-consultation-link { display:inline-flex; align-items:center; min-height:44px; min-width:44px; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
+.template-detail .template-consultation-add-title { margin:1.15rem 0 0; font-size:1rem; }
+.template-detail .template-attachment-list :where(a,summary,button):focus-visible,
+.template-detail .template-consultation-list a:focus-visible { outline:3px solid var(--bm-reading-ink); outline-offset:3px; }
