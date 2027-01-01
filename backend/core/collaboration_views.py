@@ -140,7 +140,13 @@ def amendment(request,consultation_id):
                 target.amendment=form.cleaned_data['markdown'];target.version+=1;target.save()
                 AuditEvent.objects.create(actor=request.user,action='consultation.amended',object_id=str(target.pk),metadata={'version':target.version,'text':target.amendment,'reason':form.cleaned_data['reason']})
                 messages.success(request,'Lokale Ergänzung gespeichert. Die Ausgangsvorlage wurde nicht überschrieben.');return redirect('templates')
-    return render(request,'registry_form.html',{'context':context,'form':form,'title':'Gremienbezogene Ergänzung'})
+    # Metadata and the detail return are only available under the existing
+    # template read contract; the local amendment authorization is unchanged.
+    source=obj.template if template_access(context,'read',obj.template) else None
+    return render(request,'consultation_amendment.html',{
+        'context':context,'form':form,'source':source,
+        'committee_name':obj.committee.name if source else '',
+    })
 
 @login_required
 @require_POST
