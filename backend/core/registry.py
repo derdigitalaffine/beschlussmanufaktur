@@ -67,7 +67,32 @@ def index(request):
         except ValidationError as e: form.add_error(None,e)
         else: return redirect('registry')
     records=RegistryRecord.objects.filter(organization=context.organization)
-    return render(request,'registry.html',{'context':context,'records':records,'mandates':Mandate.objects.filter(committee__organization=context.organization).select_related('committee','function','user','person','faction','term'),'relations':context.organization.outgoing_relations.select_related('target'),'form':form,'tree':Organization.objects.filter(pk__in=available_contexts(request.user).values('organization_id')).select_related('primary_parent')})
+    record_query_raw=request.GET.get('record_q','')
+    record_query=record_query_raw[:100].strip()
+    record_kind=request.GET.get('record_kind','')
+    record_archive=request.GET.get('record_archive','')
+    record_filter_errors=[]
+    if len(record_query_raw)>100:
+        record_filter_errors.append('Die Bezeichnungssuche wurde auf 100 Zeichen begrenzt.')
+    if record_kind and record_kind not in RegistryRecord.Kind.values:
+        record_kind=''
+        record_filter_errors.append('Unbekannte Datensatzart: Der Artfilter wurde zurückgesetzt.')
+    if record_archive and record_archive not in ('archived','unarchived'):
+        record_archive=''
+        record_filter_errors.append('Unbekanntes Archivkennzeichen: Der Archivfilter wurde zurückgesetzt.')
+    record_filters_active=bool(record_query or record_kind or record_archive)
+    record_total=records.count() if record_filters_active else None
+    if record_query:
+        records=records.filter(name__icontains=record_query)
+    if record_kind:
+        records=records.filter(kind=record_kind)
+    if record_archive:
+        records=records.filter(archived=record_archive=='archived')
+    return render(request,'registry.html',{'context':context,'records':records,
+        'record_query':record_query,'record_kind':record_kind,'record_archive':record_archive,
+        'record_kinds':RegistryRecord.Kind.choices,'record_filters_active':record_filters_active,
+        'record_filter_errors':record_filter_errors,'record_total':record_total,
+        'mandates':Mandate.objects.filter(committee__organization=context.organization).select_related('committee','function','user','person','faction','term'),'relations':context.organization.outgoing_relations.select_related('target'),'form':form,'tree':Organization.objects.filter(pk__in=available_contexts(request.user).values('organization_id')).select_related('primary_parent')})
 
 @login_required
 @require_http_methods(['GET','POST'])
