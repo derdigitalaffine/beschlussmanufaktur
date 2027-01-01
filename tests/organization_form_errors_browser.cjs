@@ -100,7 +100,11 @@ async function keyboardFocus(page,target){
         await page.waitForURL(base+data.form+'#id_name');
         assert(await name.evaluate(el=>document.activeElement===el),'Native error link focuses field');
         await name.fill(data.name);
-        await Promise.all([page.waitForURL(base+data.home),activate(button,touch)]);
+        const saved=page.waitForResponse(r=>r.request().method()==='POST'&&r.url()===base+data.form);
+        await activate(button,touch);
+        const redirect=await saved;assert.equal(redirect.status(),302);
+        assert.equal(redirect.headers().location,data.home);
+        await page.waitForURL(url=>url.origin===base&&url.pathname===data.home); // HTTP redirect preserves an existing fragment
         await page.getByText('Organisation angelegt. Ihr Verwaltungszugriff wurde ausdrücklich zugewiesen.',{exact:true}).waitFor();
         assert.equal(writes,2);
         await page.reload();assert.equal(writes,2);
