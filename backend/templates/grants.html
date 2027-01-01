@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Einzelrechte · Beschlussmanufaktur{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-admin-workflows.css' %}"><link rel="stylesheet" href="{% static 'ux-grant-worklist.css' %}">{% endblock %}
 {% block content %}
 <section class="page-heading">
   <span class="eyebrow">{{ context.organization }} · {{ context.get_role_display }}</span>
