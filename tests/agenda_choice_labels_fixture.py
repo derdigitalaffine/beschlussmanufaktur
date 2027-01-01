@@ -24,6 +24,7 @@ from core.models import (
     AgendaItem, Meeting, Membership, Organization, RegistryRecord,
     Template, TemplateKind, TemplateParticipant, User,
 )
+from core.templates_service import archive
 
 settings.ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 # HTTP on isolated loopback only; actual session/CSRF middleware stays enabled.
@@ -61,6 +62,8 @@ for number in range(3):
     selected = template("2027/42", 5, "AZ-BETA", state="ready")
     hidden = template("2027/99", 1, "AZ-VERBORGEN", state="ready")
     draft = template("2027/88", 1, "AZ-ENTWURF", state="draft")
+    for item in (visible, selected, hidden, draft):
+        archive(item, clerk, "Fiktiver Archivstand")
     for item in (visible, selected, draft):
         TemplateParticipant.objects.create(template=item, membership=member, actions=["read"])
     client=Client()
