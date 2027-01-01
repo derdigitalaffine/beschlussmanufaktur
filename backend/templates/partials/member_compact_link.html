@@ -1,0 +1,4 @@
+<a href="{{ obj.url }}">
+  <span>{{ obj.title }}</span>
+  <span class="member-compact-context">{% if obj.kind == 'meeting' %}Sitzung · <time datetime="{{ obj.starts_at|date:'c' }}">{{ obj.starts_at|date:"d.m.Y, H:i" }} Uhr</time>{% if obj.subtitle %} · {{ obj.subtitle }}{% endif %}{% if obj.location %} · {{ obj.location }}{% endif %}{% else %}Vorlage / Unterlage{% if obj.subtitle %} · {{ obj.subtitle }}{% endif %}{% if obj.version %} · Fassung {{ obj.version }}{% endif %}{% endif %}</span>
+</a>
