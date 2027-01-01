@@ -72,7 +72,7 @@ async function verifyTransfers(page,fixture){
   for(let i=0;i<fixture.batches.length;i++){
     const row=fixture.batches[i],card=cards.nth(i);
     assert.equal(await card.getByRole('heading',{name:row.channel,exact:true}).count(),1);
-    assert.equal(await card.locator('.bm-task-status').textContent(),row.status);
+    assert.equal((await card.locator('.bm-task-status').textContent()).trim(),row.status);
     const text=await card.textContent();
     assert(text.includes('Angelegt: '+row.created+' Uhr · Erfasste Versuche: '+row.attempts));
     if(row.delivered)assert(text.includes('Bestätigte Übertragung: '+row.delivered+' Uhr'));
