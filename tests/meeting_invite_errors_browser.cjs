@@ -93,7 +93,8 @@ async function keyboardFocus(page,target){
           assert.equal(await errors.locator('a[href="#id_expected_version"]').count(),0);
           assert.equal(await reason.inputValue(),'Fiktive Notiz '+i+'-'+j);
           assert.equal(await version.inputValue(),bad??'');assert.equal(await confirm.isChecked(),false);
-          assert.equal(await form.locator('#id_confirm_error').count(),1);
+          assert.equal(await form.locator('#id_confirm_error').count(),1,'Unique native confirmation error ID');
+          assert((await confirm.getAttribute('aria-describedby')||'').split(/\s+/).includes('id_confirm_error'),'Native aria-describedby references that unique error');
           await preview();
           const fieldLink=errors.locator('a[href="#id_confirm"]');
           await keyboardFocus(page,fieldLink);await page.keyboard.press('Enter');
