@@ -60,7 +60,13 @@ def propose(request,record_id):
 def external_records(request):
     context=active_context(request)
     if not context:raise PermissionDenied
-    records=[r for r in RegistryRecord.objects.filter(organization=context.organization,archived=False) if can_access(context,'read','registry',r)]
+    records=[]
+    for record in RegistryRecord.objects.filter(organization=context.organization,archived=False):
+        if not can_access(context,'read','registry',record):
+            continue
+        # The proposal view retains its own authoritative edit check.
+        record.may_propose=can_access(context,'edit','registry',record)
+        records.append(record)
     return render(request,'external_records.html',{'context':context,'records':records})
 
 @login_required
