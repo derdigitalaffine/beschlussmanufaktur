@@ -51,7 +51,7 @@
           <select id="link-target" name="target" required>
             <option value="">Bitte auswählen</option>
             {% for candidate in candidates %}
-            <option value="{{ candidate.pk }}">{{ candidate.number|default:"Ohne Nummer" }} · {{ candidate.subject }} · Fassung {{ candidate.version }}{% if candidate.reference %} · AZ {{ candidate.reference }}{% endif %}</option>
+            <option value="{{ candidate.pk }}">Treffer {{ forloop.counter }} · {{ candidate.number|default:"Ohne Nummer" }} · {{ candidate.subject }} · Fassung {{ candidate.version }}{% if candidate.reference %} · AZ {{ candidate.reference }}{% endif %}</option>
             {% endfor %}
           </select>
         </div>
