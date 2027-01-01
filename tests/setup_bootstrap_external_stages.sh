@@ -109,3 +109,7 @@ for spec in 'db-start:35:1' 'protected-migrate:31:2' 'public-migrate:32:3' 'app-
   fi
   printf '%s -> %s (%s Stufen)\n' "$BM_SCENARIO" "$rc" "$stage_count"
 done
+
+# Both profiles share the scalar .env reader; exercise their real CLI using
+# an independent read-only stub harness without changing the existing stages.
+bash tests/setup_bootstrap_scalar_reads.sh
