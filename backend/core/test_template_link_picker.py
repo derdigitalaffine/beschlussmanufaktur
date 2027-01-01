@@ -4,6 +4,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import (
     AccessGrant, AuditEvent, Consultation, Membership, Organization, RegistryRecord,
@@ -37,7 +38,7 @@ class TemplateLinkPickerTests(TestCase):
             markdown="Lesbarer fiktiver Text",classification="committee",state="ready")
         committee=RegistryRecord.objects.create(organization=self.org,kind="committee",name="Fiktives Gremium")
         Consultation.objects.create(template=self.cross,committee=committee)
-        AccessGrant.objects.create(organization=self.org,membership=self.a,resource_kind="registry",
+        self.cross_grant=AccessGrant.objects.create(organization=self.org,membership=self.a,resource_kind="registry",
             resource_id=committee.pk,actions=["read"],reason="Fiktive Gremienleseberechtigung")
         AccessGrant.objects.create(organization=self.org,membership=self.r,resource_kind="template",
             resource_id=self.source.pk,actions=["read"],reason="Fiktive Leseberechtigung")
@@ -62,8 +63,8 @@ class TemplateLinkPickerTests(TestCase):
             list(AuditEvent.objects.order_by("pk").values()),
         )
 
-    def post(self,target,version=3,picker=True):
-        data={"target":str(target),"expected_version":str(version),"description":"Fiktive Beziehung",
+    def post(self,target,version=3,picker=True,description="Fiktive Beziehung"):
+        data={"target":str(target),"expected_version":str(version),"description":description,
               "csrfmiddlewaretoken":self.client.cookies[settings.CSRF_COOKIE_NAME].value}
         if picker:data["return_picker"]="1"
         return self.client.post(self.url,data)
@@ -91,6 +92,8 @@ class TemplateLinkPickerTests(TestCase):
             self.assertNotContains(page,hidden.subject)
             self.assertNotContains(page,str(hidden.pk))
         self.assertNotContains(page,"Nicht sichtbare Beziehungsnotiz")
+        self.assertNotContains(page,self.hidden.number)
+        self.assertNotContains(page,self.hidden.reference)
         for query in ("2027/42","AZ-FIKTIV-002","Fiktiver Bezug"):
             result=self.client.get(self.url,{"q":query})
             self.assertContains(result,f'value="{self.new.pk}"')
@@ -116,6 +119,10 @@ class TemplateLinkPickerTests(TestCase):
                 self.assertEqual(response.status_code,403)
                 self.assertNotContains(response,self.hidden.subject,status_code=403)
                 self.assertNotContains(response,"Nicht sichtbare Beziehungsnotiz",status_code=403)
+                self.assertNotContains(response,self.hidden.number,status_code=403)
+                self.assertNotContains(response,self.hidden.reference,status_code=403)
+                if target != self.source.pk:
+                    self.assertNotContains(response,str(target),status_code=403)
                 self.assertEqual(self.snapshot(),initial)
 
         successful=self.post(self.new.pk)
@@ -130,7 +137,7 @@ class TemplateLinkPickerTests(TestCase):
         self.assertEqual({link.target_id for link in page.context["links"]},{self.visible.pk,self.new.pk})
         # The previous exact-ID POST remains valid for an already readable
         # cross-organization template, without offering it as a new search hit.
-        old=self.post(self.cross.pk,version=4,picker=False)
+        old=self.post(self.cross.pk,version=4,picker=False,description="Fiktiver Cross-org-Bezugshinweis")
         self.assertRedirects(old,self.detail,fetch_redirect_response=False)
         self.source.refresh_from_db()
         self.assertEqual(self.source.version,5)
@@ -138,6 +145,7 @@ class TemplateLinkPickerTests(TestCase):
         self.assertTrue(TemplateLink.objects.filter(source=self.source,target=self.cross).exists())
         page=self.client.get(self.url)
         self.assertContains(page,self.cross.subject)
+        self.assertContains(page,"Fiktiver Cross-org-Bezugshinweis")
         self.assertContains(page,f'href="{reverse("template_detail",args=[self.cross.pk])}"')
         self.assertNotIn(self.cross.pk,{candidate.pk for candidate in page.context["candidates"]})
         self.assertNotContains(page,self.hidden.subject)
@@ -145,6 +153,18 @@ class TemplateLinkPickerTests(TestCase):
         self.assertEqual(list(TemplateVersion.objects.filter(template=self.source).order_by("version").values_list("version",flat=True)),[3,4,5])
         self.assertEqual(AuditEvent.objects.filter(action="template.version",object_id=str(self.source.pk)).count(),2)
         self.assertEqual(TemplateLink.objects.filter(source=self.source).count(),4)
+        # Revoking the actual grant removes the whole linked target from the
+        # displayed worklist without deleting the stored relationship.
+        self.cross_grant.revoked_at=timezone.now()
+        self.cross_grant.save(update_fields=["revoked_at"])
+        before_revoked=self.snapshot()
+        revoked=self.client.get(self.url)
+        self.assertNotContains(revoked,self.cross.subject)
+        self.assertNotContains(revoked,str(self.cross.pk))
+        self.assertNotContains(revoked,self.cross.number)
+        self.assertNotContains(revoked,"Fiktiver Cross-org-Bezugshinweis")
+        self.assertTrue(TemplateLink.objects.filter(source=self.source,target=self.cross).exists())
+        self.assertEqual(self.snapshot(),before_revoked)
 
     def test_readonly_and_edit_without_read_cannot_use_new_get_workspace(self):
         self.login(self.readonly,self.r)
