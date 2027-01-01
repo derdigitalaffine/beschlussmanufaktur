@@ -118,16 +118,20 @@ def existing_summary(path,stack):
  except OSError:
     raise ValueError('Statusziel muss eine eigene reguläre Statusdatei sein.') from None
  try:
-    with os.fdopen(fd,'rb') as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):raise ValueError()
-        data=json.loads(stream.read(4097))
-        if (not isinstance(data,dict) or set(data)!= {'ok','created_at','stack'}
-            or type(data['ok']) is not bool or data['stack']!=stack
-            or not isinstance(data['created_at'],str)
-            or datetime.fromisoformat(data['created_at']).utcoffset() is None):
-            raise ValueError()
+    info=os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_size>4096:raise ValueError()
+    raw=os.read(fd,4097)
+    if len(raw)>4096 or len(raw)!=info.st_size:raise ValueError()
+    data=json.loads(raw)
+    if (not isinstance(data,dict) or set(data)!= {'ok','created_at','stack'}
+        or type(data['ok']) is not bool or data['stack']!=stack
+        or not isinstance(data['created_at'],str)
+        or datetime.fromisoformat(data['created_at']).utcoffset() is None):
+        raise ValueError()
  except (OSError,ValueError,TypeError):
     raise ValueError('Vorhandene Datei ist keine gültige Statuszusammenfassung dieses Stacks; anderes Statusziel wählen.') from None
+ finally:
+    os.close(fd)
  return True
 
 def prepare_summary_path(filename,target,keyfile,stack):
