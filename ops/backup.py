@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local operator only. Never mount Docker's socket into the application."""
-import argparse,fcntl,hashlib,json,os,subprocess,sys,tarfile,tempfile
+import argparse,fcntl,hashlib,json,os,stat,subprocess,sys,tarfile,tempfile
 from datetime import datetime,timezone
 UTC=timezone.utc
 from pathlib import Path,PurePosixPath
@@ -27,8 +27,10 @@ def sha(path):
  return value.hexdigest()
 
 def backup(args):
- c=Compose(args.stack);target=Path(args.target).resolve();keyfile=Path(args.key_file).resolve()
+ target=Path(args.target).resolve();keyfile=Path(args.key_file).resolve()
  if target==ROOT or ROOT in target.parents or target==keyfile.parent or target in keyfile.parents:raise ValueError('Separates Sicherungsziel und getrennten Schlüsselpfad wählen.')
+ summary=prepare_summary_path(args.status_file,target,keyfile,args.stack) if args.status_file else None
+ c=Compose(args.stack)
  target.mkdir(parents=True,exist_ok=True);target.chmod(0o700);key=read_key(keyfile)
  lock=open(target/'.backup.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
  running=set(c.run('ps','--status','running','--services').splitlines());apps=c.config['apps']
@@ -99,16 +101,80 @@ def backup(args):
     if not resumed:
         status.update(ok=False,error='Wiederanlauf nicht bestätigt; Wartungsstatus und Dienste lokal prüfen.')
     write_status(target,status)
-    if args.status_file:write_summary(args.status_file,status)
+    if summary is not None:write_summary(summary,status)
     if not resumed:
         raise RuntimeError(status['error']) from failure
     if failure:
         raise failure
     print(str(final))
 
+def existing_summary(path,stack):
+ """Accept only the existing minimal status schema of this same profile."""
+ try:
+    # Do not follow a symlink or block on an accidental special file.
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+ except FileNotFoundError:
+    return False
+ except OSError:
+    raise ValueError('Statusziel muss eine eigene reguläre Statusdatei sein.') from None
+ try:
+    info=os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_size>4096:raise ValueError()
+    raw=os.read(fd,4097)
+    if len(raw)>4096 or len(raw)!=info.st_size:raise ValueError()
+    data=json.loads(raw)
+    if (not isinstance(data,dict) or set(data)!= {'ok','created_at','stack'}
+        or type(data['ok']) is not bool or data['stack']!=stack
+        or not isinstance(data['created_at'],str)
+        or datetime.fromisoformat(data['created_at']).utcoffset() is None):
+        raise ValueError()
+ except (OSError,ValueError,TypeError):
+    raise ValueError('Vorhandene Datei ist keine gültige Statuszusammenfassung dieses Stacks; anderes Statusziel wählen.') from None
+ finally:
+    os.close(fd)
+ return True
+
+def prepare_summary_path(filename,target,keyfile,stack):
+ requested=Path(filename)
+ if requested.name in ('','.','..'):raise ValueError('Eigene Statusdatei außerhalb des Sicherungsziels wählen.')
+ # Resolve the directory, not an existing file link at the destination.
+ path=requested.parent.resolve()/requested.name
+ if (path==target or target in path.parents or path in target.parents
+     or path==keyfile or path in keyfile.parents
+     or (path.exists() and keyfile.exists() and path.samefile(keyfile))):
+    raise ValueError('Statusdatei muss von Sicherungsziel und Schlüssel getrennt sein.')
+ existing_summary(path,stack)
+ try:
+    # Check that a private temporary file is possible before any backup operation.
+    # An existing directory's permissions are deliberately left as-is.
+    path.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+    with tempfile.TemporaryFile(dir=path.parent):pass
+ except OSError:
+    raise ValueError('Statusverzeichnis ist nicht beschreibbar; Sicherung nicht gestartet.') from None
+ return path
+
 def write_summary(filename,status):
- path=Path(filename);path.parent.mkdir(parents=True,exist_ok=True);path.parent.chmod(0o755)
- tmp=path.with_suffix('.new');tmp.write_text(json.dumps({k:status[k] for k in ('ok','created_at','stack')}));tmp.chmod(0o644);tmp.replace(path)
+ path=Path(filename)
+ existing_summary(path,status['stack'])
+ tmp=None
+ try:
+    # A unique private file in the same directory prevents overwriting a
+    # fixed temporary name. Publish only the already existing minimal schema.
+    with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',prefix='.bm-status-',
+                                    dir=path.parent,delete=False) as out:
+        tmp=Path(out.name)
+        json.dump({k:status[k] for k in ('ok','created_at','stack')},out)
+        out.flush()
+        os.fchmod(out.fileno(),0o644)
+        os.fsync(out.fileno())
+    # Recheck the file immediately before publication; a new target is
+    # created without clobbering an entry another process may have added.
+    if existing_summary(path,status['stack']):
+        tmp.replace(path)
+    else:
+        os.link(tmp,path)
+ finally:
+    if tmp is not None:tmp.unlink(missing_ok=True)
 
 def write_status(target,status):
  tmp=target/'last-backup.new';tmp.write_text(json.dumps(status));tmp.chmod(0o600);tmp.replace(target/'last-backup.json')
@@ -210,7 +276,7 @@ def restore(args):
 
 def main():
  parser=argparse.ArgumentParser();sub=parser.add_subparsers(dest='operation',required=True)
- p=sub.add_parser('backup');p.add_argument('--target',required=True);p.add_argument('--status-file')
+ p=sub.add_parser('backup');p.add_argument('--target',required=True);p.add_argument('--status-file',help='Optionale eigene Statuszusammenfassung außerhalb von Sicherungsziel und Schlüssel; nur vorhandene Statusdateien dieses Stacks werden aktualisiert.')
  r=sub.add_parser('restore');r.add_argument('--archive',required=True);r.add_argument('--destination',required=True);r.add_argument('--apply',action='store_true')
  for item in (p,r):item.add_argument('--stack',choices=STACKS,required=True);item.add_argument('--key-file',required=True)
  args=parser.parse_args()
