@@ -17,7 +17,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.wsgi import get_wsgi_application
 from django.test import Client
-from django.urls import path,reverse
+from django.urls import NoReverseMatch,path,reverse
 from django.utils import timezone
 from django.views.static import serve
 from config.urls import urlpatterns
@@ -62,6 +62,19 @@ module.urlpatterns=urlpatterns+[
 ]
 sys.modules[module.__name__]=module
 settings.ROOT_URLCONF=module.__name__
+# Independent existing downstream form is #314, not the detail change #401.
+# Diagnose the known real route failure without pretending #401 repairs it.
+case=cases[2]
+diagnostic=Client(raise_request_exception=False)
+diagnostic.cookies[case["cookieName"]]=case["cookieValue"]
+response=diagnostic.get(case["proposal"])
+proposal_ok=response.status_code==200
+if not proposal_ok:
+    exc=response.exc_info[1] if response.exc_info else None
+    if response.status_code!=500 or not isinstance(exc,NoReverseMatch) or "registry" not in str(exc):
+        raise AssertionError("Unexpected protected proposal GET result") from exc
+    print("Protected proposal downstream #314: existing HTTP 500, NoReverseMatch registry; not accepted as a passing proposal GET.",file=sys.stderr,flush=True)
+cases[2]["proposalOk"]=proposal_ok
 from wsgiref.simple_server import make_server,WSGIRequestHandler
 class QuietHandler(WSGIRequestHandler):
     def log_message(self,format,*args):
