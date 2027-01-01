@@ -67,8 +67,13 @@ MEETING_LIST_STATES = {
     'invited': ('Eingeladen', 'info'),
     'live': ('Sitzung läuft', 'success'),
     'finished': ('Beendet', 'neutral'),
+    'protocol_review': ('Niederschrift in Bearbeitung', 'attention'),
+    'approved': ('Niederschrift genehmigt', 'success'),
     'return_pending': ('Rückgabe ausstehend', 'attention'),
 }
+
+
+MEETING_FOLLOWUP_STATES = frozenset(('finished', 'protocol_review', 'approved'))
 
 
 def _meeting_list_filters(values):
@@ -155,6 +160,9 @@ def detail(request,meeting_id):
     can_plan=settings.SERVER_ROLE=='internal' and meeting_access(context,'plan',obj)
     can_invite=settings.SERVER_ROLE=='internal' and meeting_access(context,'invite',obj)
     can_chair=settings.SERVER_ROLE=='internal' and meeting_access(context,'chair',obj)
+    # The existing minutes workspace requires private read access. Reuse that
+    # same decision for its navigation and the already scoped roster.
+    can_read_minutes = meeting_access(context, 'private', obj)
     amendments=MeetingAmendment.objects.filter(meeting=obj) if meeting_access(context,'plan',obj) or meeting_access(context,'chair',obj) else []
     list_filters = _meeting_list_filters(request.GET) if request.GET.get('from_list') == '1' else {}
     calendar_url = reverse('meetings')
@@ -165,8 +173,9 @@ def detail(request,meeting_id):
         'context':context,'obj':obj,'data':data,'agenda_groups':groups,
         'can_return': meeting_access(context, 'protocol', obj), 'can_plan':can_plan,'can_invite':can_invite,'can_chair':can_chair,
         'amendments':amendments,'deliveries':deliveries,
+        'is_followup': obj.state in MEETING_FOLLOWUP_STATES, 'can_read_minutes': can_read_minutes,
         'participants':obj.roster.select_related('substitutes_for').order_by('name', 'id')
-            if meeting_access(context, 'private', obj) else (),
+            if can_read_minutes else (),
         'memberships':Membership.objects.filter(organization=obj.organization).select_related('user'),
     })
 

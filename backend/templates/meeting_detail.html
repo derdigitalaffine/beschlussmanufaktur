@@ -28,7 +28,7 @@
         <a class="ui-button ui-button--primary" href="{% url 'meeting_amendment' obj.pk %}">Nachtrag beantragen</a>
         {% elif obj.state == 'live' %}
         <a href="{% url 'live_workspace' obj.pk %}" class="ui-button ui-button--primary">Live-Sitzung öffnen</a>
-        {% elif obj.state == 'finished' %}
+        {% elif is_followup and can_read_minutes %}
         <a href="{% url 'minutes' obj.pk %}" class="ui-button ui-button--primary">Niederschrift öffnen</a>
         {% else %}
         <a href="#tagesordnung" class="ui-button ui-button--primary">Tagesordnung ansehen</a>
@@ -114,13 +114,13 @@
       <li {% if obj.state == 'live' %}aria-current="step"{% endif %}>
         <span class="meeting-stage-count">3</span><div><strong>Durchführung</strong><span>Schriftführung &amp; Abstimmung</span></div>
       </li>
-      <li {% if obj.state == 'finished' %}aria-current="step"{% endif %}>
+      <li {% if is_followup %}aria-current="step"{% endif %}>
         <span class="meeting-stage-count">4</span><div><strong>Nachbereitung</strong><span>Niederschrift &amp; Beschlüsse</span></div>
       </li>
     </ol>
     <div class="meeting-quick-actions">
       <a href="{% url 'live_workspace' obj.pk %}">Sitzungsführung</a>
-      <a href="{% url 'minutes' obj.pk %}">Niederschrift</a>
+      {% if can_read_minutes %}<a href="{% url 'minutes' obj.pk %}">Niederschrift</a>{% endif %}
       <a href="{% url 'personal_note' obj.pk %}">Meine persönliche Notiz</a>
       {% if can_return %}<a href="{% url 'session_returns' obj.pk %}">Kontrollierte Rückgabe</a>{% endif %}
       {% if can_invite %}<a href="{% url 'meeting_activate' obj.pk %}">Führenden Sitzungsserver festlegen</a>{% endif %}
