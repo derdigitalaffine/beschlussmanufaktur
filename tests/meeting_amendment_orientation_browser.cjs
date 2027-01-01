@@ -95,9 +95,9 @@ async function field(card,label,value){
           const change=fixture.changes[index];
           const card=cards.filter({has:page.getByText(change.reason,{exact:true})});
           assert.equal(await card.count(),1);
-          const kicker=await card.locator('.ui-kicker').innerText();
+          const kicker=(await card.locator('.ui-kicker').textContent()).trim();
           const ordinal=kicker.match(/^Nachtrag (\d+) · Ausgangsfassung [34]$/)?.[1];
-          assert(ordinal,'Existing displayed position is explicitly labelled');
+          assert(ordinal,'Existing displayed position is explicitly labelled: '+kicker);
           const summary=card.locator('.meeting-amendment-data summary');
           assert.equal(await summary.innerText(),'Erfasste Änderung anzeigen · Nachtrag '+ordinal);
           assert.equal(await card.getByText(change.state,{exact:true}).count(),1);
