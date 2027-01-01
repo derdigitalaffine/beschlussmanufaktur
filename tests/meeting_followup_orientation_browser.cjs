@@ -85,9 +85,10 @@ async function keyboardFocus(page,target){
           await reflow(page,width,enlarged);
           const hero=page.locator('.meeting-hero .ui-hero-actions .ui-button--primary');
           await size(hero,'Primary next step');
-          const minutesLinks=page.locator('a[href="'+meeting.minutes+'"]');
+          const minutesLinks=page.locator('.meeting-detail a[href="'+meeting.minutes+'"]');
           if(data.role==='guest'){
             assert.equal(await minutesLinks.count(),0);
+            assert.equal(await page.locator('a[href="'+meeting.minutes+'"]').count(),0,'No private minutes route in guest shell');
             assert.equal(await hero.getAttribute('href'),'#tagesordnung');
             assert.equal(await hero.textContent(),'Tagesordnung ansehen');
             assert(!(await page.locator('main').textContent()).includes('GEHEIMER TITEL'));
@@ -95,7 +96,7 @@ async function keyboardFocus(page,target){
             await page.waitForURL(url=>url.hash==='#tagesordnung');
             assert.equal(await page.evaluate(()=>document.activeElement.id),'tagesordnung');
           }else{
-            assert.equal(await minutesLinks.count(),2);
+            assert.equal(await minutesLinks.count(),2,'Exactly hero and workflow links inside canonical detail');
             assert.equal(await hero.getAttribute('href'),meeting.minutes);
             await Promise.all([page.waitForURL(url=>url.pathname===meeting.minutes),activate(hero,touch)]);
             await page.getByRole('heading',{name:'Niederschrift',exact:true}).waitFor();
