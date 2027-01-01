@@ -232,6 +232,30 @@ class BackupSummaryTests(unittest.TestCase):
                 self.assertEqual(tree_snapshot(root),before)
         print("Backup summary: six atomic-failure/revalidation controls preserve files and clean staging.")
 
+    def test_legitimate_new_parent_and_resolved_parent_paths(self):
+        for stack in operator.STACKS:
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as temporary:
+                root=Path(temporary)
+                key=make_key(root)
+                path=root/"status"/"nested"/"summary.json"
+                prepared=operator.prepare_summary_path(path,root/"backup",key,stack)
+                operator.write_summary(prepared,minimal(stack))
+                self.assertEqual(json.loads(path.read_text()),minimal(stack))
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode),0o644)
+                actual=root/"existing"
+                actual.mkdir(mode=0o710)
+                mode_before=stat.S_IMODE(actual.stat().st_mode)
+                parent_link=root/"linked_parent"
+                parent_link.symlink_to(actual,target_is_directory=True)
+                linked=operator.prepare_summary_path(parent_link/"summary.json",root/"backup",key,stack)
+                self.assertEqual(linked,actual/"summary.json")
+                operator.write_summary(linked,minimal(stack))
+                self.assertTrue(parent_link.is_symlink())
+                self.assertEqual(stat.S_IMODE(actual.stat().st_mode),mode_before)
+                self.assertEqual(json.loads((actual/"summary.json").read_text()),minimal(stack))
+                self.assertEqual(stat.S_IMODE((actual/"summary.json").stat().st_mode),0o644)
+        print("Backup summary: four legitimate new/resolved-parent status paths preserved.")
+
 
 if __name__=="__main__":
     unittest.main()
