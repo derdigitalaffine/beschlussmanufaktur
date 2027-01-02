@@ -32,7 +32,7 @@ def session(user,context):
     return dict(cookieName=settings.SESSION_COOKIE_NAME,cookieValue=client.cookies[settings.SESSION_COOKIE_NAME].value)
 for i in range(3):
     # Construct with direct actual models, same native permission/snapshot contract.
-    from core.models import Organization,RegistryRecord,AgendaItem
+    from core.models import Organization,RegistryRecord,AgendaItem,Mandate
     org=Organization.objects.create(name=f"Fiktive Gemeinde {i}",kind="municipality")
     clerk=User.objects.create_user(username=f"clerk-{i}",email=f"clerk-{i}@example.invalid")
     staff=User.objects.create_user(username=f"staff-{i}",email=f"staff-{i}@example.invalid")
@@ -45,6 +45,10 @@ for i in range(3):
     m=Membership.objects.create(organization=org,user=viewer,role="member")
     committee=RegistryRecord.objects.create(organization=org,kind="committee",name="Fiktiver Rat")
     now=timezone.now()
+    today=timezone.localdate()
+    term=RegistryRecord.objects.create(organization=org,kind="term",name="Fiktive Periode",starts_on=today-timezone.timedelta(days=365),ends_on=today+timezone.timedelta(days=365))
+    function=RegistryRecord.objects.create(organization=org,kind="function",name="Fiktives Mitglied")
+    Mandate.objects.create(committee=committee,term=term,function=function,user=viewer,starts_on=term.starts_on,ends_on=term.ends_on)
     urls=[]
     for j,(leader,state) in enumerate([("internal","approved"),("internal","return_pending"),("protected","live")]):
         meeting=Meeting.objects.create(organization=org,committee=committee,title=f"Fiktive Sitzung {i}-{j}",
