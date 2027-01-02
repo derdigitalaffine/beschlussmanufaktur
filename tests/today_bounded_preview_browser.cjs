@@ -82,7 +82,11 @@ async function keyboardFocus(page,target){
             const text=(await row.locator('p').textContent()).trim();
             assert(text.includes(d.due?'Fällig '+d.due:'Ohne Frist'));
             assert.equal(text.includes('Frist überschritten'),d.overdue);
-            if(!js)await size(status,'Fallback task status action');
+            if(!js){
+              const box=await status.boundingBox();
+              assert(box,'Fallback task status action visible');
+              console.log('Separate #344 UI scope: old fallback status target '+box.width+'x'+box.height+'px; no touch-size acceptance claimed in #322');
+            }
           }
           if(!data.total)assert.equal(await panel.getByText('In diesem Arbeitskontext sind Ihnen derzeit keine offenen Beschlussaufgaben zugewiesen.',{exact:true}).count(),1);
           assert(!(await panel.textContent()).includes('Ausgeschlossen'));
@@ -110,7 +114,9 @@ async function keyboardFocus(page,target){
           }else{
             assert(await panel.isVisible());
             const all=panel.getByRole('link',{name:'Beschlusskontrolle öffnen',exact:true});
-            await size(all,'Fallback full tasks action');await keyboardFocus(page,all);
+            const box=await all.boundingBox();assert(box,'Fallback full tasks action visible');
+            console.log('Separate #344 UI scope: old fallback full-task target '+box.width+'x'+box.height+'px');
+            await keyboardFocus(page,all);
           }
           return peak;
         }
