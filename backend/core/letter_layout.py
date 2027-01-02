@@ -60,7 +60,14 @@ def render_din_letter(document: LetterDocument):
         return end
 
     # Text at 25 mm; Form B address zone at 20 mm / 45 mm.
-    draw(document.sender, 25, 16, 170, size=17, leading=21, bold=True, ink=_NAVY)
+    # Reserve the address zone beginning at 45 mm. Keep the full
+    # organization's label rather than allowing a tall banner to overlap it.
+    for font_size, leading in ((17, 21), (15, 18), (13, 16), (11, 14), (10, 13)):
+        if draw(document.sender, 25, 16, 170, size=font_size, leading=leading,
+                bold=True, ink=_NAVY, until=40) is not None:
+            break
+    else:
+        raise ValidationError("Die vollständige Absenderbezeichnung passt nicht in den Briefkopf.")
     draw(document.sender, 20, 45, 85, size=8, leading=10, ink=_MUTED, until=52)
     if document.delivery_label:
         draw(document.delivery_label, 20, 53, 85, size=8, leading=10, ink=_MUTED)
