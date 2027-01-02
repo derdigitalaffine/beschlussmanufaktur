@@ -55,8 +55,8 @@ for i in range(3):
     AgendaItem.objects.create(meeting=meeting,title="Fiktiver Beratungsgegenstand",position=1,public=True,proposed_by=clerk)
     first=issue(c,meeting.pk,meeting.version)
     clerk_client=client_for(clerk,c)
-    original=clerk_client.get(reverse("meeting_invitation_download",args=[first.pk,"ics"]))
-    assert original.status_code==200
+    original=clerk_client.get(reverse("meeting_invitation_download",args=[first.pk,"ics"]),HTTP_HOST="127.0.0.1")
+    assert original.status_code==200, original.status_code
     digest=hashlib.sha256(original.content).hexdigest()
     meeting.refresh_from_db()
     change=MeetingAmendment.objects.create(meeting=meeting,base_version=meeting.version,kind="reschedule",
