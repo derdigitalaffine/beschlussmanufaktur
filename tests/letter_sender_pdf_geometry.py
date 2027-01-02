@@ -18,7 +18,7 @@ def verify(data,sender,fmt):
             font[:]=[str(args[0]),float(args[1])]
         if op!=b"Tj":
             return
-        text=str(args[0])
+        text=args[0].decode("cp1252") if isinstance(args[0],bytes) else str(args[0])
         x=float(tm[4])*float(cm[0])+float(tm[5])*float(cm[2])+float(cm[4])
         y=float(tm[4])*float(cm[1])+float(tm[5])*float(cm[3])+float(cm[5])
         runs.append((text,x/mm,(height-y)/mm,font[0],font[1]))
@@ -26,7 +26,7 @@ def verify(data,sender,fmt):
     header=[r for r in runs if 10<=r[2]<45 and r[0].strip()]
     assert header, "Missing PDF sender text runs"
     normalize=lambda s:"".join(s.split())
-    assert normalize("".join(r[0] for r in header))==normalize(sender), "Sender omitted/truncated in header"
+    assert normalize("".join(r[0] for r in header))==normalize(sender), ("Sender omitted/truncated in header", len(sender), [(r[0][:20],len(r[0]),r[1],r[2],r[3],r[4]) for r in header])
     fonts=sorted(set(r[4] for r in header))
     assert len(fonts)==1 and 10<=fonts[0]<=17, fonts
     assert (fonts[0]==17) if sender=="Musterverband" else (fonts[0]<17)
