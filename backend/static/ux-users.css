@@ -55,3 +55,5 @@
  .users-workspace .users-search .ui-button{width:100%}
  .users-workspace .users-pagination .ui-button{flex:1}
 }
+
+.users-workspace #users-title:focus{outline:2px solid currentColor;outline-offset:3px;scroll-margin-block:1.3rem}

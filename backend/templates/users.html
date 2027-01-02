@@ -36,16 +36,16 @@
     <div class="users-main">
       <section aria-labelledby="users-title">
         <div class="ui-section-heading">
-          <div><span class="ui-kicker">Berechtigter Organisationskontext</span><h2 id="users-title">Zugewiesene Rollen</h2></div>
-          <p>{{ page.paginator.count }} Rollenzuordnungen{% if query %} zur Suche{% endif %}</p>
+          <div><span class="ui-kicker">Berechtigter Organisationskontext</span><h2 id="users-title" tabindex="-1">Zugewiesene Rollen</h2></div>
+          <p aria-live="polite">{% if page.paginator.num_pages > 1 %}Rollenzuordnungen {{ page.start_index }}–{{ page.end_index }} von {{ page.paginator.count }}{% else %}{{ page.paginator.count }} Rollenzuordnungen{% endif %}{% if query %} zur Suche{% endif %}</p>
         </div>
-        <form class="users-search" method="get" action="{% url 'users' %}" role="search" aria-label="Rollen dieser Körperschaft suchen">
+        <form class="users-search" method="get" action="{% url 'users' %}#users-title" role="search" aria-label="Rollen dieser Körperschaft suchen">
           <div class="ui-filter-field">
             <label for="users-query">Nach Name oder E-Mail suchen</label>
             <input id="users-query" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Name oder E-Mail-Adresse">
           </div>
           <button class="ui-button" type="submit">Suchen</button>
-          {% if query %}<a class="ui-button ui-button--subtle" href="{% url 'users' %}">Suche löschen</a>{% endif %}
+          {% if query %}<a class="ui-button ui-button--subtle" href="{% url 'users' %}#users-title">Suche löschen</a>{% endif %}
         </form>
 
         {% if page %}
@@ -54,14 +54,10 @@
           <li class="ui-item">
             <div class="ui-item-main">
               <span class="ui-kicker">Organisationsrolle</span>
-              <h3 class="ui-item-title">
-                {% if membership.user.first_name %}
-                  {{ membership.user.first_name }} {{ membership.user.last_name }}
-                {% else %}
-                  {{ membership.user.email }}
-                {% endif %}
-              </h3>
-              <p class="ui-item-note">{{ membership.user.email }}</p>
+              {% with person_name=membership.user.get_full_name %}
+              <h3 class="ui-item-title">{{ person_name|default:membership.user.email }}</h3>
+              {% if person_name and person_name != membership.user.email %}<p class="ui-item-note">{{ membership.user.email }}</p>{% endif %}
+              {% endwith %}
               <div class="users-role-line">
                 <span class="ui-tag">{{ membership.get_role_display }}</span>
                 {% if membership.access_state == 'Aktiv' %}
@@ -77,6 +73,7 @@
               <div class="ui-item-meta">
                 <span>Beginn: <time datetime="{{ membership.starts_at|date:'c' }}">{{ membership.starts_at|date:"d.m.Y, H:i" }} Uhr</time></span>
                 {% if membership.ends_at %}<span>Ende: <time datetime="{{ membership.ends_at|date:'c' }}">{{ membership.ends_at|date:"d.m.Y, H:i" }} Uhr</time></span>{% else %}<span>Kein Enddatum</span>{% endif %}
+                {% if membership.revoked_at %}<span>Entzogen am: <time datetime="{{ membership.revoked_at|date:'c' }}">{{ membership.revoked_at|date:"d.m.Y, H:i" }} Uhr</time></span>{% endif %}
               </div>
             </div>
             {% if not membership.revoked_at %}
@@ -97,7 +94,7 @@
           <h3>Keine passenden Rollenzuordnungen</h3>
           {% if query %}
           <p>Für diesen Namen oder diese E-Mail gibt es in der aktuellen Körperschaft keine Zuordnung.</p>
-          <a class="ui-button" href="{% url 'users' %}">Alle Rollenzuordnungen anzeigen</a>
+          <a class="ui-button" href="{% url 'users' %}#users-title">Alle Rollenzuordnungen anzeigen</a>
           {% else %}
           <p>Beginnen Sie mit einer Einladung. Die eingeladene Person erhält erst nach ihrer ausdrücklichen Annahme Zugriff.</p>
           <a class="ui-button ui-button--primary" href="#person-einladen">Erste Person einladen</a>
@@ -107,9 +104,9 @@
 
         {% if page.has_other_pages %}
         <nav class="users-pagination" aria-label="Seiten der Rollenzuordnungen">
-          {% if page.has_previous %}<a class="ui-button" href="?page={{ page.previous_page_number }}&amp;q={{ query|urlencode }}">← Vorherige Seite</a>{% endif %}
+          {% if page.has_previous %}<a class="ui-button" href="?page={{ page.previous_page_number }}&amp;q={{ query|urlencode }}#users-title" rel="prev">← Vorherige Seite</a>{% endif %}
           <span class="ui-small">Seite {{ page.number }} von {{ page.paginator.num_pages }}</span>
-          {% if page.has_next %}<a class="ui-button" href="?page={{ page.next_page_number }}&amp;q={{ query|urlencode }}">Nächste Seite →</a>{% endif %}
+          {% if page.has_next %}<a class="ui-button" href="?page={{ page.next_page_number }}&amp;q={{ query|urlencode }}#users-title" rel="next">Nächste Seite →</a>{% endif %}
         </nav>
         {% endif %}
       </section>
@@ -136,7 +133,8 @@
                   <span class="ui-tag" data-tone="attention">{{ invitation.delivery_state }}</span>
                 {% endif %}
               </div>
-              <p class="ui-item-note">Gültig bis <time datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"d.m.Y, H:i" }} Uhr</time></p>
+              <p class="ui-item-note">{% if invitation.accepted_at or invitation.revoked_at %}Ursprünglicher Linkablauf:{% elif invitation.delivery_state == 'Abgelaufen' %}Link abgelaufen am:{% else %}Link gültig bis:{% endif %} <time datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"d.m.Y, H:i" }} Uhr</time></p>
+              {% if invitation.accepted_at %}<p class="ui-item-note">Angenommen am: <time datetime="{{ invitation.accepted_at|date:'c' }}">{{ invitation.accepted_at|date:"d.m.Y, H:i" }} Uhr</time></p>{% elif invitation.revoked_at %}<p class="ui-item-note">Zurückgezogen am: <time datetime="{{ invitation.revoked_at|date:'c' }}">{{ invitation.revoked_at|date:"d.m.Y, H:i" }} Uhr</time></p>{% endif %}
             </div>
             {% if not invitation.accepted_at and not invitation.revoked_at %}
             <div class="ui-item-aside">

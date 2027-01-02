@@ -45,14 +45,14 @@ def users(request):
                 messages.success(request, "Einladung versendet. Der Zugriff beginnt erst nach ihrer Annahme und dem eingestellten Beginn.")
                 return redirect("users")
     query = request.GET.get("q", "").strip()[:100]
-    memberships = Membership.objects.filter(organization=context.organization).select_related("user").order_by("user__last_name", "user__email", "role")
+    memberships = Membership.objects.filter(organization=context.organization).select_related("user").order_by("user__last_name", "user__email", "role", "starts_at", "pk")
     if query:
         memberships = memberships.filter(Q(user__email__icontains=query) | Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query))
     page = Paginator(memberships, 20).get_page(request.GET.get("page"))
     now = timezone.now()
     for membership in page:
         membership.access_state = "Entzogen" if membership.revoked_at else "Abgelaufen" if membership.ends_at and membership.ends_at <= now else "Geplant" if membership.starts_at > now else "Aktiv" if membership.user.is_active else "Konto gesperrt"
-    invitations = list(Invitation.objects.filter(organization=context.organization)[:20])
+    invitations = list(Invitation.objects.filter(organization=context.organization).order_by("-created_at", "-pk")[:20])
     for invitation in invitations:
         invitation.delivery_state = "Angenommen" if invitation.accepted_at else "Zurückgezogen" if invitation.revoked_at else "Abgelaufen" if invitation.expires_at <= now else "Offen"
     return render(request, "users.html", {"context": context, "form": form, "page": page, "invitations": invitations, "query": query})
