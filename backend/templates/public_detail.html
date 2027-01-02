@@ -2,7 +2,7 @@
 {% load static %}
 {% block guest_body_class %}bm-public-ui{% endblock %}
 {% block title %}{{ record.title }} · Bürgerinformation{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-onboarding.css' %}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'ux-onboarding.css' %}"><link rel="stylesheet" href="{% static 'ux-public-detail.css' %}">{% endblock %}
 {% block content %}
 <a class="bm-guest-back bm-public-back" href="{{ search_return_url|default:calendar_return_url|default:'/' }}">
   <span aria-hidden="true">←</span> {% if search_return_url %}Zurück zu den Suchergebnissen{% elif calendar_return_url %}Zurück zum Sitzungskalender{% else %}Zur Bürgerinformation{% endif %}
@@ -31,10 +31,10 @@
   {% endif %}
   {% if record.attachments %}
   <section class="bm-public-document-files" aria-labelledby="public-attachments-heading">
-    <h2 id="public-attachments-heading">Veröffentlichte Anlagen</h2>
+    <h2 id="public-attachments-heading">Veröffentlichte Anlagen ({{ record.attachments|length }})</h2>
     <ul class="bm-public-attachment-list">
       {% for a in record.attachments %}
-      <li><a href="{% url 'replica_asset' record.pk a.id %}">{{ a.name }}</a></li>
+      <li><a href="{% url 'replica_asset' record.pk a.id %}">Anlage {{ forloop.counter }}: {{ a.name }}</a></li>
       {% endfor %}
     </ul>
   </section>
