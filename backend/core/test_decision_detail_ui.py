@@ -18,7 +18,7 @@ def decision(status="reported"):
         result={"counts":{"Ja":15,"Nein":3},"eligible":20,"invalid":0,"missing":2,"outcome":"accepted"},
         chair_confirmation="Mehrheit festgestellt.",
         vote=SimpleNamespace(
-            meeting=SimpleNamespace(title="Gemeinderat", organization=SimpleNamespace(name="Musterstadt")),
+            meeting=SimpleNamespace(title="Gemeinderat", organization=SimpleNamespace(name="Musterstadt"), leading_server="internal", state="approved"),
             item=SimpleNamespace(title="Brückensanierung"),
         ),
     )
@@ -46,7 +46,7 @@ class DecisionDetailUITests(SimpleTestCase):
         request.session={}
         request._messages=[]
         kwargs={
-            "context":self.context,"obj":obj,"manager":True,
+            "context":self.context,"obj":obj,"manager":True,"writable":True,
             "can_progress":True,"can_close":True,"can_not_required":True,
             "can_reopen":False,"progress":obj.progress,"reason_value":"",
             "error":None,"memberships":[],"updates":[],
@@ -93,3 +93,14 @@ class DecisionDetailUITests(SimpleTestCase):
             self.assertFalse(context["can_progress"])
             self.assertFalse(context["can_close"])
             self.assertFalse(context["can_reopen"])
+
+    def test_assignment_warning_describes_selection_and_save(self):
+        rendered = self.render_detail(decision())
+        self.assertIn('id="decision-assignment-impact"', rendered)
+        self.assertIn('id="decision-responsible" aria-describedby="decision-assignment-impact"', rendered)
+        self.assertIn('value="assign" aria-describedby="decision-assignment-impact"', rendered)
+        self.assertIn('reinen Friständerung', rendered)
+        self.assertEqual(rendered.count('id="decision-assignment-impact"'), 1)
+        readonly = self.render_detail(decision("closed"), manager=False, can_progress=False,
+                                      can_close=False, can_not_required=False, can_reopen=False)
+        self.assertNotIn('decision-assignment-impact', readonly)

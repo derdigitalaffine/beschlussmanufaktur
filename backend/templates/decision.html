@@ -94,7 +94,7 @@
     <div class="ui-panel ui-panel--padded decision-readonly">
       <h3>Derzeit keine Sachstandänderung möglich</h3>
       <p class="ui-small">
-        {% if obj.status == 'closed' %}Dieser Beschluss ist abgeschlossen. Die zuständige Sitzungsverwaltung kann ihn bei begründetem Bedarf wieder eröffnen.
+        {% if not writable %}Diese Sitzung ist hier derzeit nur lesbar. Änderungen benötigen einen intern geführten, nicht zur Rückgabe anstehenden Sitzungsstand.{% elif obj.status == 'closed' %}Dieser Beschluss ist abgeschlossen. Die zuständige Sitzungsverwaltung kann ihn bei begründetem Bedarf wieder eröffnen.
         {% elif obj.status == 'not_required' %}Für diesen Beschluss ist aktuell keine Umsetzung erforderlich.
         {% else %}Sachstandsänderungen sind nur für die verantwortliche Bearbeitung oder den berechtigten Sitzungsdienst möglich.{% endif %}
       </p>
@@ -107,20 +107,23 @@
     <div class="ui-section-heading"><h2 id="decision-management-title">Verantwortung und Prüfung</h2><span class="ui-small">Nur mit fachlicher Sitzungsdienstberechtigung</span></div>
     <details class="decision-secondary">
       <summary>Zuständigkeit und Frist bearbeiten</summary>
-      <p class="ui-note">Eine neue Zuweisung setzt den Bearbeitungsstand wieder auf „Offen“. Prüfen Sie deshalb auch, ob eine bereits bestätigte Erledigung erneut bearbeitet werden soll.</p>
+      <p class="ui-note" id="decision-assignment-impact">Das Speichern setzt den Bearbeitungsstand auch bei einer reinen Friständerung auf „Offen“. Prüfen Sie deshalb, ob eine bereits bestätigte Erledigung erneut bearbeitet werden soll.</p>
       <form class="decision-form" method="post">
         {% csrf_token %}
         <input name="version" type="hidden" value="{{ obj.version }}">
         <label for="decision-responsible">Verantwortliche Person</label>
-        <select name="responsible" id="decision-responsible">
+        <select name="responsible" id="decision-responsible" aria-describedby="decision-assignment-impact">
           <option value="">Keine Aufgabe zugewiesen</option>
+          {% if unavailable_responsible %}
+          <option value="unavailable" selected>{{ obj.responsible.email }} · nicht mehr zuweisbar (bitte neu auswählen)</option>
+          {% endif %}
           {% for m in memberships %}
-          <option value="{{ m.pk }}" {% if m.user_id == obj.responsible_id %}selected{% endif %}>{{ m.user.email }} · {{ m.get_role_display }}</option>
+          <option value="{{ m.pk }}" {% if m.user_id == obj.responsible_id %}selected{% endif %}>{{ m.user.email }}</option>
           {% endfor %}
         </select>
         <label for="decision-due">Frist</label>
         <input id="decision-due" type="date" name="due_on" value="{{ obj.due_on|date:'Y-m-d' }}">
-        <button class="ui-button" type="submit" name="action" value="assign">Zuständigkeit und Frist speichern</button>
+        <button class="ui-button" type="submit" name="action" value="assign" aria-describedby="decision-assignment-impact">Zuständigkeit und Frist speichern</button>
       </form>
     </details>
 
