@@ -47,10 +47,11 @@
     </div>
     <div class="bm-public-field">
       <label for="public-kind">Dokumentart</label>
-      <select id="public-kind" name="art">
+      <select id="public-kind" name="art"{% if 'art' in unavailable_filters %} aria-invalid="true" aria-describedby="public-kind-correction"{% endif %}>
         <option value="">Alle Dokumentarten</option>
         {% for value, label in kind_options %}<option value="{{ value }}"{% if filters.art == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
+      {% if 'art' in unavailable_filters %}<p class="bm-public-filter-help" id="public-kind-correction">Diese Dokumentart ist nicht verfügbar. Wählen Sie eine angebotene Dokumentart oder entfernen Sie den Filter.</p>{% endif %}
     </div>
     <details class="bm-public-more-filters"{% if advanced_active %} open{% endif %}>
       <summary>Weitere Filter</summary>
@@ -58,19 +59,21 @@
       <div class="bm-public-extra-fields">
         <div class="bm-public-field">
           <label for="public-organisation">Körperschaft</label>
-          <select id="public-organisation" name="organisation">
+          <select id="public-organisation" name="organisation"{% if 'organisation' in unavailable_filters %} aria-invalid="true" aria-describedby="public-organization-correction"{% endif %}>
             <option value="">Alle Körperschaften</option>
             {% if 'organisation' in unavailable_filters %}<option value="{{ filters.organisation }}" selected>Auswahl nicht verfügbar</option>{% endif %}
             {% for o in organizations %}<option value="{{ o.id }}" {% if filters.organisation == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
           </select>
+          {% if 'organisation' in unavailable_filters %}<p class="bm-public-filter-help" id="public-organization-correction">Diese Körperschaft steht in der Auswahl nicht zur Verfügung. Wählen Sie eine angebotene Körperschaft oder entfernen Sie den Filter.</p>{% endif %}
         </div>
         <div class="bm-public-field">
           <label for="public-gremium">Gremium</label>
-          <select id="public-gremium" name="gremium" aria-describedby="public-filter-help">
+          <select id="public-gremium" name="gremium" aria-describedby="public-filter-help{% if 'gremium' in unavailable_filters %} public-committee-correction{% endif %}"{% if 'gremium' in unavailable_filters %} aria-invalid="true"{% endif %}>
             <option value="">Alle Gremien</option>
             {% if 'gremium' in unavailable_filters %}<option value="{{ filters.gremium }}" selected>Auswahl nicht verfügbar</option>{% endif %}
-            {% for o in committees %}<option value="{{ o.id }}" {% if filters.gremium == o.id|stringformat:'s' %}selected{% endif %}>{{ o.title }}</option>{% endfor %}
+            {% for value,label in committee_options %}<option value="{{ value }}" {% if filters.gremium == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
+          {% if 'gremium' in unavailable_filters %}<p class="bm-public-filter-help" id="public-committee-correction">Dieses Gremium steht in der Auswahl nicht zur Verfügung. Wählen Sie ein angebotenes Gremium oder entfernen Sie den Filter.</p>{% endif %}
         </div>
         <div class="bm-public-field">
           <label for="public-from">Sitzungsdatum von</label>
