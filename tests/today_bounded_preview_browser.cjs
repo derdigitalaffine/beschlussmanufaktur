@@ -59,12 +59,19 @@ async function keyboardFocus(page,target){
       await ctx.addCookies([{name:data.cookieName,value:data.cookieValue,url:base,httpOnly:true,sameSite:'Strict'}]);
       try{
         const page=await ctx.newPage();let writes=0;page.on('request',req=>{if(req.method()==='POST')writes++;});
-        async function verify(response){
+        async function verify(response,mode='raw'){
           assert.equal(response.status(),200);
           const count=Number(response.headers()['x-fixture-decision-objects']);
           const peak=Number(response.headers()['x-fixture-decision-peak']);
           assert.equal(count,data.total,'Full ORM candidate stream');
-          assert(peak<=10,'Live Decision object retention must stay bounded, saw '+peak+' of '+count);
+          assert.equal(response.headers()['x-fixture-mode'],mode);
+          const checkpointPeak=Number(response.headers()['x-fixture-decision-checkpoint-peak']);
+          const checkpoints=Number(response.headers()['x-fixture-decision-checkpoints']);
+          if(mode==='checkpoint'){
+            assert.equal(checkpoints,10);assert(checkpointPeak<=10,'Collected live ORM references must stay bounded, saw '+checkpointPeak);
+          }else if(mode==='fullsort'){
+            assert.equal(checkpoints,10);assert.equal(checkpointPeak,500,'Full-sort baseline must retain all 500 real ORM objects at final checkpoint');
+          }else assert(peak<=count,'Default-GC weakrefs count real created objects, not total memory');
           if(count)assert(peak>0);
           const panel=page.locator('section[aria-labelledby=today-decisions-title]');
           await panel.waitFor({state:'attached'});
@@ -118,11 +125,16 @@ async function keyboardFocus(page,target){
             console.log('Separate #344 UI scope: old fallback full-task target '+box.width+'x'+box.height+'px');
             await keyboardFocus(page,all);
           }
-          return peak;
+          return {peak,checkpointPeak,checkpoints};
         }
         const peaks=[await verify(await page.goto(base+'/')),await verify(await page.reload())];
+        if(data.total===500){
+          const candidate=await verify(await page.goto(base+'/?fixture_mode=checkpoint'),'checkpoint');
+          const baseline=await verify(await page.goto(base+'/?fixture_mode=fullsort'),'fullsort');
+          console.log('Today retention at 10 isolated GC checkpoints: candidate '+candidate.checkpointPeak+' vs full-sort same ORM/ACL/key '+baseline.checkpointPeak+'; raw default-GC peaks '+peaks.map(x=>x.peak).join('/'));
+        }
         assert.equal(writes,0);
-        console.log('Today bounded preview: '+width+'px '+data.total+' actual ORM Decision objects, peak live '+peaks.join('/')+', exact '+data.rows.length+' preview, full count/due order/scope, focus/reflow, no POST');
+        console.log('Today bounded preview: '+width+'px '+data.total+' actual ORM Decision objects, peak live '+peaks.map(x=>x.peak).join('/')+', exact '+data.rows.length+' preview, full count/due order/scope, focus/reflow, no POST');
       }finally{await ctx.close();}
     }
   }finally{if(browser)await browser.close();server.kill();}
