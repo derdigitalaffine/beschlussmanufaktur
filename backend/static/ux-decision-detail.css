@@ -52,3 +52,6 @@
 .decision-detail .decision-form textarea { max-inline-size:100%; min-inline-size:0; }
 .decision-detail .decision-form .ui-button { white-space:normal; min-block-size:44px; }
 .decision-detail .decision-secondary summary { min-block-size:44px; }
+
+.decision-detail .ui-section-heading { flex-wrap:wrap; min-inline-size:0; }
+.decision-detail .ui-section-heading > * { min-inline-size:0; overflow-wrap:anywhere; white-space:normal; }
