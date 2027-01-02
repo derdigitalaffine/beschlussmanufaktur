@@ -26,6 +26,34 @@ class MeetingFixture:
         self.meeting.refresh_from_db();return issue(self.c,self.meeting.pk,self.meeting.version)
 
 class MeetingTests(MeetingFixture,TestCase):
+    def test_planned_minutes_only_in_internal_preparation_views(self):
+        from django.urls import reverse
+        item = self.item()
+        urls = [
+            reverse('meeting_detail', args=[self.meeting.pk]),
+            reverse('meeting_agenda_read', args=[self.meeting.pk, item.pk]),
+        ]
+        for value in (None, 0, 5, 120):
+            item.estimated_minutes = value
+            item.save(update_fields=['estimated_minutes'])
+            for url in urls:
+                with self.subTest(value=value, url=url):
+                    response = self.client.get(url)
+                    if value is None:
+                        self.assertNotContains(response, 'Geplant:')
+                    else:
+                        self.assertContains(response, f'Geplant: {value} Min.', count=1)
+        self.invite()
+        self.meeting.refresh_from_db()
+        for url in urls:
+            self.assertNotContains(self.client.get(url), 'Geplant: 120 Min.')
+        self.client.force_login(self.member)
+        session = self.client.session
+        session['context_id'] = str(self.m.pk)
+        session.save()
+        for url in urls:
+            self.assertNotContains(self.client.get(url), 'Geplant: 120 Min.')
+
     def test_plan_pages_scoped(self):
         self.assertContains(self.client.get('/sitzungen/'),'Ratssitzung');self.assertEqual(self.client.get('/sitzungen/neu/').status_code,200)
     def test_members_do_not_read_preparation(self):self.assertFalse(meeting_access(self.m,'read',self.meeting))
