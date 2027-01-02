@@ -89,7 +89,8 @@
       <h3>Keine passenden Vorlagen</h3>
       {% if query or state %}
       <p>Im gewählten Arbeitskontext gibt es für diese Suche und den Bearbeitungsstand keine zugänglichen Treffer.</p>
-      <a class="ui-button" href="{% url 'templates' %}#template-results">Alle zugänglichen Vorlagen ansehen</a>
+      {% if query and state %}<a class="ui-button" href="{{ all_states_url }}">Alle Bearbeitungsstände zur Suche anzeigen</a>{% endif %}
+      <a class="ui-button{% if query and state %} ui-button--subtle{% endif %}" href="{% url 'templates' %}#template-results">Alle zugänglichen Vorlagen ansehen</a>
       {% else %}
       <p>Hier erscheinen erstellte, zur Prüfung zugewiesene und bereitgestellte Vorlagen. Bei fehlendem Zugriff wenden Sie sich an den zuständigen Fachbereich.</p>
       {% endif %}
