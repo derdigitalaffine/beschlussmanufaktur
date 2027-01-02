@@ -67,12 +67,12 @@ async function keyboardFocus(page,target){
           await reflow(page,width,enlarged);
           await field('title').fill('');
         }
-        async function invalidPost(){
+        async function invalidPost(nativeRequired='title'){
           // First exercise genuine native constraint validation. Only then
           // disable it on this synthetic form to reach server error rendering.
           const prior=writes;
           await activate(submit,touch);
-          assert.equal(await field('title').evaluate(el=>el.validity.valueMissing),true,'Native missing title at '+new URL(page.url()).pathname);
+          assert.equal(await field(nativeRequired).evaluate(el=>el.required&&el.validity.valueMissing),true,'Native missing '+nativeRequired+' at '+new URL(page.url()).pathname);
           assert.equal(writes,prior);
           await form.evaluate(el=>{el.noValidate=true;el.elements.expected_version.value='ungültig';});
           const post=page.waitForResponse(r=>r.request().method()==='POST');
@@ -128,7 +128,8 @@ async function keyboardFocus(page,target){
         await start(data.amendment);
         await field('kind').selectOption('urgent');await field('reason').fill('');await field('position').fill('0');
         await field('markdown').fill('Fiktive Nachtragsunterlage');
-        await invalidPost();await checkErrors(['reason','title','position']);
+        assert.equal(await field('title').evaluate(el=>el.required),false,'Amendment title is conditional on kind, not globally required');
+        await invalidPost('reason');await checkErrors(['reason','title','position']);
         assert((await summary.locator('a[href="#id_position"]').textContent()).includes('; '));
         assert.equal(await field('markdown').inputValue(),'Fiktive Nachtragsunterlage');
         assert.equal(writes,3);
