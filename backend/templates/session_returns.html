@@ -30,25 +30,34 @@
   {% for change in returns %}
   <article class="card bm-return-item">
     <div class="bm-return-head">
-      <div><span class="bm-sensitive-tag">{{ change.state }}</span>
-        <h3>Journal vom {{ change.created_at }}</h3></div>
+      <div><span class="bm-sensitive-tag">{% if change.state == 'pending' %}{% if external %}Rückgabe lokal vorgelegt{% else %}Interne Prüfung ausstehend{% endif %}{% elif change.state == 'accepted' %}Als intern übernommen gespeichert{% else %}Weiterer gespeicherter Stand: {{ change.state }}{% endif %}</span>
+        <h3 id="return-journal-{{ change.pk }}">Journal {{ forloop.counter }} · <time datetime="{{ change.created_at|date:'c' }}">{{ change.created_at|date:"d.m.Y, H:i" }} Uhr</time></h3></div>
       <span class="bm-return-version">Ausgangsversion {{ change.base_version }}</span>
     </div>
+    {% if external and change.state == 'pending' %}<p class="ui-small">Die lokale Vorlage allein belegt noch keine Übernahme im internen System.</p>{% endif %}
     <dl class="bm-sensitive-meta">
       <div><dt>Integritätsnachweis</dt><dd><code>{{ change.digest }}</code></dd></div>
+      {% if not external and change.state == 'accepted' and change.reason %}<div><dt>Gespeicherter Genehmigungsgrund</dt><dd>{{ change.reason }}</dd></div>{% endif %}
     </dl>
     <details class="bm-return-details">
-      <summary>Vollständiges Journal prüfen</summary>
+      <summary aria-labelledby="return-preview-{{ change.pk }} return-journal-{{ change.pk }}"><span id="return-preview-{{ change.pk }}">Vollständiges Journal prüfen</span></summary>
       <pre>{{ change.bundle }}</pre>
     </details>
     {% if not external and change.state == 'pending' %}
     <form method="post" class="bm-sensitive-form bm-return-approve">
       {% csrf_token %}
       <input type="hidden" name="return_id" value="{{ change.pk }}">
-      <label for="return-reason-{{ forloop.counter }}">Prüfung und Genehmigungsgrund</label>
-      <textarea id="return-reason-{{ forloop.counter }}" name="reason" required maxlength="1000"></textarea>
-      <button class="primary" type="submit">Journal genehmigen und intern übernehmen</button>
+      {% if change.pk == rejected_return_id and rejected_reason %}<p class="bm-sensitive-error" id="return-rejected-{{ change.pk }}">Der Genehmigungsgrund wurde nicht gespeichert. Prüfen Sie Journal und aktuellen Stand erneut, bevor Sie die Aktion ausdrücklich ausführen.</p>{% endif %}
+      <label id="return-reason-label-{{ change.pk }}" for="return-reason-{{ forloop.counter }}">Prüfung und Genehmigungsgrund</label>
+      <textarea id="return-reason-{{ forloop.counter }}" name="reason" required maxlength="1000" aria-labelledby="return-reason-label-{{ change.pk }} return-journal-{{ change.pk }}"{% if change.pk == rejected_return_id and rejected_reason %} aria-describedby="return-rejected-{{ change.pk }}"{% endif %}>{% if change.pk == rejected_return_id %}{{ rejected_reason }}{% endif %}</textarea>
+      <button id="return-approve-{{ change.pk }}" class="primary" type="submit" aria-labelledby="return-approve-{{ change.pk }} return-journal-{{ change.pk }}">Journal genehmigen und intern übernehmen</button>
     </form>
+    {% elif not external and change.pk == rejected_return_id and rejected_reason %}
+    <section aria-labelledby="return-rejected-heading-{{ change.pk }}">
+      <h4 id="return-rejected-heading-{{ change.pk }}">Nicht gespeicherter Eingabetext</h4>
+      <p>Dieses Journal steht nicht mehr zur Übernahme bereit. Der abgewiesene Genehmigungsgrund kann hier nur gelesen werden.</p>
+      <pre>{{ rejected_reason }}</pre>
+    </section>
     {% endif %}
   </article>
   {% empty %}
