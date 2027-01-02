@@ -142,30 +142,50 @@ def export(title,markdown,format='pdf',subtitle='',metadata=None,organization_id
         if tag=='table':
             if not text:continue
             cols=max(len(row) for row in text)
-            # Avoid unusably narrow cells for unusually wide source tables.
-            if cols>8:
-                for row in text:
-                    elements.append(Paragraph(escape(' | '.join(row)),styles['BMBody']))
-                continue
-            rows=[]
-            for index,row in enumerate(text):
-                style=styles['BMTableHead'] if index==0 else styles['BMTableCell']
-                # Preserve explicit cell line breaks without interpreting cell text as markup.
-                cells = [Paragraph(escape(cell).replace("\n", "<br/>"), style) for cell in row]
-                rows.append(cells + [''] * (cols - len(row)))
-            # Prefer whole rows, but allow a single oversized row to continue
-            # on later pages with the same column headings.
-            table=Table(rows,colWidths=[usable/cols]*cols,repeatRows=1,hAlign='LEFT',splitInRow=1)
-            table.setStyle(TableStyle([
-                ('BACKGROUND',(0,0),(-1,0),pale),
-                ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,HexColor('#F8FAFB')]),
-                ('LINEBELOW',(0,0),(-1,0),1,accent),
-                ('LINEBELOW',(0,1),(-1,-2),.3,rule),
-                ('LEFTPADDING',(0,0),(-1,-1),9),('RIGHTPADDING',(0,0),(-1,-1),9),
-                ('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8),
-                ('VALIGN',(0,0),(-1,-1),'TOP'),
-            ]))
-            elements.extend([table,Spacer(1,12)])
+            # Preserve a wide source table as linked, readable column panels rather
+            # than flattening every row into an unstructured pipe-separated paragraph.
+            # The generated row ordinal identifies the same source row in every panel;
+            # only the column headers and ordinal repeat, not arbitrary source-cell text.
+            if cols > 8:
+                panel_size = 5
+                panel_count = (cols + panel_size - 1) // panel_size
+                panels = []
+                for start in range(0, cols, panel_size):
+                    end = min(start + panel_size, cols)
+                    part = start // panel_size + 1
+                    heading = f"Tabellenteil {part} von {panel_count} · Spalten {start + 1}–{end}"
+                    panel_rows = []
+                    for index, row in enumerate(text):
+                        padded = row + [''] * (cols - len(row))
+                        row_label = str(index) if index else f"Zeile\nTeil {part}/{panel_count}"
+                        panel_rows.append([row_label, *padded[start:end]])
+                    row_width = 55
+                    widths = [row_width] + [(usable - row_width) / (end - start)] * (end - start)
+                    panels.append((heading, panel_rows, widths))
+            else:
+                panels = [("", text, [usable / cols] * cols)]
+            for heading, panel_rows, widths in panels:
+                if heading:
+                    elements.append(Paragraph(escape(heading), styles['BMH3']))
+                rows = []
+                for index,row in enumerate(panel_rows):
+                    style = styles['BMTableHead'] if index == 0 else styles['BMTableCell']
+                    # Preserve explicit cell line breaks without interpreting cell text as markup.
+                    cells = [Paragraph(escape(cell).replace("\n", "<br/>"), style) for cell in row]
+                    rows.append(cells + [''] * (len(widths) - len(row)))
+                # Prefer whole rows, but allow a single oversized row to continue
+                # on later pages with the same column headings.
+                table = Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT',splitInRow=1)
+                table.setStyle(TableStyle([
+                    ('BACKGROUND',(0,0),(-1,0),pale),
+                    ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,HexColor('#F8FAFB')]),
+                    ('LINEBELOW',(0,0),(-1,0),1,accent),
+                    ('LINEBELOW',(0,1),(-1,-2),.3,rule),
+                    ('LEFTPADDING',(0,0),(-1,-1),9),('RIGHTPADDING',(0,0),(-1,-1),9),
+                    ('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8),
+                    ('VALIGN',(0,0),(-1,-1),'TOP'),
+                ]))
+                elements.extend([table,Spacer(1,12)])
         else:
             style=styles['BMH'+str(min(int(tag[1]),3))] if tag.startswith('h') else styles['BMBody']
             if tag=='li':
