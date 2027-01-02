@@ -51,7 +51,7 @@ for i in range(3):
             starts_at=now,ends_at=now+timezone.timedelta(hours=1),location="Rathaus",chair=clerk,scribe=clerk,
             created_by=clerk,state=state,leading_server=leader,
             permission_snapshot={str(c.pk):["read","private","protocol"],str(m.pk):["read","private"]})
-        item=AgendaItem.objects.create(meeting=meeting,title=f"Fiktiver TOP {i}-{j}",position=1,public=True)
+        item=AgendaItem.objects.create(meeting=meeting,title=f"Fiktiver TOP {i}-{j}",position=1,public=True,proposed_by=clerk)
         vote=Vote.objects.create(meeting=meeting,item=item,wording="Fiktiver Beschluss",mode="manual",state="confirmed",opened_version=meeting.version,result={"outcome":"accepted"})
         d=Decision.objects.create(vote=vote,wording="Fiktiver Beschluss",result=vote.result,chair_confirmation="Feststellung",confirmed_by=clerk,
             responsible=old,status="closed" if j==0 else "open",progress="Synthetischer Altstand")
