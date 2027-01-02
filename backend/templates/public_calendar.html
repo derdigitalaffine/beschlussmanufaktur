@@ -34,7 +34,7 @@
     <div class="bm-public-filter-actions"><button class="primary" type="submit">Auswahl anzeigen</button></div>
   </form>
   {% if invalid_month or unavailable %}
-  <p class="card bm-public-empty">{% if invalid_month %}Der gewählte Monat ist ungültig.{% else %}Die Körperschaft ist hier nicht verfügbar.{% endif %} Bitte wählen Sie neu.</p>
+  <p class="card bm-public-empty">{% if invalid_month %}Der gewählte Monat ist ungültig. {% endif %}{% if unavailable %}Die Körperschaft ist hier nicht verfügbar. {% endif %}Bitte wählen Sie neu.</p>
   {% elif not groups %}
   <p class="card bm-public-empty">Für diesen Monat und diese Auswahl sind keine Sitzungstermine veröffentlicht.</p>
   {% endif %}
