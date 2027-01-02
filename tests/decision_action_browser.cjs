@@ -32,7 +32,8 @@ async function reflow(page,width,enlarged){
     const section=document.querySelector('.decision-detail');
     return {viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
       rootFont:parseFloat(getComputedStyle(document.documentElement).fontSize),
-      sectionScroll:section.scrollWidth,sectionWidth:section.clientWidth};
+      sectionScroll:section.scrollWidth,sectionWidth:section.clientWidth,
+      overflow:[...section.querySelectorAll('*')].filter(el=>el.getBoundingClientRect().right>section.getBoundingClientRect().right+1 || el.scrollWidth>el.clientWidth+2&&el.clientWidth>0).map(el=>[el.tagName,el.className,el.id,Math.round(el.getBoundingClientRect().right),el.scrollWidth,el.clientWidth]).slice(0,20)};
   });
   assert(sizing.scroll<=sizing.viewport+1,'Page overflow at '+width+'px '+JSON.stringify(sizing));
   assert(sizing.sectionScroll<=sizing.sectionWidth+1,'Form overflow at '+width+'px '+JSON.stringify(sizing));
