@@ -24,7 +24,7 @@ function ready(){
 }
 async function open(page,path){
   const res=await page.goto(base+path);
-  assert.equal(res.status(),200);
+  assert.equal(res.status(),200,"Expected permitted detail GET");
 }
 async function reflow(page,width,enlarged){
   if(enlarged)await page.evaluate(()=>document.documentElement.style.setProperty('font-size','200%','important'));
@@ -107,4 +107,4 @@ async function keyboardFocus(page,target){
   }
   console.log('Decision action browser: 3 viewport cases; 6 read-only leaders, 3 reader and 3 assignee pages, 3 rejected historic assignments, 3 explicit saves, 3 current progress writes and 3 rejected stale writes, persisted latest state; WSGI focus/reflow and assignment warning passed.');
  } finally {if(browser)await browser.close();server.kill();}
-})().catch(err=>{console.error(err.message);if(logs) console.error(logs.slice(-3000));process.exitCode=1;});
+})().catch(err=>{console.error(err.stack||err.message);if(logs) console.error(logs.slice(-3000));process.exitCode=1;});
