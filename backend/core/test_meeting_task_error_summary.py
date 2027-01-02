@@ -113,7 +113,7 @@ class MeetingTaskErrorSummaryTests(MeetingFixture, TestCase):
         # without inventing failed-field links or new error semantics.
         for field in form.visible_fields():
             if field.errors:
-                self.assertGreaterEqual(parsed.ids[field.auto_id + "_error"], 1)
+                self.assertEqual(parsed.ids[field.auto_id + "_error"], 1)
         summary_text = normalized(" ".join(parsed.summary_text))
         for error in form.non_field_errors():
             self.assertIn(normalized(error), summary_text)
