@@ -94,12 +94,14 @@ class AdminWorkflowMarkupTests(SimpleTestCase):
     @patch("core.shell.active_context")
     def test_import_preview_is_not_equated_to_applied(self, active, manage):
         active.return_value = self.context
+        from django.utils import timezone
+        from .imports import preview_details
         batch = SimpleNamespace(
-            kind="organization", rows=[{"name": "Gemeinde Test", "code": "123"}],
-            applied_at=None,
+            kind="registry", rows=[{"name": "Gemeinde Test", "kind": "committee", "starts_on": "", "ends_on": "", "details": ""}],
+            applied_at=None, created_at=timezone.now(),
         )
         html = render_to_string("imports.html", {
-            "context": self.context, "batch": batch, "headers": {},
+            "context": self.context, "batch": batch, "preview": preview_details(batch), "headers": {},
         }, request=self.request())
         self.assertIn("<details", html)
         self.assertIn("Datensatz 1", html)

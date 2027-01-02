@@ -14,26 +14,36 @@
   <section class="card bm-task-main" aria-labelledby="import-title">
     <div class="bm-task-caption"><span class="bm-task-step">{% if batch %}02{% else %}01{% endif %}</span><span>{% if batch %}Vorschau und Bestätigung{% else %}Datei und Einordnung{% endif %}</span></div>
     {% if batch %}
-      <h2 id="import-title">Vorschau: {{ batch.kind }}</h2>
+      <h2 id="import-title">Vorschau: {{ preview.label }}</h2>
       <p class="muted">{{ batch.rows|length }} Importzeilen. Prüfen Sie die tatsächlichen Inhalte, bevor Änderungen übernommen werden.</p>
+      {% if not batch.applied_at %}
+        {% if preview.expired %}
+          <div class="bm-task-error" role="status">Diese Vorschau ist abgelaufen. Erstellen Sie eine neue Vorschau, um die Daten zu übernehmen.</div>
+        {% else %}
+          <p>Vorschau gültig bis <time datetime="{{ preview.expires_at|date:'c' }}">{{ preview.expires_at|date:"d.m.Y, H:i" }} Uhr</time>. Die Daten werden bei der Übernahme erneut geprüft.</p>
+        {% endif %}
+      {% endif %}
       <div class="bm-import-rows">
-        {% for row in batch.rows %}
+        {% for row in preview.rows %}
         <details class="bm-import-row">
-          <summary>Datensatz {{ forloop.counter }} <span>Details anzeigen</span></summary>
+          <summary>Datensatz {{ forloop.counter }} · Prüfzeile {{ row.line }}{% if row.identity %}: {{ row.identity }}{% endif %} <span>Details anzeigen</span></summary>
           <dl class="bm-import-data">
-            {% for k,v in row.items %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+            {% for label,value in row.fields %}<div><dt>{{ label }}</dt><dd>{{ value|default:"Nicht angegeben" }}</dd></div>{% endfor %}
           </dl>
         </details>
         {% empty %}<p>Die Vorschau enthält keine Datensätze.</p>{% endfor %}
       </div>
       {% if batch.applied_at %}
-        <div class="bm-task-success" role="status">Übernommen am {{ batch.applied_at }}. Einladungen werden gegebenenfalls über die verschlüsselte Versandwarteschlange abgewickelt.</div>
+        <div class="bm-task-success" role="status">Übernommen am {{ batch.applied_at }}.{% if preview.accounts %} Die Einladungen wurden erstellt; der Versand wurde über die verschlüsselte Warteschlange beauftragt.{% else %} Durch diesen Import wurden keine Einladungen erstellt.{% endif %}</div>
+        <div class="bm-task-actions"><a class="ui-button ui-button--subtle" href="{% url 'imports' %}">Neue CSV-Datei auswählen</a></div>
       {% else %}
         <form method="post" class="bm-task-form bm-import-confirm">
           {% csrf_token %}
           <label class="bm-check-line"><input type="checkbox" name="confirm" value="yes" required>
-            <span>Ich habe die Vorschau geprüft. Die angezeigten Zeilen sollen übernommen und gegebenenfalls Einladungen versandt werden.</span></label>
+            <span>Ich habe die Vorschau geprüft. {% if preview.accounts %}Die angezeigten Einladungen sollen erstellt und ihr Versand beauftragt werden.{% else %}Die angezeigten Zeilen sollen übernommen werden. Dabei werden keine Einladungen erstellt.{% endif %}</span></label>
           <button class="primary" type="submit">Geprüfte Daten übernehmen</button>
+          <a class="ui-button ui-button--subtle" href="{% url 'imports' %}">Andere CSV-Datei auswählen</a>
+          <p class="muted">Die aktuelle Vorschau wird beim Wechsel nicht übernommen oder automatisch gelöscht.</p>
         </form>
       {% endif %}
     {% else %}

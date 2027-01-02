@@ -15,7 +15,38 @@ from .invitations import lock_admin,check_existing_role,digest_token,usable_invi
 from .user_views import admin_context
 from .more_rubin import convert_people_csv
 
-HEADERS={'registry':{'kind','name','starts_on','ends_on','details'},'people':{'name','email','function','faction'},'accounts':{'email','role','starts_at','ends_at'}}
+# One ordered field definition for both CSV schema and readable preview.
+IMPORT_FIELDS = {
+    'registry': {'kind': 'Stammdatenart', 'name': 'Bezeichnung', 'starts_on': 'Gültig ab',
+                 'ends_on': 'Gültig bis', 'details': 'Beschreibung'},
+    'people': {'name': 'Name', 'email': 'E-Mail', 'function': 'Funktion', 'faction': 'Fraktion'},
+    'accounts': {'email': 'E-Mail', 'role': 'Rolle', 'starts_at': 'Rollenbeginn', 'ends_at': 'Rollenende'},
+}
+HEADERS = {kind: set(fields) for kind, fields in IMPORT_FIELDS.items()}
+IMPORT_LABELS = {
+    'registry': 'Gremien und Stammdaten', 'people': 'Personenprofile',
+    'more_rubin_people': 'more! rubin: Personen-CSV', 'accounts': 'Konten/Rollen als Einladungen',
+}
+PREVIEW_VALIDITY = timedelta(hours=24)
+
+
+def preview_details(batch):
+    if not batch:
+        return None
+    fields = IMPORT_FIELDS.get(batch.kind, {})
+    key = 'email' if batch.kind == 'accounts' else 'name'
+    expires_at = batch.created_at + PREVIEW_VALIDITY
+    return {
+        'label': IMPORT_LABELS.get(batch.kind, 'Import'),
+        'accounts': batch.kind == 'accounts',
+        'expires_at': expires_at,
+        'expired': not batch.applied_at and timezone.now() > expires_at,
+        'rows': [
+            {'identity': row.get(key, ''), 'line': number,
+             'fields': [(label, row.get(field, '')) for field, label in fields.items()]}
+            for number, row in enumerate(batch.rows, 2)
+        ],
+    }
 
 def digest(rows):return hashlib.sha256(json.dumps(rows,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
@@ -68,7 +99,7 @@ def apply(context,batch_id):
     lock_admin(context.user,context.pk,context.organization_id)
     batch=ImportBatch.objects.select_for_update().get(pk=batch_id,organization=context.organization,owner=context.user,context=context)
     if batch.applied_at:return batch
-    if batch.created_at<timezone.now()-timedelta(hours=24) or batch.digest!=digest(batch.rows):raise ValidationError('Importvorschau abgelaufen oder verändert.')
+    if batch.created_at<timezone.now()-PREVIEW_VALIDITY or batch.digest!=digest(batch.rows):raise ValidationError('Importvorschau abgelaufen oder verändert.')
     # Validate again against current database state before any mutation.
     stream=io.StringIO();writer=csv.DictWriter(stream,fieldnames=sorted(HEADERS[batch.kind]));writer.writeheader();writer.writerows(batch.rows)
     from django.core.files.uploadedfile import SimpleUploadedFile
@@ -95,7 +126,7 @@ def apply(context,batch_id):
     return batch
 
 class UploadForm(forms.Form):
-    kind=forms.ChoiceField(label='Importart',choices=[('registry','Gremien und Stammdaten'),('people','Personenprofile'),('more_rubin_people','more! rubin: Personen-CSV'),('accounts','Konten/Rollen als Einladungen')])
+    kind=forms.ChoiceField(label='Importart',choices=list(IMPORT_LABELS.items()))
     file=forms.FileField(label='UTF-8-CSV')
 
 @login_required
@@ -121,4 +152,4 @@ def workspace(request,batch_id=None):
                     batch=ImportBatch.objects.create(organization=context.organization,owner=request.user,context=context,kind=kind,rows=rows,digest=digest(rows))
                 return redirect('import_detail',batch_id=batch.pk)
         except (ValidationError,ValueError) as exc:error=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Datum oder Eingabewert ungültig.'
-    return render(request,'imports.html',{'context':context,'form':form,'batch':batch,'error':error,'headers':HEADERS})
+    return render(request,'imports.html',{'context':context,'form':form,'batch':batch,'preview':preview_details(batch),'error':error,'headers':{kind:tuple(fields) for kind,fields in IMPORT_FIELDS.items()}})
