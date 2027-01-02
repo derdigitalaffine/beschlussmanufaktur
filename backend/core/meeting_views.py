@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError,PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import HttpResponse,Http404
 from django.shortcuts import get_object_or_404,redirect,render
@@ -82,6 +83,11 @@ def _meeting_list_filters(values):
     return filters
 
 
+def _meeting_page_number(value):
+    # Match the bounded, numeric return convention of the decision worklist.
+    return int(value) if 1 <= len(value) <= 6 and value.isascii() and value.isdigit() and int(value) > 0 else 1
+
+
 @login_required
 @require_http_methods(['GET'])
 def index(request):
@@ -107,9 +113,19 @@ def index(request):
     next_meeting = next((obj for obj in accessible if obj.focus_priority < meeting_focus.INACTIVE), None)
     rows=[m for m in accessible if (not state or m.state==state) and
           query.casefold() in ' '.join((m.title or '', m.committee.name or '', m.location or '')).casefold()]
+    # Slice only after authorization, priority ordering and all filters.
+    page = Paginator(rows, 25).get_page(_meeting_page_number(request.GET.get('page', '')))
+    route = reverse('meetings')
+    def page_url(number):
+        return route + '?' + urlencode({**list_filters, 'page': number}) + '#meetings-title'
+    return_params = {**list_filters}
+    if page.number > 1:
+        return_params['page'] = page.number
     return render(request,'meetings.html',{
-        'context':context,'meetings':rows,'can_plan':settings.SERVER_ROLE=='internal' and context.role=='clerk',
-        'detail_filter_suffix': '?' + urlencode({'from_list': '1', **list_filters}) if list_filters else '',
+        'context':context,'meetings':page.object_list,'page':page,'can_plan':settings.SERVER_ROLE=='internal' and context.role=='clerk',
+        'detail_filter_suffix': '?' + urlencode({'from_list': '1', **return_params}) if return_params else '',
+        'previous_page_url': page_url(page.previous_page_number()) if page.has_previous() else '',
+        'next_page_url': page_url(page.next_page_number()) if page.has_next() else '',
         'query':query,'state':state,'state_filters':[
             {'value':key,'label':label,'count':counts[key]} for key,(label,_) in MEETING_LIST_STATES.items()
         ],'next_meeting':next_meeting,'accessible_count':len(accessible),
@@ -158,8 +174,13 @@ def detail(request,meeting_id):
     amendments=MeetingAmendment.objects.filter(meeting=obj) if meeting_access(context,'plan',obj) or meeting_access(context,'chair',obj) else []
     list_filters = _meeting_list_filters(request.GET) if request.GET.get('from_list') == '1' else {}
     calendar_url = reverse('meetings')
-    if list_filters:
-        calendar_url += '?' + urlencode(list_filters) + '#meetings-title'
+    return_params = {**list_filters}
+    if request.GET.get('from_list') == '1':
+        page_number = _meeting_page_number(request.GET.get('page', ''))
+        if page_number > 1:
+            return_params['page'] = page_number
+    if return_params:
+        calendar_url += '?' + urlencode(return_params) + '#meetings-title'
     return render(request,'meeting_detail.html',{
         'calendar_url':calendar_url,'calendar_filtered':bool(list_filters),
         'context':context,'obj':obj,'data':data,'agenda_groups':groups,
