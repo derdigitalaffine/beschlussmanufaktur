@@ -105,7 +105,8 @@ def complete_task(request,comment_id):
     note=get_object_or_404(TemplateComment,pk=comment_id)
     context=active_context(request)
     if not template_access(context,'read',note.template) or not (note.task_assignee_id==request.user.pk or template_access(context,'edit',note.template)):raise PermissionDenied
-    note.completed_at=timezone.now();note.save(update_fields=['completed_at'])
+    # A repeated completion must retain the first recorded completion time.
+    TemplateComment.objects.filter(pk=note.pk, completed_at__isnull=True).update(completed_at=timezone.now())
     return redirect('template_detail',template_id=note.template_id)
 
 @login_required

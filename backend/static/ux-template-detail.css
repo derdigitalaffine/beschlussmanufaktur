@@ -36,6 +36,7 @@
 .template-detail .template-section form button:hover { background:#f1f7f2; }
 .template-detail .template-section form button.primary { background:var(--ui-brand); color:#fff; border-color:var(--ui-brand); }
 .template-detail .template-section form button.primary:hover { background:var(--ui-brand-hover); }
+.bm-private-ui #inhalt .template-detail #zusammenarbeit .template-task-complete { min-block-size:48px; }
 .template-detail .template-section details { padding:.55rem 0; }
 .template-detail .template-section details summary { font-weight:720; cursor:pointer; font-size:.89rem; }
 .template-detail .template-section :where(pre) { white-space:pre-wrap; overflow-wrap:anywhere; }
