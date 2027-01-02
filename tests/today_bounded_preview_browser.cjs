@@ -91,6 +91,7 @@ async function keyboardFocus(page,target){
           if(js){
             const island=page.getByTestId('bm-mantine-dashboard');
             await island.waitFor();
+            await reflow(page,width,enlarged);
             assert.equal(await panel.isVisible(),false,'Hydrated island replaces the server-rendered fallback');
             assert.equal(await island.locator('.bm-overview-count').textContent(),String(data.total));
             const visibleRows=island.locator('.bm-task-row');
