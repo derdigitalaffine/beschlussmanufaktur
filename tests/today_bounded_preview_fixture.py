@@ -7,6 +7,10 @@ from pathlib import Path
 from uuid import UUID
 from datetime import timedelta,date
 from weakref import ref
+import gc
+from contextlib import nullcontext
+from unittest.mock import patch
+from urllib.parse import parse_qs
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"backend"))
 os.environ["DJANGO_SETTINGS_MODULE"]="config.test_settings"
@@ -76,30 +80,46 @@ def guarded_application(environ,start_response):
     assert environ["REQUEST_METHOD"]=="GET", "unexpected write request"
     if environ["PATH_INFO"]!="/":
         return application(environ,start_response)
+    mode=parse_qs(environ.get('QUERY_STRING','')).get('fixture_mode',['raw'])[0]
+    assert mode in ('raw','checkpoint','fullsort')
     metadata=[]
     live={}
     count=0
     peak=0
+    checkpoint_peak=0
+    checkpoints=0
     def track(sender,instance,**kwargs):
-        nonlocal count,peak
+        nonlocal count,peak,checkpoint_peak,checkpoints
         count+=1
         key=id(instance)
         live[key]=ref(instance,lambda unused,key=key:live.pop(key,None))
         peak=max(peak,len(live))
+        if mode!='raw' and count%50==0:
+            # In fixture only, collect dead ORM relationship cycles. The
+            # sorting algorithm's retained references cannot be collected.
+            gc.collect()
+            checkpoints+=1
+            checkpoint_peak=max(checkpoint_peak,len(live))
     def capture_start(status,headers,exc_info=None):
         metadata.append((status,headers,exc_info))
+    # Same exact queryset/iterator/ACL/renderer and sort key. In fullsort
+    # diagnostic only, replace nsmallest by the equivalent original full
+    # materialize/sort/slice algorithm. No product file or state is changed.
+    fullsort=lambda n,iterable,key:sorted(iterable,key=key)[:n]
+    substitute=patch("core.home_tasks.nsmallest",new=fullsort) if mode=="fullsort" else nullcontext()
     post_init.connect(track,sender=Decision,weak=False)
     try:
-        response=application(environ,capture_start)
-        try:
-            body=list(response)
-        finally:
-            if hasattr(response,"close"):response.close()
+        with substitute:
+            response=application(environ,capture_start)
+            try:
+                body=list(response)
+            finally:
+                if hasattr(response,"close"):response.close()
     finally:
         post_init.disconnect(track,sender=Decision)
     assert snapshot()==before, "unexpected decision/meeting/audit mutation"
     status,headers,exc_info=metadata[0]
-    start_response(status,headers+[("X-Fixture-Decision-Objects",str(count)),("X-Fixture-Decision-Peak",str(peak))],exc_info)
+    start_response(status,headers+[("X-Fixture-Decision-Objects",str(count)),("X-Fixture-Decision-Peak",str(peak)),("X-Fixture-Decision-Checkpoint-Peak",str(checkpoint_peak)),("X-Fixture-Decision-Checkpoints",str(checkpoints)),("X-Fixture-Mode",mode)],exc_info)
     return body
 from wsgiref.simple_server import make_server,WSGIRequestHandler
 class QuietHandler(WSGIRequestHandler):
