@@ -279,6 +279,13 @@
   display:flex;justify-content:space-between;align-items:center;gap:.8rem;
   background:#fff;border-radius:12px;margin-top:1rem;font-weight:700;font-size:.84rem;
 }
+.bm-private-ui #inhalt .bm-task-section[aria-labelledby="inbox-title"] .bm-task-pagination{
+  flex-wrap:wrap;
+}
+.bm-private-ui #inhalt .bm-task-section[aria-labelledby="inbox-title"] .bm-task-pagination a{
+  display:inline-flex;align-items:center;min-inline-size:44px;min-block-size:44px;
+  max-width:100%;overflow-wrap:anywhere;white-space:normal;
+}
 .bm-private-ui #inhalt .bm-sample-card{
   display:flex;align-items:center;justify-content:space-between;
   flex-wrap:wrap;gap:1.1rem;padding:1.6rem;margin:1rem 0;
