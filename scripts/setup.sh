@@ -68,7 +68,10 @@ HELP
 while (( $# > 0 )); do
   case "$1" in
     --stack) (( $# >= 2 )) || die "--stack erwartet internal oder external"; STACK="$2"; shift 2 ;;
-    --env-file) (( $# >= 2 )) || die "--env-file benötigt einen Pfad"; ENV_FILE="$2"; shift 2 ;;
+    --env-file)
+      (( $# >= 2 )) || die "--env-file benötigt einen Pfad"
+      [[ -n "$2" && "$2" != -* ]] || die "--env-file benötigt einen Pfad; Dateinamen mit führendem Minus als ./DATEI oder absoluten Pfad angeben."
+      ENV_FILE="$2"; shift 2 ;;
     --config-only) CONFIG_ONLY=1; shift ;;
     --check) CHECK_ONLY=1; shift ;;
     --initial-user-only) INITIAL_USER_ONLY=1; shift ;;
