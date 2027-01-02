@@ -29,7 +29,8 @@ async function open(page,path){
 async function reflow(page,width,enlarged){
   if(enlarged)await page.evaluate(()=>document.documentElement.style.setProperty('font-size','200%','important'));
   const sizing=await page.evaluate(()=>{
-    const section=document.querySelector('.today-work');
+    const island=document.querySelector('#mantine-dashboard .bm-mantine-dashboard');
+    const section=island||document.querySelector('.today-work');
     return {viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
       rootFont:parseFloat(getComputedStyle(document.documentElement).fontSize),
       sectionScroll:section.scrollWidth,sectionWidth:section.clientWidth};
@@ -66,7 +67,7 @@ async function keyboardFocus(page,target){
           assert(peak<=10,'Live Decision object retention must stay bounded, saw '+peak+' of '+count);
           if(count)assert(peak>0);
           const panel=page.locator('section[aria-labelledby=today-decisions-title]');
-          await panel.waitFor();
+          await panel.waitFor({state:'attached'});
           assert.equal(await panel.locator('.today-task-count').textContent(),String(data.total));
           const rows=panel.locator('.today-task-list li');
           assert.equal(await rows.count(),data.rows.length);
@@ -79,14 +80,35 @@ async function keyboardFocus(page,target){
             const text=(await row.locator('p').textContent()).trim();
             assert(text.includes(d.due?'Fällig '+d.due:'Ohne Frist'));
             assert.equal(text.includes('Frist überschritten'),d.overdue);
-            await size(status,'Task status action');
+            if(!js)await size(status,'Fallback task status action');
           }
           if(!data.total)assert.equal(await panel.getByText('In diesem Arbeitskontext sind Ihnen derzeit keine offenen Beschlussaufgaben zugewiesen.',{exact:true}).count(),1);
           assert(!(await panel.textContent()).includes('Ausgeschlossen'));
           assert.equal(await page.locator('section[aria-labelledby=today-meeting-title]').getByRole('link',{name:data.meeting,exact:true}).count(),1);
           await reflow(page,width,enlarged);
-          const all=panel.getByRole('link',{name:'Beschlusskontrolle öffnen',exact:true});
-          await size(all,'Full tasks action');await keyboardFocus(page,all);
+          if(js){
+            const island=page.getByTestId('bm-mantine-dashboard');
+            await island.waitFor();
+            assert.equal(await panel.isVisible(),false,'Hydrated island replaces the server-rendered fallback');
+            assert.equal(await island.locator('.bm-overview-count').textContent(),String(data.total));
+            const visibleRows=island.locator('.bm-task-row');
+            assert.equal(await visibleRows.count(),data.rows.length);
+            for(const [n,d] of data.rows.entries()){
+              const row=visibleRows.nth(n);
+              const link=row.getByRole('link',{name:d.title,exact:true});
+              assert(await link.isVisible());
+              assert.equal(new URL(await link.getAttribute('href'),base).pathname,d.url);
+              assert((await row.locator('.bm-task-detail').textContent()).includes(d.due?'Fällig '+d.due:'Ohne Frist'));
+              assert.equal((await row.textContent()).includes('Überfällig'),d.overdue);
+            }
+            if(data.rows.length)await keyboardFocus(page,visibleRows.first().getByRole('link'));
+            assert(!(await island.textContent()).includes('Ausgeschlossen'));
+            assert((await island.textContent()).includes(data.meeting));
+          }else{
+            assert(await panel.isVisible());
+            const all=panel.getByRole('link',{name:'Beschlusskontrolle öffnen',exact:true});
+            await size(all,'Fallback full tasks action');await keyboardFocus(page,all);
+          }
           return peak;
         }
         const peaks=[await verify(await page.goto(base+'/')),await verify(await page.reload())];
