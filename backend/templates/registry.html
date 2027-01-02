@@ -118,7 +118,7 @@
           <div class="ui-item-meta">
             <span>Beginn: <time datetime="{{ mandate.starts_on|date:"Y-m-d" }}">{{ mandate.starts_on|date:"d.m.Y" }}</time></span>
             {% if mandate.ends_on %}<span>Ende: <time datetime="{{ mandate.ends_on|date:"Y-m-d" }}">{{ mandate.ends_on|date:"d.m.Y" }}</time></span>{% else %}<span>Ende offen</span>{% endif %}
-            {% if mandate.substitutes_for %}<span>Vertretung</span>{% endif %}
+            {% if mandate.substitutes_for_id %}<span>Vertretung</span>{% endif %}
           </div>
         </div>
         <div class="ui-item-aside">
