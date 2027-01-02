@@ -36,3 +36,19 @@
  .decision-detail .decision-timeline { padding-left:1rem; }
  .decision-detail .decision-timeline li::before { left:calc(-1rem - 7px); }
 }
+
+/* Detail text and native control labels must wrap even at 200% zoom. */
+.decision-detail .ui-info-grid,
+.decision-detail .ui-info-grid > div,
+.decision-detail .decision-form > *,
+.decision-detail .decision-secondary { min-inline-size:0; }
+.decision-detail .ui-info-grid dt,
+.decision-detail .ui-info-grid dd,
+.decision-detail .decision-secondary summary,
+.decision-detail .decision-form label,
+.decision-detail .decision-form .ui-button { overflow-wrap:anywhere; }
+.decision-detail .decision-form select,
+.decision-detail .decision-form input,
+.decision-detail .decision-form textarea { max-inline-size:100%; min-inline-size:0; }
+.decision-detail .decision-form .ui-button { white-space:normal; min-block-size:44px; }
+.decision-detail .decision-secondary summary { min-block-size:44px; }
