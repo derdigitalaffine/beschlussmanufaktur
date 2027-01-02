@@ -4,6 +4,7 @@ Die Widgets berechnen keine Fachrechte und geben keine Nutzeraufgaben über
 Organisationsgrenzen hinweg aus: bestehende Service-Prüfungen entscheiden.
 """
 from datetime import date
+from heapq import nsmallest
 
 from django.conf import settings
 from django.utils import timezone
@@ -46,15 +47,18 @@ def today_tasks(context, user):
         .select_related("vote__meeting", "vote__item", "responsible")
     )
     today = timezone.localdate()
-    readable = []
-    for decision in candidates.iterator(chunk_size=100):
-        if not access(context, decision):
-            continue
-        decision.overdue = bool(decision.due_on and decision.due_on < today)
-        readable.append(decision)
-    readable.sort(key=lambda obj: (
+
+    def readable():
+        # Count every readable task, even when it cannot enter the four-row preview.
+        for decision in candidates.iterator(chunk_size=100):
+            if not access(context, decision):
+                continue
+            decision.overdue = bool(decision.due_on and decision.due_on < today)
+            result["today_open_count"] += 1
+            yield decision
+
+    # Keep only the best four rows instead of retaining and sorting all candidates.
+    result["today_decisions"] = nsmallest(4, readable(), key=lambda obj: (
         not obj.overdue, obj.due_on is None, obj.due_on or date.max, str(obj.pk)
     ))
-    result["today_decisions"] = readable[:4]
-    result["today_open_count"] = len(readable)
     return result
