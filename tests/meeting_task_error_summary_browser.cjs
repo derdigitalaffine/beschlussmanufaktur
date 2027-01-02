@@ -72,7 +72,7 @@ async function keyboardFocus(page,target){
           // disable it on this synthetic form to reach server error rendering.
           const prior=writes;
           await activate(submit,touch);
-          assert.equal(await field('title').evaluate(el=>el.validity.valueMissing),true);
+          assert.equal(await field('title').evaluate(el=>el.validity.valueMissing),true,'Native missing title at '+new URL(page.url()).pathname);
           assert.equal(writes,prior);
           await form.evaluate(el=>{el.noValidate=true;el.elements.expected_version.value='ungültig';});
           const post=page.waitForResponse(r=>r.request().method()==='POST');
@@ -132,9 +132,9 @@ async function keyboardFocus(page,target){
         assert((await summary.locator('a[href="#id_position"]').textContent()).includes('; '));
         assert.equal(await field('markdown').inputValue(),'Fiktive Nachtragsunterlage');
         assert.equal(writes,3);
-        assert.equal((await (await page.request.get(base+'/__fixture__/unchanged/')).json()).unchanged,true);
+        assert.equal((await (await page.request.get(base+'/__fixture__/unchanged/')).json()).unchanged,true,'Stored meeting, agenda, amendment, audit unchanged');
         console.log('Meeting task errors: '+width+'px three native blocks and three invalid CSRF POSTs, complete error list and unique inline IDs, anchor focus, draft values and stored state unchanged');
       }finally{await ctx.close();}
     }
   }finally{if(browser)await browser.close();server.kill();}
-})().catch(err=>{console.error(err.message);if(logs)console.error(logs.slice(-3000));process.exitCode=1;});
+})().catch(err=>{console.error(err.stack||err.message);if(logs)console.error(logs.slice(-3000));process.exitCode=1;});
