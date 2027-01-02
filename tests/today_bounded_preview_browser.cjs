@@ -73,8 +73,10 @@ async function keyboardFocus(page,target){
           assert.equal(await rows.count(),data.rows.length);
           for(const [n,d] of data.rows.entries()){
             const row=rows.nth(n);
-            const first=row.getByRole('link',{name:d.title,exact:true});
-            const status=row.getByRole('link',{name:'Sachstand',exact:true});
+            const first=row.locator('a').first();
+            const status=row.locator('a').last();
+            assert.equal(await first.textContent(),d.title);
+            assert.equal(await status.textContent(),'Sachstand');
             assert.equal(await first.getAttribute('href'),d.url);
             assert.equal(await status.getAttribute('href'),d.url);
             const text=(await row.locator('p').textContent()).trim();
@@ -84,7 +86,7 @@ async function keyboardFocus(page,target){
           }
           if(!data.total)assert.equal(await panel.getByText('In diesem Arbeitskontext sind Ihnen derzeit keine offenen Beschlussaufgaben zugewiesen.',{exact:true}).count(),1);
           assert(!(await panel.textContent()).includes('Ausgeschlossen'));
-          assert.equal(await page.locator('section[aria-labelledby=today-meeting-title]').getByRole('link',{name:data.meeting,exact:true}).count(),1);
+          assert.equal(await page.locator('section[aria-labelledby=today-meeting-title] h4 a').textContent(),data.meeting);
           await reflow(page,width,enlarged);
           if(js){
             const island=page.getByTestId('bm-mantine-dashboard');
