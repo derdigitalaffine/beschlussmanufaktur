@@ -26,7 +26,7 @@ def download(request,invitation_id,format):
         if not data.get("letter"):
             raise Http404
         binary=letter_pdf(data);mime='application/pdf'
-    elif format=='ics':binary=calendar(data);mime='text/calendar; charset=utf-8'
+    elif format=='ics':binary=calendar(data,revision=invitation.revision);mime='text/calendar; charset=utf-8'
     elif format=='pdf':
         if settings.SERVER_ROLE=='protected':
             from .models import ExternalDocument
